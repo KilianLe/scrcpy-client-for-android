@@ -12,7 +12,29 @@ sealed interface RemoteCommand {
     data class SearchDeezer(val query: String) : RemoteCommand
     data class OpenShortcut(val id: String) : RemoteCommand
     data object ListShortcuts : RemoteCommand
+    data class ShortcutIcon(val id: String) : RemoteCommand
+    data object GetMedia : RemoteCommand
+    data class Media(val action: MediaAction) : RemoteCommand
+
+    /** Turns the volume of what is playing up or down by [steps]. */
+    data class MediaVolume(val steps: Int) : RemoteCommand
 }
+
+enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, FORWARD, REWIND }
+
+/** What is playing on the phone. [actions] only holds what the playing app says it supports. */
+data class MediaState(
+    val app: String,
+    val title: String,
+    val artist: String,
+    val playing: Boolean,
+    val positionMs: Long,
+    /** 0 when the app does not say, as for a live stream. */
+    val durationMs: Long,
+    val volume: Int,
+    val maxVolume: Int,
+    val actions: Set<MediaAction>,
+)
 
 data class RemoteRequest(val requestId: String, val command: RemoteCommand)
 
@@ -32,6 +54,16 @@ enum class RemoteStatus {
 
     /** Answer to [RemoteCommand.ListShortcuts]. */
     SHORTCUTS,
+
+    /** Answer to [RemoteCommand.ShortcutIcon]. */
+    ICON,
+
+    /** Answer to every media command while something is playing or paused. */
+    MEDIA,
+    NO_MEDIA,
+
+    /** The user has not allowed this app to control playback. */
+    NO_MEDIA_ACCESS,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -44,6 +76,10 @@ data class RemoteReply(
     val requestId: String,
     val status: RemoteStatus,
     val shortcuts: List<RemoteShortcut> = emptyList(),
+    /** A PNG picture in Base64, only with [RemoteStatus.ICON]. */
+    val icon: String? = null,
+    /** Only with [RemoteStatus.MEDIA]. */
+    val media: MediaState? = null,
 )
 
 /**
@@ -57,20 +93,32 @@ object WatchRemoteProtocol {
 
     const val MAX_QUERY_LENGTH = 200
     const val MAX_LABEL_LENGTH = 30
+    const val MAX_MEDIA_TEXT_LENGTH = 80
+    const val MAX_VOLUME_STEPS = 15
 
-    /** The watch adds its own "Screen" button, which makes seven around the microphone. */
+    /** In Base64. The Data Layer carries messages of up to 100 KB. */
+    const val MAX_ICON_LENGTH = 60_000
+
+    /** The watch adds its own playback button, which makes seven around the microphone. */
     const val MAX_SHORTCUTS = 6
 
     private const val VERSION = "1"
-    private const val MAX_MESSAGE_BYTES = 4096
+    private const val MAX_REQUEST_BYTES = 4096
+    private const val MAX_REPLY_BYTES = 64 * 1024
     private const val SEARCH_YOUTUBE = "SEARCH_YOUTUBE"
     private const val SEARCH_WEB = "SEARCH_WEB"
     private const val SEARCH_DEEZER = "SEARCH_DEEZER"
     private const val OPEN_SHORTCUT = "OPEN_SHORTCUT"
     private const val LIST_SHORTCUTS = "LIST_SHORTCUTS"
+    private const val SHORTCUT_ICON = "SHORTCUT_ICON"
+    private const val GET_MEDIA = "GET_MEDIA"
+    private const val MEDIA = "MEDIA"
+    private const val MEDIA_VOLUME = "MEDIA_VOLUME"
 
     private val requestIdPattern = Regex("[0-9a-f]{16}")
     private val shortcutIdPattern = Regex("[a-z0-9_]{1,40}")
+    private val iconPattern = Regex("[A-Za-z0-9+/]+={0,2}")
+    private val stepsPattern = Regex("-?[1-9][0-9]?")
 
     fun isValidShortcutId(id: String): Boolean = shortcutIdPattern.matches(id)
 
@@ -79,6 +127,9 @@ object WatchRemoteProtocol {
 
     fun cleanLabel(raw: String): String? = cleanLine(raw, MAX_LABEL_LENGTH)
 
+    /** A title or an artist; empty when the app gives none. */
+    fun cleanMediaText(raw: String?): String = raw?.let { cleanLine(it, MAX_MEDIA_TEXT_LENGTH) }.orEmpty()
+
     fun encodeRequest(request: RemoteRequest): ByteArray {
         val (name, argument) = when (val command = request.command) {
             is RemoteCommand.SearchYouTube -> SEARCH_YOUTUBE to command.query
@@ -86,6 +137,10 @@ object WatchRemoteProtocol {
             is RemoteCommand.SearchDeezer -> SEARCH_DEEZER to command.query
             is RemoteCommand.OpenShortcut -> OPEN_SHORTCUT to command.id
             RemoteCommand.ListShortcuts -> LIST_SHORTCUTS to null
+            is RemoteCommand.ShortcutIcon -> SHORTCUT_ICON to command.id
+            RemoteCommand.GetMedia -> GET_MEDIA to null
+            is RemoteCommand.Media -> MEDIA to command.action.name
+            is RemoteCommand.MediaVolume -> MEDIA_VOLUME to command.steps.toString()
         }
         return listOfNotNull(VERSION, request.requestId, name, argument)
             .joinToString("\n")
@@ -93,7 +148,7 @@ object WatchRemoteProtocol {
     }
 
     fun decodeRequest(data: ByteArray): RemoteRequest? {
-        val lines = readLines(data) ?: return null
+        val lines = readLines(data, MAX_REQUEST_BYTES) ?: return null
         val requestId = readRequestId(lines) ?: return null
         val name = lines.getOrNull(2) ?: return null
         val argument = lines.getOrNull(3)
@@ -104,30 +159,91 @@ object WatchRemoteProtocol {
             SEARCH_DEEZER -> validQuery(argument)?.let(RemoteCommand::SearchDeezer)
             OPEN_SHORTCUT -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::OpenShortcut)
             LIST_SHORTCUTS -> if (argument == null) RemoteCommand.ListShortcuts else null
+            SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
+            GET_MEDIA -> if (argument == null) RemoteCommand.GetMedia else null
+            MEDIA -> MediaAction.entries.firstOrNull { it.name == argument }?.let(RemoteCommand::Media)
+            MEDIA_VOLUME -> argument?.takeIf(stepsPattern::matches)?.toInt()
+                ?.takeIf { it in -MAX_VOLUME_STEPS..MAX_VOLUME_STEPS }
+                ?.let(RemoteCommand::MediaVolume)
             else -> null
         } ?: return null
         return RemoteRequest(requestId, command)
     }
 
     /** The id of a message whose command was refused, so the watch can still be answered. */
-    fun requestIdOf(data: ByteArray): String? = readLines(data)?.let(::readRequestId)
+    fun requestIdOf(data: ByteArray): String? = readLines(data, MAX_REQUEST_BYTES)?.let(::readRequestId)
 
     fun encodeReply(reply: RemoteReply): ByteArray {
-        val rows = reply.shortcuts.take(MAX_SHORTCUTS).map { "${it.id}\t${it.kind.name}\t${it.label}" }
+        val rows = when (reply.status) {
+            RemoteStatus.SHORTCUTS ->
+                reply.shortcuts.take(MAX_SHORTCUTS).map { "${it.id}\t${it.kind.name}\t${it.label}" }
+            RemoteStatus.ICON -> listOfNotNull(reply.icon)
+            RemoteStatus.MEDIA -> listOfNotNull(reply.media?.let(::formatMedia))
+            else -> emptyList()
+        }
         return (listOf(VERSION, reply.requestId, reply.status.name) + rows)
             .joinToString("\n")
             .toByteArray(Charsets.UTF_8)
     }
 
     fun decodeReply(data: ByteArray): RemoteReply? {
-        val lines = readLines(data) ?: return null
+        val lines = readLines(data, MAX_REPLY_BYTES) ?: return null
         val requestId = readRequestId(lines) ?: return null
         val status = RemoteStatus.entries.firstOrNull { it.name == lines.getOrNull(2) } ?: return null
         val rows = lines.drop(3)
-        if (rows.isNotEmpty() && status != RemoteStatus.SHORTCUTS) return null
-        if (rows.size > MAX_SHORTCUTS) return null
-        val shortcuts = rows.map { parseShortcut(it) ?: return null }
-        return RemoteReply(requestId, status, shortcuts)
+        return when (status) {
+            RemoteStatus.SHORTCUTS -> {
+                if (rows.size > MAX_SHORTCUTS) return null
+                RemoteReply(requestId, status, shortcuts = rows.map { parseShortcut(it) ?: return null })
+            }
+            RemoteStatus.ICON -> {
+                val icon = rows.singleOrNull()?.takeIf { it.length <= MAX_ICON_LENGTH && iconPattern.matches(it) }
+                    ?: return null
+                RemoteReply(requestId, status, icon = icon)
+            }
+            RemoteStatus.MEDIA -> {
+                val media = rows.singleOrNull()?.let(::parseMedia) ?: return null
+                RemoteReply(requestId, status, media = media)
+            }
+            else -> if (rows.isEmpty()) RemoteReply(requestId, status) else null
+        }
+    }
+
+    private fun formatMedia(media: MediaState): String = listOf(
+        cleanMediaText(media.app),
+        cleanMediaText(media.title),
+        cleanMediaText(media.artist),
+        if (media.playing) "1" else "0",
+        media.positionMs.coerceAtLeast(0).toString(),
+        media.durationMs.coerceAtLeast(0).toString(),
+        media.volume.coerceAtLeast(0).toString(),
+        media.maxVolume.coerceAtLeast(0).toString(),
+        media.actions.joinToString(",") { it.name },
+    ).joinToString("\t")
+
+    private fun parseMedia(row: String): MediaState? {
+        val fields = row.split('\t')
+        if (fields.size != 9) return null
+        val texts = fields.take(3)
+        if (texts.any { cleanMediaText(it) != it }) return null
+        val playing = when (fields[3]) {
+            "1" -> true
+            "0" -> false
+            else -> return null
+        }
+        val actions = fields[8].split(',').filter { it.isNotEmpty() }
+            .map { name -> MediaAction.entries.firstOrNull { it.name == name } ?: return null }
+        return MediaState(
+            app = texts[0],
+            title = texts[1],
+            artist = texts[2],
+            playing = playing,
+            positionMs = fields[4].toLongOrNull()?.takeIf { it >= 0 } ?: return null,
+            durationMs = fields[5].toLongOrNull()?.takeIf { it >= 0 } ?: return null,
+            volume = fields[6].toIntOrNull()?.takeIf { it >= 0 } ?: return null,
+            maxVolume = fields[7].toIntOrNull()?.takeIf { it >= 0 } ?: return null,
+            actions = actions.toSet(),
+        )
     }
 
     private fun parseShortcut(row: String): RemoteShortcut? {
@@ -144,8 +260,8 @@ object WatchRemoteProtocol {
     private fun readRequestId(lines: List<String>): String? =
         if (lines.first() != VERSION) null else lines.getOrNull(1)?.takeIf(requestIdPattern::matches)
 
-    private fun readLines(data: ByteArray): List<String>? {
-        if (data.isEmpty() || data.size > MAX_MESSAGE_BYTES) return null
+    private fun readLines(data: ByteArray, maxBytes: Int): List<String>? {
+        if (data.isEmpty() || data.size > maxBytes) return null
         return try {
             Charsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
@@ -190,7 +306,8 @@ object WatchSearchUrls {
 
     fun web(query: String): String = "https://www.google.com/search?q=${encode(query)}"
 
-    fun deezer(query: String): String = "https://www.deezer.com/search/${encode(query)}"
+    /** Deezer's public catalogue search, answered in JSON and read by [DeezerSearch]. */
+    fun deezerCatalogue(query: String): String = "https://api.deezer.com/search?limit=10&q=${encode(query)}"
 
     // URLEncoder writes a space as "+", which only means a space in a query string.
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")

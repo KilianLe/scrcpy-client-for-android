@@ -215,6 +215,41 @@ internal object WearIcons {
         }
     }
 
+    val Pause: ImageVector by lazy {
+        icon("Pause") {
+            moveTo(6f, 19f); horizontalLineToRelative(4f); verticalLineTo(5f); horizontalLineTo(6f); verticalLineToRelative(14f); close()
+            moveTo(14f, 5f); verticalLineToRelative(14f); horizontalLineToRelative(4f); verticalLineTo(5f); horizontalLineToRelative(-4f); close()
+        }
+    }
+
+    val SkipNext: ImageVector by lazy {
+        icon("SkipNext") {
+            moveTo(6f, 18f); lineToRelative(8.5f, -6f); lineTo(6f, 6f); verticalLineToRelative(12f); close()
+            moveTo(16f, 6f); verticalLineToRelative(12f); horizontalLineToRelative(2f); verticalLineTo(6f); horizontalLineToRelative(-2f); close()
+        }
+    }
+
+    val SkipPrevious: ImageVector by lazy {
+        icon("SkipPrevious") {
+            moveTo(6f, 6f); horizontalLineToRelative(2f); verticalLineToRelative(12f); horizontalLineTo(6f); close()
+            moveTo(9.5f, 12f); lineToRelative(8.5f, 6f); verticalLineTo(6f); close()
+        }
+    }
+
+    val FastForward: ImageVector by lazy {
+        icon("FastForward") {
+            moveTo(4f, 18f); lineToRelative(8.5f, -6f); lineTo(4f, 6f); verticalLineToRelative(12f); close()
+            moveTo(13f, 6f); verticalLineToRelative(12f); lineToRelative(8.5f, -6f); lineTo(13f, 6f); close()
+        }
+    }
+
+    val FastRewind: ImageVector by lazy {
+        icon("FastRewind") {
+            moveTo(11f, 18f); verticalLineTo(6f); lineToRelative(-8.5f, 6f); lineToRelative(8.5f, 6f); close()
+            moveTo(11.5f, 12f); lineToRelative(8.5f, 6f); verticalLineTo(6f); lineToRelative(-8.5f, 6f); close()
+        }
+    }
+
     val Apps: ImageVector by lazy {
         icon("Apps") {
             moveTo(4f, 8f); horizontalLineToRelative(4f); verticalLineTo(4f); horizontalLineTo(4f); verticalLineToRelative(4f); close()

@@ -10,6 +10,8 @@
     <string name="watch_remote_allowed">Allowed</string>
     <string name="watch_remote_overlay_title">Open apps from the watch</string>
     <string name="watch_remote_overlay_text">Android calls it “Display over other apps”. It lets the watch open an app while this phone is showing something else. Nothing is displayed over your apps. If the switch is greyed out, open App info for this app, then ⋮ and Allow restricted settings.</string>
+    <string name="watch_remote_media_title">Control playback</string>
+    <string name="watch_remote_media_text">Shows on the watch what YouTube, Deezer and other apps are playing, with pause, next and volume. Android ties this to notification access, but this app asks to receive none of your notifications.</string>
     <string name="watch_remote_notifications_title">Notifications</string>
     <string name="watch_remote_notifications_text">Used when Android refuses to open an app directly: you tap the notification instead.</string>
     <string name="watch_remote_shortcuts">Shortcuts on the watch</string>

@@ -102,13 +102,16 @@ class WearMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
-        if (savedInstanceState == null) handleDictation(intent)
+        // Reopened from the recent apps, the activity gets its old intent, already dealt with.
+        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents) handleRemote(intent)
 
         setContent {
             MaterialTheme {
                 var screen by remember { mutableStateOf<WearScreen>(WearScreen.Remote) }
-                LaunchedEffect(pendingDictation) {
-                    if (pendingDictation) screen = WearScreen.Remote
+                LaunchedEffect(pendingScreen) {
+                    screen = pendingScreen ?: return@LaunchedEffect
+                    pendingScreen = null
                 }
                 LaunchedEffect(pendingDeepLink) {
                     val req = pendingDeepLink ?: return@LaunchedEffect
@@ -154,12 +157,13 @@ class WearMainActivity : ComponentActivity() {
                 }
 
                 when (val current = screen) {
-                    WearScreen.Remote -> WearRemoteScreen(
-                        viewModel = remoteViewModel,
-                        dictateNow = pendingDictation,
-                        onDictationStarted = { pendingDictation = false },
-                        onOpenMirroring = { screen = WearScreen.Home },
-                    )
+                    WearScreen.Remote -> WearRemoteTheme {
+                        WearRemoteScreen(
+                            viewModel = remoteViewModel,
+                            dictateNow = pendingDictation,
+                            onDictationStarted = { pendingDictation = false },
+                        )
+                    }
 
                     WearScreen.Home -> WearHomeScreen(
                         pairedPhone = pairedPhone,
@@ -332,25 +336,39 @@ class WearMainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
-        handleDictation(intent)
+        handleRemote(intent)
     }
 
     override fun onStart() {
         super.onStart()
         viewModel.startDiscovery()
-        remoteViewModel.refreshShortcuts()
+        remoteViewModel.onVisible()
     }
 
     override fun onStop() {
         viewModel.stopDiscovery()
+        remoteViewModel.onHidden()
         super.onStop()
     }
 
     private var pendingDeepLink by mutableStateOf<WearConnectRequest?>(null)
     private var pendingDictation by mutableStateOf(false)
+    private var pendingScreen by mutableStateOf<WearScreen?>(null)
 
-    private fun handleDictation(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_DICTATE, false) == true) pendingDictation = true
+    /** What was tapped on a tile or a complication. */
+    private fun handleRemote(intent: Intent) {
+        val shortcut = intent.getStringExtra(EXTRA_SHORTCUT)
+        when {
+            intent.getBooleanExtra(EXTRA_DICTATE, false) -> pendingDictation = true
+            intent.getBooleanExtra(EXTRA_MEDIA, false) -> remoteViewModel.openMedia()
+            shortcut != null -> remoteViewModel.openShortcut(shortcut)
+            intent.getBooleanExtra(EXTRA_OPEN_MIRRORING, false) -> {
+                pendingScreen = WearScreen.Home
+                return
+            }
+            else -> return
+        }
+        pendingScreen = WearScreen.Remote
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -395,6 +413,11 @@ class WearMainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_AUTO_CONNECT_LAST = "auto_connect_last"
         const val EXTRA_DICTATE = "dictate"
+        const val EXTRA_MEDIA = "media"
+
+        /** The id of a voice remote shortcut to open on the phone. */
+        const val EXTRA_SHORTCUT = "shortcut"
+        const val EXTRA_OPEN_MIRRORING = "open_mirroring"
     }
 }
 

@@ -2,6 +2,7 @@ package com.scrcpy.remote.ui
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -63,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
 import com.scrcpy.remote.companion.InstalledApp
+import com.scrcpy.remote.companion.MediaRemote
+import com.scrcpy.remote.companion.RemoteMediaAccessService
 import com.scrcpy.remote.companion.RemoteShortcutStore
 import com.scrcpy.remote.watch.StoredShortcut
 import com.scrcpy.remote.watch.StoredShortcuts
@@ -75,6 +78,7 @@ import java.util.UUID
 class WatchRemoteActivity : ComponentActivity() {
     private var canOpenApps by mutableStateOf(false)
     private var canNotify by mutableStateOf(false)
+    private var canControlMedia by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +88,7 @@ class WatchRemoteActivity : ComponentActivity() {
                 WatchRemoteScreen(
                     canOpenApps = canOpenApps,
                     canNotify = canNotify,
+                    canControlMedia = canControlMedia,
                     onPermissionsChanged = ::readPermissions,
                     onBack = ::finish,
                 )
@@ -91,7 +96,7 @@ class WatchRemoteActivity : ComponentActivity() {
         }
     }
 
-    // Both are changed in the system settings, so they are read again on every return.
+    // They are changed in the system settings, so they are read again on every return.
     override fun onResume() {
         super.onResume()
         readPermissions()
@@ -100,6 +105,7 @@ class WatchRemoteActivity : ComponentActivity() {
     private fun readPermissions() {
         canOpenApps = Settings.canDrawOverlays(this)
         canNotify = NotificationManagerCompat.from(this).areNotificationsEnabled()
+        canControlMedia = MediaRemote.hasAccess(this)
     }
 }
 
@@ -135,6 +141,7 @@ internal fun WatchRemoteCard(modifier: Modifier = Modifier) {
 private fun WatchRemoteScreen(
     canOpenApps: Boolean,
     canNotify: Boolean,
+    canControlMedia: Boolean,
     onPermissionsChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -182,6 +189,14 @@ private fun WatchRemoteScreen(
                     text = stringResource(R.string.watch_remote_overlay_text),
                     granted = canOpenApps,
                     onAllow = { context.openSettings(overlaySettings(context)) },
+                )
+            }
+            item {
+                PermissionCard(
+                    title = stringResource(R.string.watch_remote_media_title),
+                    text = stringResource(R.string.watch_remote_media_text),
+                    granted = canControlMedia,
+                    onAllow = { context.openSettings(mediaAccessSettings(context)) },
                 )
             }
             item {
@@ -356,6 +371,14 @@ private fun overlaySettings(context: Context) =
 
 private fun notificationSettings(context: Context) =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+private fun mediaAccessSettings(context: Context): Intent {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+    return Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+        Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+        ComponentName(context, RemoteMediaAccessService::class.java).flattenToString(),
+    )
+}
 
 private fun Context.openSettings(intent: Intent) {
     try {

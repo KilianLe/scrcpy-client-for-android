@@ -68,6 +68,10 @@ class LastDeviceTileService : TileService() {
                                 WearMainActivity.EXTRA_AUTO_CONNECT_LAST,
                                 ActionBuilders.booleanExtra(lastDeviceName != null),
                             )
+                            .addKeyToExtraMapping(
+                                WearMainActivity.EXTRA_OPEN_MIRRORING,
+                                ActionBuilders.booleanExtra(true),
+                            )
                             .build(),
                     )
                     .build(),

@@ -10,6 +10,8 @@
     <string name="watch_remote_allowed">Autorisé</string>
     <string name="watch_remote_overlay_title">Ouvrir des applis depuis la montre</string>
     <string name="watch_remote_overlay_text">Android l\'appelle « Afficher par-dessus les autres applis ». Elle permet à la montre d\'ouvrir une appli pendant que le téléphone affiche autre chose. Rien n\'est affiché par-dessus vos applis. Si le bouton est grisé, ouvrez Infos de l\'appli, puis ⋮ et Autoriser les paramètres restreints.</string>
+    <string name="watch_remote_media_title">Contrôler la lecture</string>
+    <string name="watch_remote_media_text">Affiche sur la montre ce que jouent YouTube, Deezer et les autres applis, avec pause, suivant et volume. Android lie ce contrôle à l\'accès aux notifications, mais cette appli demande à n\'en recevoir aucune.</string>
     <string name="watch_remote_notifications_title">Notifications</string>
     <string name="watch_remote_notifications_text">Utilisées quand Android refuse d\'ouvrir une appli directement : il suffit alors de toucher la notification.</string>
     <string name="watch_remote_shortcuts">Raccourcis sur la montre</string>

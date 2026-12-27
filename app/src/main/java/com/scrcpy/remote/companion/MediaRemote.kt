@@ -1,0 +1,160 @@
+package com.scrcpy.remote.companion
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaMetadata
+import android.media.VolumeProvider
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.SystemClock
+import androidx.core.app.NotificationManagerCompat
+import com.scrcpy.remote.watch.MediaAction
+import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.RemoteCommand
+import com.scrcpy.remote.watch.RemoteReply
+import com.scrcpy.remote.watch.RemoteStatus
+import com.scrcpy.remote.watch.WatchRemoteProtocol
+import kotlinx.coroutines.delay
+
+/** Shows and controls whatever is playing on this phone, through Android's media sessions. */
+internal object MediaRemote {
+    private const val SEEK_STEP_MS = 10_000L
+
+    /** Apps announce their new state a moment after they obey. */
+    private const val SETTLE_MS = 350L
+
+    fun hasAccess(context: Context): Boolean =
+        context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+
+    suspend fun handle(context: Context, requestId: String, command: RemoteCommand): RemoteReply {
+        if (!hasAccess(context)) return RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
+        return try {
+            val target = findController(context)
+            if (target != null && command != RemoteCommand.GetMedia) {
+                when (command) {
+                    is RemoteCommand.Media -> act(target, command.action)
+                    is RemoteCommand.MediaVolume -> changeVolume(target, command.steps)
+                    else -> Unit
+                }
+                delay(SETTLE_MS)
+            }
+            val media = target?.let { describe(context, it) }
+            if (media == null) {
+                RemoteReply(requestId, RemoteStatus.NO_MEDIA)
+            } else {
+                RemoteReply(requestId, RemoteStatus.MEDIA, media = media)
+            }
+        } catch (_: SecurityException) {
+            RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
+        }
+    }
+
+    /** What is playing now, or else the most recent app that is only paused. */
+    private fun findController(context: Context): MediaController? {
+        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
+        val sessions = manager.getActiveSessions(ComponentName(context, RemoteMediaAccessService::class.java))
+            .filter { it.packageName != context.packageName }
+        return sessions.firstOrNull { isPlaying(it.playbackState) }
+            ?: sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+    }
+
+    private fun isPlaying(state: PlaybackState?): Boolean =
+        state?.state == PlaybackState.STATE_PLAYING || state?.state == PlaybackState.STATE_BUFFERING
+
+    private fun act(controller: MediaController, action: MediaAction) {
+        val state = controller.playbackState ?: return
+        if (action !in supported(state)) return
+        val controls = controller.transportControls
+        when (action) {
+            MediaAction.PLAY_PAUSE -> if (isPlaying(state)) controls.pause() else controls.play()
+            MediaAction.NEXT -> controls.skipToNext()
+            MediaAction.PREVIOUS -> controls.skipToPrevious()
+            MediaAction.FORWARD ->
+                if (state.announces(PlaybackState.ACTION_SEEK_TO)) {
+                    seekBy(controller, state, SEEK_STEP_MS)
+                } else {
+                    controls.fastForward()
+                }
+            MediaAction.REWIND ->
+                if (state.announces(PlaybackState.ACTION_SEEK_TO)) {
+                    seekBy(controller, state, -SEEK_STEP_MS)
+                } else {
+                    controls.rewind()
+                }
+        }
+    }
+
+    private fun seekBy(controller: MediaController, state: PlaybackState, offsetMs: Long) {
+        val duration = durationOf(controller)
+        val target = (positionOf(state) + offsetMs).coerceAtLeast(0)
+        controller.transportControls.seekTo(if (duration > 0) target.coerceAtMost(duration) else target)
+    }
+
+    private fun changeVolume(controller: MediaController, steps: Int) {
+        val info = controller.playbackInfo ?: return
+        if (info.volumeControl == VolumeProvider.VOLUME_CONTROL_FIXED) return
+        controller.setVolumeTo((info.currentVolume + steps).coerceIn(0, info.maxVolume), 0)
+    }
+
+    private fun describe(context: Context, controller: MediaController): MediaState? {
+        val state = controller.playbackState ?: return null
+        val metadata = controller.metadata
+        val volume = controller.playbackInfo?.takeIf { it.volumeControl != VolumeProvider.VOLUME_CONTROL_FIXED }
+        return MediaState(
+            app = WatchRemoteProtocol.cleanMediaText(appLabel(context, controller.packageName)),
+            title = WatchRemoteProtocol.cleanMediaText(
+                metadata?.firstText(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
+            ),
+            artist = WatchRemoteProtocol.cleanMediaText(
+                metadata?.firstText(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
+            ),
+            playing = isPlaying(state),
+            positionMs = positionOf(state),
+            durationMs = durationOf(controller),
+            volume = volume?.currentVolume ?: 0,
+            maxVolume = volume?.maxVolume ?: 0,
+            actions = supported(state),
+        )
+    }
+
+    private fun supported(state: PlaybackState): Set<MediaAction> {
+        val toggle = PlaybackState.ACTION_PLAY_PAUSE or
+            (if (isPlaying(state)) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY)
+        val needed = mapOf(
+            MediaAction.PLAY_PAUSE to toggle,
+            MediaAction.NEXT to PlaybackState.ACTION_SKIP_TO_NEXT,
+            MediaAction.PREVIOUS to PlaybackState.ACTION_SKIP_TO_PREVIOUS,
+            MediaAction.FORWARD to (PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_FAST_FORWARD),
+            MediaAction.REWIND to (PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_REWIND),
+        )
+        return needed.filterValues { state.announces(it) }.keys
+    }
+
+    /** True if the app announces at least one of [anyOf]. */
+    private fun PlaybackState.announces(anyOf: Long): Boolean = (actions and anyOf) != 0L
+
+    /** Apps give their position once and let the reader count from there. */
+    private fun positionOf(state: PlaybackState): Long {
+        val elapsed = if (state.state == PlaybackState.STATE_PLAYING && state.lastPositionUpdateTime > 0) {
+            ((SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) * state.playbackSpeed).toLong()
+        } else {
+            0L
+        }
+        return (state.position + elapsed).coerceAtLeast(0)
+    }
+
+    private fun durationOf(controller: MediaController): Long =
+        controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0) ?: 0L
+
+    private fun MediaMetadata.firstText(vararg keys: String): String? =
+        keys.firstNotNullOfOrNull { key -> getText(key)?.toString()?.takeIf { it.isNotBlank() } }
+
+    private fun appLabel(context: Context, packageName: String): String = try {
+        val packageManager = context.packageManager
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+        ""
+    }
+}

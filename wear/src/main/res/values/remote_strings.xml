@@ -4,8 +4,6 @@
     <string name="remote_dictate">Dictate</string>
     <string name="remote_dictate_again">Dictate again</string>
     <string name="remote_dictation_prompt">What are you looking for?</string>
-    <string name="remote_shortcuts">Shortcuts</string>
-    <string name="remote_screen">Screen</string>
     <string name="remote_web">Web</string>
     <string name="remote_cancel">Cancel</string>
     <string name="remote_ok">OK</string>
@@ -19,4 +17,16 @@
     <string name="remote_unreachable">Phone out of reach</string>
     <string name="remote_no_answer">No answer. Check the app on the phone.</string>
     <string name="remote_no_dictation">Dictation is not available</string>
+    <string name="remote_loading">Loading</string>
+    <string name="remote_media">Playback</string>
+    <string name="remote_no_media">Nothing is playing on the phone</string>
+    <string name="remote_no_media_access">Allow playback control in the phone app.</string>
+    <string name="remote_untitled">Untitled</string>
+    <string name="remote_play">Play</string>
+    <string name="remote_pause">Pause</string>
+    <string name="remote_next">Next</string>
+    <string name="remote_previous">Previous</string>
+    <string name="remote_forward">Forward</string>
+    <string name="remote_rewind">Rewind</string>
+    <string name="remote_volume">Volume %1$d%%</string>
 </resources>

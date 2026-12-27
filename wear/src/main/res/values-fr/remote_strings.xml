@@ -4,8 +4,6 @@
     <string name="remote_dictate">Dicter</string>
     <string name="remote_dictate_again">Redicter</string>
     <string name="remote_dictation_prompt">Que cherchez-vous ?</string>
-    <string name="remote_shortcuts">Raccourcis</string>
-    <string name="remote_screen">Écran</string>
     <string name="remote_web">Web</string>
     <string name="remote_cancel">Annuler</string>
     <string name="remote_ok">OK</string>
@@ -19,4 +17,16 @@
     <string name="remote_unreachable">Téléphone injoignable</string>
     <string name="remote_no_answer">Pas de réponse. Vérifiez l\'appli du téléphone.</string>
     <string name="remote_no_dictation">Dictée indisponible</string>
+    <string name="remote_loading">Chargement</string>
+    <string name="remote_media">Lecture</string>
+    <string name="remote_no_media">Rien n\'est en lecture sur le téléphone</string>
+    <string name="remote_no_media_access">Autorisez le contrôle de la lecture dans l\'appli du téléphone.</string>
+    <string name="remote_untitled">Sans titre</string>
+    <string name="remote_play">Lire</string>
+    <string name="remote_pause">Pause</string>
+    <string name="remote_next">Suivant</string>
+    <string name="remote_previous">Précédent</string>
+    <string name="remote_forward">Avancer</string>
+    <string name="remote_rewind">Reculer</string>
+    <string name="remote_volume">Volume %1$d %%</string>
 </resources>

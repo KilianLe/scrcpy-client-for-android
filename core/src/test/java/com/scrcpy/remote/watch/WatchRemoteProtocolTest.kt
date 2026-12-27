@@ -18,7 +18,10 @@ class WatchRemoteProtocolTest {
             RemoteCommand.SearchDeezer("Édith Piaf 🎵"),
             RemoteCommand.OpenShortcut("app_12ab"),
             RemoteCommand.ListShortcuts,
-        )
+            RemoteCommand.ShortcutIcon("youtube"),
+            RemoteCommand.GetMedia,
+            RemoteCommand.MediaVolume(-3),
+        ) + MediaAction.entries.map(RemoteCommand::Media)
         for (command in commands) {
             val request = RemoteRequest(id, command)
             assertEquals(request, WatchRemoteProtocol.decodeRequest(WatchRemoteProtocol.encodeRequest(request)))
@@ -44,6 +47,11 @@ class WatchRemoteProtocolTest {
         assertNull("package name", decode("1\n$id\nOPEN_SHORTCUT\ncom.example.app"))
         assertNull("path", decode("1\n$id\nOPEN_SHORTCUT\n../x"))
         assertNull("argument on a list", decode("1\n$id\nLIST_SHORTCUTS\nx"))
+        assertNull("icon of a package", decode("1\n$id\nSHORTCUT_ICON\ncom.example.app"))
+        assertNull("unknown action", decode("1\n$id\nMEDIA\nDELETE"))
+        for (steps in listOf("0", "16", "-16", "+1", "1.5", "x", "")) {
+            assertNull("volume $steps", decode("1\n$id\nMEDIA_VOLUME\n$steps"))
+        }
     }
 
     @Test fun badEnvelopesAreRefused() {
@@ -70,7 +78,7 @@ class WatchRemoteProtocolTest {
     }
 
     @Test fun repliesSurviveTheTrip() {
-        for (status in RemoteStatus.entries) {
+        for (status in RemoteStatus.entries - RemoteStatus.ICON - RemoteStatus.MEDIA) {
             val reply = RemoteReply(id, status)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
         }
@@ -78,9 +86,40 @@ class WatchRemoteProtocolTest {
         assertEquals(list, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(list)))
     }
 
+    @Test fun iconsAndPlaybackSurviveTheTrip() {
+        val icon = RemoteReply(id, RemoteStatus.ICON, icon = "iVBORw0KGgo=")
+        assertEquals(icon, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(icon)))
+        val largest = RemoteReply(id, RemoteStatus.ICON, icon = "A".repeat(WatchRemoteProtocol.MAX_ICON_LENGTH))
+        assertEquals(largest, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(largest)))
+
+        val playing = MediaState("Deezer", "Alors on danse", "Stromae", true, 61_000, 206_000, 7, 25,
+            setOf(MediaAction.PLAY_PAUSE, MediaAction.NEXT))
+        val live = MediaState("YouTube", "", "", false, 0, 0, 0, 0, emptySet())
+        for (media in listOf(playing, live)) {
+            val reply = RemoteReply(id, RemoteStatus.MEDIA, media = media)
+            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+        }
+    }
+
+    @Test fun aTitleCannotAddFieldsToTheMessage() {
+        val media = MediaState("App", "a\tb\nc", "x".repeat(300), true, -5, 10, 1, 2, emptySet())
+        val reply = WatchRemoteProtocol.decodeReply(
+            WatchRemoteProtocol.encodeReply(RemoteReply(id, RemoteStatus.MEDIA, media = media)),
+        )!!
+        assertEquals("a b c", reply.media!!.title)
+        assertEquals(WatchRemoteProtocol.MAX_MEDIA_TEXT_LENGTH, reply.media!!.artist.length)
+        assertEquals(0L, reply.media!!.positionMs)
+    }
+
     @Test fun badRepliesAreRefused() {
         fun reply(text: String) = WatchRemoteProtocol.decodeReply(text.toByteArray())
         assertNull(reply("1\n$id\nDONE"))
+        assertNull(reply("1\n$id\nICON"))
+        assertNull(reply("1\n$id\nICON\nnot base64!"))
+        assertNull(reply("1\n$id\nMEDIA"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t-1\t0\t0\t0\t"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\tDELETE"))
         assertNull(reply("1\n$id\nOPENED\nweb\tWEB\tWeb"))
         assertNull(reply("1\n$id\nSHORTCUTS\nweb\tOTHER\tWeb"))
         assertNull(reply("1\n$id\nSHORTCUTS\nweb\tWEB"))
@@ -101,6 +140,9 @@ class WatchRemoteProtocolTest {
             WatchSearchUrls.youTube("recette de crêpes"),
         )
         assertEquals("https://www.google.com/search?q=a%26b%3Dc%23d%2B1", WatchSearchUrls.web("a&b=c#d+1"))
-        assertEquals("https://www.deezer.com/search/..%2F..%2Fx%3Fy", WatchSearchUrls.deezer("../../x?y"))
+        assertEquals(
+            "https://api.deezer.com/search?limit=10&q=a%26limit%3D9%23",
+            WatchSearchUrls.deezerCatalogue("a&limit=9#"),
+        )
     }
 }

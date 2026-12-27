@@ -1,21 +1,31 @@
 package com.scrcpy.remote.wear
 
 import android.app.Application
-import android.content.Context
+import android.graphics.BitmapFactory
+import android.os.SystemClock
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.wear.tiles.TileService
+import com.scrcpy.remote.watch.MediaAction
+import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.RemoteStatus
-import com.scrcpy.remote.watch.StoredShortcuts
+import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.WatchRemoteProtocol
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the watch says about a command; [done] ones close by themselves. */
 internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Boolean = false) {
@@ -28,6 +38,8 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
     UNREACHABLE(R.string.remote_unreachable),
     NO_ANSWER(R.string.remote_no_answer),
     NO_DICTATION(R.string.remote_no_dictation),
+    NO_MEDIA(R.string.remote_no_media),
+    NO_MEDIA_ACCESS(R.string.remote_no_media_access),
     ;
 
     companion object {
@@ -40,7 +52,11 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.NO_PERMISSION -> NO_PERMISSION
                 RemoteStatus.LOCKED -> LOCKED
                 RemoteStatus.NOT_FOUND -> NOT_FOUND
-                RemoteStatus.INVALID, RemoteStatus.ERROR, RemoteStatus.SHORTCUTS -> FAILED
+                RemoteStatus.NO_MEDIA -> NO_MEDIA
+                RemoteStatus.NO_MEDIA_ACCESS -> NO_MEDIA_ACCESS
+                RemoteStatus.INVALID, RemoteStatus.ERROR,
+                RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA,
+                -> FAILED
             }
         }
     }
@@ -52,68 +68,232 @@ internal sealed interface RemoteUiState {
     /** The dictated text, read back before anything is sent. */
     data class Confirm(val query: String) : RemoteUiState
     data object Sending : RemoteUiState
-    data class Result(val message: RemoteMessage) : RemoteUiState
+
+    /** [thenMedia]: what was opened can play something, so its controls come next. */
+    data class Result(val message: RemoteMessage, val thenMedia: Boolean = false) : RemoteUiState
+    data object Media : RemoteUiState
+}
+
+internal sealed interface MediaView {
+    data object Loading : MediaView
+
+    /** [receivedAt] is on the clock of [SystemClock.elapsedRealtime]. */
+    data class Playing(val media: MediaState, val receivedAt: Long) : MediaView
+    data class Unavailable(val message: RemoteMessage) : MediaView
 }
 
 internal class WearRemoteViewModel(application: Application) : AndroidViewModel(application) {
-    private val prefs = application.getSharedPreferences("wear_remote", Context.MODE_PRIVATE)
+    private val store = WearRemoteStore(application)
 
     private val _state = MutableStateFlow<RemoteUiState>(RemoteUiState.Home)
     val state: StateFlow<RemoteUiState> = _state.asStateFlow()
 
-    private val _shortcuts = MutableStateFlow(cachedShortcuts() ?: StoredShortcuts.defaults.map { it.toRemote() })
+    private val _shortcuts = MutableStateFlow(store.shortcuts())
     val shortcuts: StateFlow<List<RemoteShortcut>> = _shortcuts.asStateFlow()
 
+    private val _icons = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val icons: StateFlow<Map<String, ImageBitmap>> = _icons.asStateFlow()
+
+    private val _media = MutableStateFlow<MediaView>(MediaView.Loading)
+    val media: StateFlow<MediaView> = _media.asStateFlow()
+
+    private var visible = false
     private var refreshJob: Job? = null
     private var sendJob: Job? = null
+    private var mediaJob: Job? = null
 
-    /** The last known list stays on screen when the phone does not answer. */
-    fun refreshShortcuts() {
+    private val pendingActions = ArrayDeque<MediaAction>()
+    private var pendingVolume = 0
+    private val mediaWakeUp = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        viewModelScope.launch { loadIcons() }
+    }
+
+    fun onVisible() {
+        visible = true
+        refreshShortcuts()
+        if (_state.value == RemoteUiState.Media) followMedia()
+    }
+
+    /** Playback is not followed while the app is off screen. */
+    fun onHidden() {
+        visible = false
+        leaveMedia()
+    }
+
+    /** The last known list and icons stay on screen when the phone does not answer. */
+    private fun refreshShortcuts() {
         if (refreshJob?.isActive == true) return
         refreshJob = viewModelScope.launch {
-            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.ListShortcuts)
-            val reply = (outcome as? RemoteOutcome.Answered)?.reply ?: return@launch
+            val shortcutsBefore = store.shortcuts()
+            val iconsBefore = store.iconsVersion()
+            val reply = ask(RemoteCommand.ListShortcuts) ?: return@launch
             if (reply.status != RemoteStatus.SHORTCUTS) return@launch
+            withContext(Dispatchers.IO) { store.saveShortcuts(reply) }
             _shortcuts.value = reply.shortcuts
-            val cached = WatchRemoteProtocol.encodeReply(reply).toString(Charsets.UTF_8)
-            prefs.edit().putString(KEY_SHORTCUTS, cached).apply()
+            for (shortcut in reply.shortcuts) {
+                if (!store.needsIcon(shortcut.id)) continue
+                val icon = ask(RemoteCommand.ShortcutIcon(shortcut.id))?.icon ?: continue
+                val saved = withContext(Dispatchers.IO) { store.saveIcon(shortcut.id, icon) }
+                if (saved) loadIcons()
+            }
+            if (shortcutsBefore != reply.shortcuts || iconsBefore != store.iconsVersion()) {
+                TileService.getUpdater(getApplication<Application>()).requestUpdate(RemoteTileService::class.java)
+            }
+        }
+    }
+
+    private suspend fun ask(command: RemoteCommand): RemoteReply? =
+        (WearRemoteClient.send(getApplication(), command) as? RemoteOutcome.Answered)?.reply
+
+    private suspend fun loadIcons() {
+        val ids = _shortcuts.value.map { it.id }
+        _icons.value = withContext(Dispatchers.IO) {
+            ids.mapNotNull { id ->
+                val png = store.icon(id) ?: return@mapNotNull null
+                BitmapFactory.decodeByteArray(png, 0, png.size)?.let { id to it.asImageBitmap() }
+            }.toMap()
         }
     }
 
     fun onDictated(text: String?) {
         val query = text?.let(WatchRemoteProtocol::cleanQuery) ?: return
+        leaveMedia()
         _state.value = RemoteUiState.Confirm(query)
     }
 
     fun onDictationUnavailable() {
+        leaveMedia()
         _state.value = RemoteUiState.Result(RemoteMessage.NO_DICTATION)
+    }
+
+    /** For a shortcut chosen on the tile. */
+    fun openShortcut(id: String) {
+        if (WatchRemoteProtocol.isValidShortcutId(id)) send(RemoteCommand.OpenShortcut(id))
     }
 
     fun send(command: RemoteCommand) {
         if (_state.value == RemoteUiState.Sending) return
+        leaveMedia()
         _state.value = RemoteUiState.Sending
         sendJob = viewModelScope.launch {
-            _state.value = RemoteUiState.Result(RemoteMessage.of(WearRemoteClient.send(getApplication(), command)))
+            val message = RemoteMessage.of(WearRemoteClient.send(getApplication(), command))
+            val thenMedia = message == RemoteMessage.OPENED && store.mediaAllowed && canPlay(command)
+            _state.value = RemoteUiState.Result(message, thenMedia)
         }
+    }
+
+    private fun canPlay(command: RemoteCommand): Boolean = when (command) {
+        is RemoteCommand.SearchYouTube, is RemoteCommand.SearchDeezer -> true
+        is RemoteCommand.OpenShortcut -> {
+            val kind = _shortcuts.value.firstOrNull { it.id == command.id }?.kind
+            kind == ShortcutKind.YOUTUBE || kind == ShortcutKind.DEEZER
+        }
+        else -> false
+    }
+
+    fun closeResult() {
+        if ((_state.value as? RemoteUiState.Result)?.thenMedia == true) openMedia() else goHome()
     }
 
     fun goHome() {
         sendJob?.cancel()
+        leaveMedia()
         _state.value = RemoteUiState.Home
     }
 
-    private fun cachedShortcuts(): List<RemoteShortcut>? =
-        prefs.getString(KEY_SHORTCUTS, null)
-            ?.let { WatchRemoteProtocol.decodeReply(it.toByteArray(Charsets.UTF_8)) }
-            ?.takeIf { it.status == RemoteStatus.SHORTCUTS }
-            ?.shortcuts
+    fun openMedia() {
+        sendJob?.cancel()
+        _media.value = MediaView.Loading
+        _state.value = RemoteUiState.Media
+        if (visible) followMedia()
+    }
+
+    fun onMediaAction(action: MediaAction) {
+        if (pendingActions.size >= MAX_PENDING_ACTIONS) return
+        pendingActions.addLast(action)
+        // Shown at once; the phone's answer then confirms or corrects it.
+        val shown = _media.value as? MediaView.Playing
+        if (action == MediaAction.PLAY_PAUSE && shown != null) {
+            val now = SystemClock.elapsedRealtime()
+            _media.value = MediaView.Playing(
+                shown.media.copy(
+                    playing = !shown.media.playing,
+                    positionMs = positionAt(shown.media, now - shown.receivedAt),
+                ),
+                receivedAt = now,
+            )
+        }
+        mediaWakeUp.trySend(Unit)
+    }
+
+    fun onVolume(steps: Int) {
+        val shown = _media.value as? MediaView.Playing ?: return
+        val volume = (shown.media.volume + steps).coerceIn(0, maxOf(shown.media.volume, shown.media.maxVolume))
+        if (volume == shown.media.volume) return
+        pendingVolume += volume - shown.media.volume
+        _media.value = shown.copy(media = shown.media.copy(volume = volume))
+        mediaWakeUp.trySend(Unit)
+    }
+
+    private fun leaveMedia() {
+        mediaJob?.cancel()
+        pendingActions.clear()
+        pendingVolume = 0
+    }
+
+    /**
+     * One message at a time over Bluetooth: what the user did goes first, with the turns of the
+     * crown added up, and the phone is otherwise asked every few seconds.
+     */
+    private fun followMedia() {
+        mediaJob?.cancel()
+        mediaJob = viewModelScope.launch {
+            while (true) {
+                val outcome = WearRemoteClient.send(getApplication(), nextMediaCommand())
+                // An answer older than the last tap would undo on screen what the user just did.
+                if (pendingActions.isNotEmpty() || pendingVolume != 0) continue
+                showMedia(outcome)
+                withTimeoutOrNull(MEDIA_REFRESH_MS) { mediaWakeUp.receive() }
+            }
+        }
+    }
+
+    private fun nextMediaCommand(): RemoteCommand {
+        pendingActions.removeFirstOrNull()?.let { return RemoteCommand.Media(it) }
+        if (pendingVolume == 0) return RemoteCommand.GetMedia
+        val steps = pendingVolume.coerceIn(-WatchRemoteProtocol.MAX_VOLUME_STEPS, WatchRemoteProtocol.MAX_VOLUME_STEPS)
+        pendingVolume -= steps
+        return RemoteCommand.MediaVolume(steps)
+    }
+
+    private fun showMedia(outcome: RemoteOutcome) {
+        val media = (outcome as? RemoteOutcome.Answered)?.reply?.media
+        if (media != null) {
+            store.mediaAllowed = true
+            _media.value = MediaView.Playing(media, SystemClock.elapsedRealtime())
+            return
+        }
+        val message = RemoteMessage.of(outcome)
+        if (message == RemoteMessage.NO_MEDIA) store.mediaAllowed = true
+        if (message == RemoteMessage.NO_MEDIA_ACCESS) store.mediaAllowed = false
+        _media.value = MediaView.Unavailable(message)
+    }
 
     private companion object {
-        const val KEY_SHORTCUTS = "shortcuts"
+        const val MEDIA_REFRESH_MS = 3_000L
+        const val MAX_PENDING_ACTIONS = 5
     }
 }
 
-/** Two characters standing for an app that has no picture here: "SNCF Connect" gives "SC". */
+/** Where playback is [elapsedMs] after the phone described it. */
+internal fun positionAt(media: MediaState, elapsedMs: Long): Long {
+    val position = media.positionMs + if (media.playing) elapsedMs.coerceAtLeast(0) else 0L
+    return if (media.durationMs > 0) position.coerceAtMost(media.durationMs) else position
+}
+
+/** Two characters standing for an app whose icon is not known yet: "SNCF Connect" gives "SC". */
 internal fun monogram(label: String): String {
     val words = label.split(' ').filter { it.isNotEmpty() }
     fun first(word: String, count: Int): String =
@@ -124,3 +304,10 @@ internal fun monogram(label: String): String {
         else -> first(words[0], 1) + first(words[1], 1)
     }
 }
+
+/** Rows of two, three and two with [center] in the middle; null keeps a place empty. */
+internal fun <T : Any> aroundCenter(items: List<T>, center: T): List<List<T?>> = listOf(
+    items.take(2),
+    listOf(items.getOrNull(2), center, items.getOrNull(3)),
+    items.drop(4).take(2),
+).filter { it.isNotEmpty() }

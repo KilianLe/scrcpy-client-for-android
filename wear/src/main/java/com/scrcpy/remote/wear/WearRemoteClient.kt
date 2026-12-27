@@ -32,8 +32,8 @@ internal sealed interface RemoteOutcome {
 internal object WearRemoteClient {
     private const val TAG = "WearRemoteClient"
 
-    /** The phone may take four seconds to find out that Android refused, and Bluetooth is slow. */
-    private const val REPLY_TIMEOUT_MS = 12_000L
+    /** The phone may look a song up, then wait to find out that Android refused to open it. */
+    private const val REPLY_TIMEOUT_MS = 15_000L
 
     suspend fun send(context: Context, command: RemoteCommand): RemoteOutcome = withContext(Dispatchers.IO) {
         val phone = WearDataLayerTransport.findPairedPhone(context) ?: return@withContext RemoteOutcome.Unreachable
