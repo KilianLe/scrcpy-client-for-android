@@ -29,8 +29,6 @@
     <string name="remote_forward">Forward</string>
     <string name="remote_rewind">Rewind</string>
     <string name="remote_search">Search</string>
-    <string name="remote_controls">Remote control</string>
-    <string name="remote_open_app">Open %1$s</string>
     <string name="remote_no_results">Nothing found</string>
     <string name="remote_artist">Artist</string>
     <string name="remote_track">Track</string>
@@ -45,4 +43,14 @@
     <string name="remote_mood_focus">Focus</string>
     <string name="remote_mood_romance">Romance</string>
     <string name="remote_mood_melancholy">Melancholy</string>
+    <string name="remote_open">Open</string>
+    <string name="remote_moods">Moods</string>
+    <string name="remote_queue">Up next</string>
+    <string name="remote_suggestions">Suggestions</string>
+    <string name="remote_lyrics">Lyrics</string>
+    <string name="remote_hide_lyrics">Hide the lyrics</string>
+    <string name="remote_home">Home</string>
+    <string name="remote_screen">Phone screen</string>
+    <string name="remote_no_queue">This app does not share what plays next</string>
+    <string name="remote_crashed">The app closed by itself</string>
 </resources>

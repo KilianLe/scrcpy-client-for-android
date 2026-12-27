@@ -61,6 +61,7 @@ import com.scrcpy.remote.session.MirrorUiState
 import com.scrcpy.remote.session.MirrorViewModel
 import com.scrcpy.remote.session.VideoFrameStats
 import com.scrcpy.remote.ui.ScrcpyMirrorView
+import com.scrcpy.remote.watch.StoredShortcuts
 
 class WearMirrorActivity : ComponentActivity() {
     private val viewModel: MirrorViewModel by viewModels()
@@ -76,17 +77,29 @@ class WearMirrorActivity : ComponentActivity() {
         val wearNodeId = intent.getStringExtra(EXTRA_WEAR_NODE_ID)?.takeIf { it.isNotBlank() }
         val phoneWidth = intent.getIntExtra(EXTRA_PHONE_WIDTH, 0)
         val phoneHeight = intent.getIntExtra(EXTRA_PHONE_HEIGHT, 0)
-        val streamConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
+        val youTube = intent.getBooleanExtra(EXTRA_YOUTUBE, false)
+        val savedConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
             ?.let(::parseWearStreamConfig)
             ?: WearStreamConfig()
+        val streamConfig = if (youTube) WearMirrorDefaults.forOwnDisplay(savedConfig) else savedConfig
 
         if (host == null && wearNodeId == null) {
             finish()
             return
         }
 
-        val settings = WearMirrorDefaults.toMirrorSettings(streamConfig)
-        val options = WearMirrorDefaults.toScrcpyOptions(streamConfig, phoneWidth, phoneHeight)
+        // YouTube gets a square display of its own, which fills the watch without touching the phone's screen.
+        val settings = WearMirrorDefaults.toMirrorSettings(streamConfig).let {
+            if (youTube) {
+                it.copy(virtualDisplay = WearMirrorDefaults.APP_DISPLAY, startApp = StoredShortcuts.YOUTUBE_PACKAGE)
+            } else {
+                it
+            }
+        }
+        val options = WearMirrorDefaults.toScrcpyOptions(streamConfig, phoneWidth, phoneHeight).copy(
+            newDisplay = settings.virtualDisplay,
+            keepDisplayContent = youTube,
+        )
         val wmSize = streamConfig.displayMode.physicalResize
         var transportLabel by mutableStateOf(
             when {
@@ -115,6 +128,8 @@ class WearMirrorActivity : ComponentActivity() {
             wmSize = wmSize,
             videoBitRateKbps = streamConfig.bitRateKbps,
             videoCodecOptions = streamConfig.videoCodecOptions,
+            // A video started here goes on playing on the phone once this screen is closed.
+            keepDisplayContent = youTube,
             customTransport = customTransport,
         )
 
@@ -388,6 +403,7 @@ class WearMirrorActivity : ComponentActivity() {
             wearNodeId = wearNodeId,
             phoneWidth = intent.getIntExtra(EXTRA_PHONE_WIDTH, 0),
             phoneHeight = intent.getIntExtra(EXTRA_PHONE_HEIGHT, 0),
+            youTube = intent.getBooleanExtra(EXTRA_YOUTUBE, false),
         )
         finish()
     }
@@ -431,6 +447,7 @@ class WearMirrorActivity : ComponentActivity() {
         private const val EXTRA_STREAM_CONFIG_JSON = "stream_config_json"
         private const val EXTRA_PHONE_WIDTH = "phone_width"
         private const val EXTRA_PHONE_HEIGHT = "phone_height"
+        private const val EXTRA_YOUTUBE = "youtube"
 
         fun createIntent(
             context: Context,
@@ -443,6 +460,8 @@ class WearMirrorActivity : ComponentActivity() {
             wearNodeId: String? = null,
             phoneWidth: Int = 0,
             phoneHeight: Int = 0,
+            /** Shows YouTube on a display of its own instead of the phone's screen. */
+            youTube: Boolean = false,
         ): Intent = Intent(context, WearMirrorActivity::class.java).apply {
             putExtra(EXTRA_HOST, host)
             putExtra(EXTRA_PORT, port)
@@ -452,6 +471,7 @@ class WearMirrorActivity : ComponentActivity() {
             putExtra(EXTRA_DIRECT_COMPANION, directCompanion)
             putExtra(EXTRA_PHONE_WIDTH, phoneWidth)
             putExtra(EXTRA_PHONE_HEIGHT, phoneHeight)
+            putExtra(EXTRA_YOUTUBE, youTube)
             if (wearNodeId != null) putExtra(EXTRA_WEAR_NODE_ID, wearNodeId)
         }
     }

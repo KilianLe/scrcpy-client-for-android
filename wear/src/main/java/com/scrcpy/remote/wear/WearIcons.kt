@@ -250,6 +250,28 @@ internal object WearIcons {
         }
     }
 
+    val QueueMusic: ImageVector by lazy {
+        icon("QueueMusic") {
+            moveTo(15f, 6f); horizontalLineTo(3f); verticalLineToRelative(2f); horizontalLineToRelative(12f); close()
+            moveTo(15f, 10f); horizontalLineTo(3f); verticalLineToRelative(2f); horizontalLineToRelative(12f); close()
+            moveTo(3f, 16f); horizontalLineToRelative(8f); verticalLineToRelative(-2f); horizontalLineTo(3f); close()
+            moveTo(17f, 6f); verticalLineToRelative(8.18f); curveToRelative(-0.31f, -0.11f, -0.65f, -0.18f, -1f, -0.18f)
+            curveToRelative(-1.66f, 0f, -3f, 1.34f, -3f, 3f); reflectiveCurveToRelative(1.34f, 3f, 3f, 3f)
+            reflectiveCurveToRelative(3f, -1.34f, 3f, -3f); verticalLineTo(8f); horizontalLineToRelative(3f)
+            verticalLineTo(6f); close()
+        }
+    }
+
+    /** A film frame around a triangle, which is left out by being drawn the other way round. */
+    val Video: ImageVector by lazy {
+        icon("Video") {
+            moveTo(4f, 5f); horizontalLineTo(20f); curveToRelative(1.1f, 0f, 2f, 0.9f, 2f, 2f); verticalLineTo(17f)
+            curveToRelative(0f, 1.1f, -0.9f, 2f, -2f, 2f); horizontalLineTo(4f); curveToRelative(-1.1f, 0f, -2f, -0.9f, -2f, -2f)
+            verticalLineTo(7f); curveToRelative(0f, -1.1f, 0.9f, -2f, 2f, -2f); close()
+            moveTo(10f, 8.5f); verticalLineTo(15.5f); lineTo(16f, 12f); close()
+        }
+    }
+
     val Apps: ImageVector by lazy {
         icon("Apps") {
             moveTo(4f, 8f); horizontalLineToRelative(4f); verticalLineTo(4f); horizontalLineTo(4f); verticalLineToRelative(4f); close()

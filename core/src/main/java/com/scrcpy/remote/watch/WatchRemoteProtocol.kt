@@ -6,7 +6,10 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.util.Locale
 
-/** What the watch may ask for. A closed list: never a URL, a package name or an intent. */
+/**
+ * What the watch may ask for. A closed list: never a URL, a package name or an intent. The media
+ * commands name the shortcut whose app is meant, or null for whatever is playing.
+ */
 sealed interface RemoteCommand {
     data class SearchYouTube(val query: String) : RemoteCommand
     data class SearchWeb(val query: String) : RemoteCommand
@@ -21,14 +24,21 @@ sealed interface RemoteCommand {
     data class OpenMood(val mood: DeezerMood) : RemoteCommand
     data object ListShortcuts : RemoteCommand
     data class ShortcutIcon(val id: String) : RemoteCommand
-    data object GetMedia : RemoteCommand
-    data class Media(val action: MediaAction) : RemoteCommand
+    data class GetMedia(val shortcut: String? = null) : RemoteCommand
+    data class Media(val action: MediaAction, val shortcut: String? = null) : RemoteCommand
 
     /** Turns the volume of what is playing up or down by [steps]. */
-    data class MediaVolume(val steps: Int) : RemoteCommand
+    data class MediaVolume(val steps: Int, val shortcut: String? = null) : RemoteCommand
+    data class SeekTo(val positionMs: Long, val shortcut: String? = null) : RemoteCommand
 
     /** Asks for the words of the song that is playing. */
-    data object GetLyrics : RemoteCommand
+    data class GetLyrics(val shortcut: String? = null) : RemoteCommand
+
+    /** Asks for what plays next. */
+    data class GetQueue(val shortcut: String? = null) : RemoteCommand
+
+    /** Jumps to a [QueueItem]. */
+    data class PlayQueueItem(val id: Long, val shortcut: String? = null) : RemoteCommand
 }
 
 enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, FORWARD, REWIND }
@@ -45,7 +55,15 @@ data class MediaState(
     val volume: Int,
     val maxVolume: Int,
     val actions: Set<MediaAction>,
+    /** The id of the playing app's shortcut; empty when it has none. */
+    val shortcut: String = "",
+    val seekable: Boolean = false,
+    /** True when the app shares what plays next. */
+    val hasQueue: Boolean = false,
 )
+
+/** [id] is the playing app's own number for this place in its queue. */
+data class QueueItem(val id: Long, val title: String, val subtitle: String, val current: Boolean)
 
 data class RemoteRequest(val requestId: String, val command: RemoteCommand)
 
@@ -84,6 +102,10 @@ enum class RemoteStatus {
     LYRICS,
     LYRICS_LOADING,
     NO_LYRICS,
+
+    /** Answers to [RemoteCommand.GetQueue]. */
+    QUEUE,
+    NO_QUEUE,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -104,6 +126,8 @@ data class RemoteReply(
     val results: List<RemoteResult> = emptyList(),
     /** Only with [RemoteStatus.LYRICS]. */
     val lyrics: List<LyricLine> = emptyList(),
+    /** Only with [RemoteStatus.QUEUE]. */
+    val queue: List<QueueItem> = emptyList(),
 )
 
 /**
@@ -120,6 +144,7 @@ object WatchRemoteProtocol {
     const val MAX_MEDIA_TEXT_LENGTH = 80
     const val MAX_VOLUME_STEPS = 15
     const val MAX_RESULTS = 12
+    const val MAX_QUEUE_ITEMS = 30
     const val MAX_LYRIC_LINES = 200
     const val MAX_LYRIC_LENGTH = 120
 
@@ -148,11 +173,18 @@ object WatchRemoteProtocol {
     private const val ARTIST_PAGE = "ARTIST_PAGE"
     private const val OPEN_MOOD = "OPEN_MOOD"
     private const val GET_LYRICS = "GET_LYRICS"
+    private const val SEEK_TO = "SEEK_TO"
+    private const val GET_QUEUE = "GET_QUEUE"
+    private const val PLAY_QUEUE_ITEM = "PLAY_QUEUE_ITEM"
+
+    /** The media commands with something to say before the shortcut's id. */
+    private val mediaWithValue = setOf(MEDIA, MEDIA_VOLUME, SEEK_TO, PLAY_QUEUE_ITEM)
 
     private val requestIdPattern = Regex("[0-9a-f]{16}")
     private val shortcutIdPattern = Regex("[a-z0-9_]{1,40}")
     private val iconPattern = Regex("[A-Za-z0-9+/]+={0,2}")
     private val stepsPattern = Regex("-?[1-9][0-9]?")
+    private val numberPattern = Regex("-?[0-9]{1,18}")
 
     fun isValidShortcutId(id: String): Boolean = shortcutIdPattern.matches(id)
 
@@ -174,13 +206,16 @@ object WatchRemoteProtocol {
             is RemoteCommand.OpenShortcut -> OPEN_SHORTCUT to command.id
             RemoteCommand.ListShortcuts -> LIST_SHORTCUTS to null
             is RemoteCommand.ShortcutIcon -> SHORTCUT_ICON to command.id
-            RemoteCommand.GetMedia -> GET_MEDIA to null
-            is RemoteCommand.Media -> MEDIA to command.action.name
-            is RemoteCommand.MediaVolume -> MEDIA_VOLUME to command.steps.toString()
+            is RemoteCommand.GetMedia -> GET_MEDIA to command.shortcut
+            is RemoteCommand.Media -> MEDIA to words(command.action.name, command.shortcut)
+            is RemoteCommand.MediaVolume -> MEDIA_VOLUME to words(command.steps, command.shortcut)
+            is RemoteCommand.SeekTo -> SEEK_TO to words(command.positionMs, command.shortcut)
+            is RemoteCommand.GetLyrics -> GET_LYRICS to command.shortcut
+            is RemoteCommand.GetQueue -> GET_QUEUE to command.shortcut
+            is RemoteCommand.PlayQueueItem -> PLAY_QUEUE_ITEM to words(command.id, command.shortcut)
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
-            RemoteCommand.GetLyrics -> GET_LYRICS to null
         }
         return listOfNotNull(VERSION, request.requestId, name, argument)
             .joinToString("\n")
@@ -200,18 +235,39 @@ object WatchRemoteProtocol {
             OPEN_SHORTCUT -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::OpenShortcut)
             LIST_SHORTCUTS -> if (argument == null) RemoteCommand.ListShortcuts else null
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
-            GET_MEDIA -> if (argument == null) RemoteCommand.GetMedia else null
-            MEDIA -> MediaAction.entries.firstOrNull { it.name == argument }?.let(RemoteCommand::Media)
-            MEDIA_VOLUME -> argument?.takeIf(stepsPattern::matches)?.toInt()
-                ?.takeIf { it in -MAX_VOLUME_STEPS..MAX_VOLUME_STEPS }
-                ?.let(RemoteCommand::MediaVolume)
+            GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM ->
+                parseMediaCommand(name, argument)
             OPEN_RESULT -> argument?.let(::parseOpenResult)
             ARTIST_PAGE -> argument?.takeIf(ResultKind.ARTIST::isValidId)?.let(RemoteCommand::ArtistPage)
             OPEN_MOOD -> DeezerMood.entries.firstOrNull { it.name == argument }?.let(RemoteCommand::OpenMood)
-            GET_LYRICS -> if (argument == null) RemoteCommand.GetLyrics else null
             else -> null
         } ?: return null
         return RemoteRequest(requestId, command)
+    }
+
+    private fun words(value: Any, shortcut: String?): String = if (shortcut == null) "$value" else "$value $shortcut"
+
+    private fun parseMediaCommand(name: String, argument: String?): RemoteCommand? {
+        val fields = argument?.split(' ').orEmpty()
+        val values = if (name in mediaWithValue) 1 else 0
+        if (fields.size !in values..values + 1) return null
+        val shortcut = fields.getOrNull(values)
+        if (shortcut != null && !isValidShortcutId(shortcut)) return null
+        val value = fields.firstOrNull().orEmpty()
+        return when (name) {
+            GET_MEDIA -> RemoteCommand.GetMedia(shortcut)
+            GET_LYRICS -> RemoteCommand.GetLyrics(shortcut)
+            GET_QUEUE -> RemoteCommand.GetQueue(shortcut)
+            MEDIA -> MediaAction.entries.firstOrNull { it.name == value }?.let { RemoteCommand.Media(it, shortcut) }
+            MEDIA_VOLUME -> value.takeIf(stepsPattern::matches)?.toInt()
+                ?.takeIf { it in -MAX_VOLUME_STEPS..MAX_VOLUME_STEPS }
+                ?.let { RemoteCommand.MediaVolume(it, shortcut) }
+            SEEK_TO -> value.takeIf(numberPattern::matches)?.toLong()?.takeIf { it >= 0 }
+                ?.let { RemoteCommand.SeekTo(it, shortcut) }
+            PLAY_QUEUE_ITEM -> value.takeIf(numberPattern::matches)?.toLong()
+                ?.let { RemoteCommand.PlayQueueItem(it, shortcut) }
+            else -> null
+        }
     }
 
     /** The id of a message whose command was refused, so the watch can still be answered. */
@@ -227,6 +283,9 @@ object WatchRemoteProtocol {
                 "${it.kind.name}\t${it.id}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}\t${it.picture.orEmpty()}"
             }
             RemoteStatus.LYRICS -> reply.lyrics.take(MAX_LYRIC_LINES).map { "${it.atMs}\t${cleanLyric(it.text)}" }
+            RemoteStatus.QUEUE -> reply.queue.take(MAX_QUEUE_ITEMS).map {
+                "${it.id}\t${flag(it.current)}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}"
+            }
             else -> emptyList()
         }
         return (listOf(VERSION, reply.requestId, reply.status.name) + rows)
@@ -261,6 +320,10 @@ object WatchRemoteProtocol {
                 if (rows.size > MAX_LYRIC_LINES) return null
                 RemoteReply(requestId, status, lyrics = rows.map { parseLyric(it) ?: return null })
             }
+            RemoteStatus.QUEUE -> {
+                if (rows.size > MAX_QUEUE_ITEMS) return null
+                RemoteReply(requestId, status, queue = rows.map { parseQueueItem(it) ?: return null })
+            }
             else -> if (rows.isEmpty()) RemoteReply(requestId, status) else null
         }
     }
@@ -269,37 +332,56 @@ object WatchRemoteProtocol {
         cleanMediaText(media.app),
         cleanMediaText(media.title),
         cleanMediaText(media.artist),
-        if (media.playing) "1" else "0",
+        flag(media.playing),
         media.positionMs.coerceAtLeast(0).toString(),
         media.durationMs.coerceAtLeast(0).toString(),
         media.volume.coerceAtLeast(0).toString(),
         media.maxVolume.coerceAtLeast(0).toString(),
         media.actions.joinToString(",") { it.name },
+        media.shortcut,
+        flag(media.seekable),
+        flag(media.hasQueue),
     ).joinToString("\t")
 
     private fun parseMedia(row: String): MediaState? {
         val fields = row.split('\t')
-        if (fields.size != 9) return null
+        if (fields.size != 12) return null
         val texts = fields.take(3)
         if (texts.any { cleanMediaText(it) != it }) return null
-        val playing = when (fields[3]) {
-            "1" -> true
-            "0" -> false
-            else -> return null
-        }
+        if (fields[9].isNotEmpty() && !isValidShortcutId(fields[9])) return null
         val actions = fields[8].split(',').filter { it.isNotEmpty() }
             .map { name -> MediaAction.entries.firstOrNull { it.name == name } ?: return null }
         return MediaState(
             app = texts[0],
             title = texts[1],
             artist = texts[2],
-            playing = playing,
+            playing = parseFlag(fields[3]) ?: return null,
             positionMs = fields[4].toLongOrNull()?.takeIf { it >= 0 } ?: return null,
             durationMs = fields[5].toLongOrNull()?.takeIf { it >= 0 } ?: return null,
             volume = fields[6].toIntOrNull()?.takeIf { it >= 0 } ?: return null,
             maxVolume = fields[7].toIntOrNull()?.takeIf { it >= 0 } ?: return null,
             actions = actions.toSet(),
+            shortcut = fields[9],
+            seekable = parseFlag(fields[10]) ?: return null,
+            hasQueue = parseFlag(fields[11]) ?: return null,
         )
+    }
+
+    private fun flag(value: Boolean): String = if (value) "1" else "0"
+
+    private fun parseFlag(field: String): Boolean? = when (field) {
+        "1" -> true
+        "0" -> false
+        else -> null
+    }
+
+    private fun parseQueueItem(row: String): QueueItem? {
+        val fields = row.split('\t')
+        if (fields.size != 4) return null
+        val (id, current, title, subtitle) = fields
+        if (!numberPattern.matches(id) || title.isEmpty()) return null
+        if (cleanMediaText(title) != title || cleanMediaText(subtitle) != subtitle) return null
+        return QueueItem(id.toLong(), title, subtitle, parseFlag(current) ?: return null)
     }
 
     private fun parseOpenResult(argument: String): RemoteCommand? {

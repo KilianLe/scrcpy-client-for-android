@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.QueueItem
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
@@ -32,12 +33,15 @@ internal object MediaRemote {
     suspend fun handle(context: Context, requestId: String, command: RemoteCommand): RemoteReply {
         if (!hasAccess(context)) return RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
         return try {
-            val target = findController(context)
-            if (command == RemoteCommand.GetLyrics) return lyrics(requestId, target)
-            if (target != null && command != RemoteCommand.GetMedia) {
+            val target = findController(context, shortcutOf(command))
+            if (command is RemoteCommand.GetLyrics) return lyrics(requestId, target)
+            if (command is RemoteCommand.GetQueue) return queue(requestId, target)
+            if (target != null && command !is RemoteCommand.GetMedia) {
                 when (command) {
                     is RemoteCommand.Media -> act(target, command.action)
                     is RemoteCommand.MediaVolume -> changeVolume(target, command.steps)
+                    is RemoteCommand.SeekTo -> seekTo(target, command.positionMs)
+                    is RemoteCommand.PlayQueueItem -> playQueueItem(target, command.id)
                     else -> Unit
                 }
                 delay(SETTLE_MS)
@@ -51,6 +55,36 @@ internal object MediaRemote {
         } catch (_: SecurityException) {
             RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
         }
+    }
+
+    private fun shortcutOf(command: RemoteCommand): String? = when (command) {
+        is RemoteCommand.GetMedia -> command.shortcut
+        is RemoteCommand.Media -> command.shortcut
+        is RemoteCommand.MediaVolume -> command.shortcut
+        is RemoteCommand.SeekTo -> command.shortcut
+        is RemoteCommand.GetLyrics -> command.shortcut
+        is RemoteCommand.GetQueue -> command.shortcut
+        is RemoteCommand.PlayQueueItem -> command.shortcut
+        else -> null
+    }
+
+    /** Starts at what is playing: the watch has little room for what is already over. */
+    private fun queue(requestId: String, controller: MediaController?): RemoteReply {
+        val queue = controller?.queue.orEmpty()
+        val active = controller?.playbackState?.activeQueueItemId
+        val first = queue.indexOfFirst { it.queueId == active }
+        val items = queue.drop(maxOf(first, 0)).mapNotNull { item ->
+            val title = WatchRemoteProtocol.cleanMediaText(item.description.title?.toString()).ifEmpty { return@mapNotNull null }
+            val subtitle = WatchRemoteProtocol.cleanMediaText(item.description.subtitle?.toString())
+            QueueItem(item.queueId, title, subtitle, current = item.queueId == active)
+        }.take(WatchRemoteProtocol.MAX_QUEUE_ITEMS)
+        if (items.isEmpty()) return RemoteReply(requestId, RemoteStatus.NO_QUEUE)
+        return RemoteReply(requestId, RemoteStatus.QUEUE, queue = items)
+    }
+
+    private fun playQueueItem(controller: MediaController, id: Long) {
+        // The queue may have changed since the watch received it.
+        if (controller.queue.orEmpty().any { it.queueId == id }) controller.transportControls.skipToQueueItem(id)
     }
 
     private fun lyrics(requestId: String, controller: MediaController?): RemoteReply {
@@ -73,11 +107,14 @@ internal object MediaRemote {
         )
     }
 
-    /** What is playing now, or else the most recent app that is only paused. */
-    private fun findController(context: Context): MediaController? {
+    /** What is playing now, or else the most recent app that is only paused. [shortcut] limits it to one app. */
+    private fun findController(context: Context, shortcut: String?): MediaController? {
         val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
+        val wanted = shortcut?.let { id ->
+            RemoteShortcutStore(context).load().firstOrNull { it.id == id }?.packageName ?: return null
+        }
         val sessions = manager.getActiveSessions(ComponentName(context, RemoteMediaAccessService::class.java))
-            .filter { it.packageName != context.packageName }
+            .filter { it.packageName != context.packageName && (wanted == null || it.packageName == wanted) }
         return sessions.firstOrNull { isPlaying(it.playbackState) }
             ?: sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
     }
@@ -108,9 +145,16 @@ internal object MediaRemote {
         }
     }
 
-    private fun seekBy(controller: MediaController, state: PlaybackState, offsetMs: Long) {
+    private fun seekBy(controller: MediaController, state: PlaybackState, offsetMs: Long) =
+        jump(controller, positionOf(state) + offsetMs)
+
+    private fun seekTo(controller: MediaController, positionMs: Long) {
+        if (controller.playbackState?.announces(PlaybackState.ACTION_SEEK_TO) == true) jump(controller, positionMs)
+    }
+
+    private fun jump(controller: MediaController, positionMs: Long) {
         val duration = durationOf(controller)
-        val target = (positionOf(state) + offsetMs).coerceAtLeast(0)
+        val target = positionMs.coerceAtLeast(0)
         controller.transportControls.seekTo(if (duration > 0) target.coerceAtMost(duration) else target)
     }
 
@@ -138,6 +182,9 @@ internal object MediaRemote {
             volume = volume?.currentVolume ?: 0,
             maxVolume = volume?.maxVolume ?: 0,
             actions = supported(state),
+            shortcut = RemoteShortcutStore(context).load().firstOrNull { it.packageName == controller.packageName }?.id.orEmpty(),
+            seekable = state.announces(PlaybackState.ACTION_SEEK_TO) && durationOf(controller) > 0,
+            hasQueue = controller.queue.orEmpty().size > 1,
         )
     }
 

@@ -19,13 +19,22 @@ class WatchRemoteProtocolTest {
             RemoteCommand.OpenShortcut("app_12ab"),
             RemoteCommand.ListShortcuts,
             RemoteCommand.ShortcutIcon("youtube"),
-            RemoteCommand.GetMedia,
+            RemoteCommand.GetMedia(),
+            RemoteCommand.GetMedia("deezer"),
+            RemoteCommand.Media(MediaAction.NEXT, "deezer"),
             RemoteCommand.MediaVolume(-3),
+            RemoteCommand.MediaVolume(2, "youtube"),
+            RemoteCommand.SeekTo(0),
+            RemoteCommand.SeekTo(61_000, "deezer"),
+            RemoteCommand.GetQueue("deezer"),
+            RemoteCommand.PlayQueueItem(-1, "deezer"),
+            RemoteCommand.PlayQueueItem(42),
             RemoteCommand.OpenResult(ResultKind.TRACK, "6297555"),
             RemoteCommand.OpenResult(ResultKind.VIDEO, "abc_DEF-123"),
             RemoteCommand.ArtistPage("310260"),
-            RemoteCommand.GetLyrics,
-        ) + MediaAction.entries.map(RemoteCommand::Media) + DeezerMood.entries.map(RemoteCommand::OpenMood)
+            RemoteCommand.GetLyrics(),
+            RemoteCommand.GetLyrics("deezer"),
+        ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
             val request = RemoteRequest(id, command)
             assertEquals(request, WatchRemoteProtocol.decodeRequest(WatchRemoteProtocol.encodeRequest(request)))
@@ -53,6 +62,11 @@ class WatchRemoteProtocolTest {
         assertNull("argument on a list", decode("1\n$id\nLIST_SHORTCUTS\nx"))
         assertNull("icon of a package", decode("1\n$id\nSHORTCUT_ICON\ncom.example.app"))
         assertNull("unknown action", decode("1\n$id\nMEDIA\nDELETE"))
+        assertNull("two shortcuts", decode("1\n$id\nMEDIA\nNEXT deezer youtube"))
+        assertNull("media of a package", decode("1\n$id\nGET_MEDIA\ncom.example.app"))
+        assertNull("seek before the start", decode("1\n$id\nSEEK_TO\n-5"))
+        assertNull("seek without a place", decode("1\n$id\nSEEK_TO"))
+        assertNull("queue place", decode("1\n$id\nPLAY_QUEUE_ITEM\nx"))
         assertNull("unknown mood", decode("1\n$id\nOPEN_MOOD\nplaylist/5"))
         assertNull("artist address", decode("1\n$id\nARTIST_PAGE\n5/../6"))
         for (result in listOf("TRACK", "TRACK 0", "TRACK abc", "TRACK 5 6", "VIDEO 5", "VIDEO abc_DEF-12/", "URL 5")) {
@@ -102,7 +116,7 @@ class WatchRemoteProtocolTest {
         assertEquals(largest, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(largest)))
 
         val playing = MediaState("Deezer", "Alors on danse", "Stromae", true, 61_000, 206_000, 7, 25,
-            setOf(MediaAction.PLAY_PAUSE, MediaAction.NEXT))
+            setOf(MediaAction.PLAY_PAUSE, MediaAction.NEXT), "deezer", seekable = true, hasQueue = true)
         val live = MediaState("YouTube", "", "", false, 0, 0, 0, 0, emptySet())
         for (media in listOf(playing, live)) {
             val reply = RemoteReply(id, RemoteStatus.MEDIA, media = media)
@@ -117,6 +131,14 @@ class WatchRemoteProtocolTest {
         }
         for (list in listOf(results, listOf(RemoteResult(ResultKind.VIDEO, "abc_DEF-123", "Titre")))) {
             val reply = RemoteReply(id, RemoteStatus.RESULTS, results = list)
+            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+        }
+    }
+
+    @Test fun aFullQueueSurvivesTheTrip() {
+        val queue = (1L..WatchRemoteProtocol.MAX_QUEUE_ITEMS).map { QueueItem(it, "é".repeat(80), "🎵".repeat(40), it == 1L) }
+        for (list in listOf(queue, listOf(QueueItem(-1, "Titre", "", false)))) {
+            val reply = RemoteReply(id, RemoteStatus.QUEUE, queue = list)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
         }
     }
@@ -138,8 +160,12 @@ class WatchRemoteProtocolTest {
         assertNull(reply("1\n$id\nICON\nnot base64!"))
         assertNull(reply("1\n$id\nMEDIA"))
         assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0"))
-        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t-1\t0\t0\t0\t"))
-        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\tDELETE"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t-1\t0\t0\t0\t\t\t0\t0"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\t\tcom.app\t0\t0"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\t\tdeezer\tyes\t0"))
+        assertNull(reply("1\n$id\nQUEUE\n5\t1\t\t"))
+        assertNull(reply("1\n$id\nQUEUE\nx\t1\tTitle\t"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\tDELETE\t\t0\t0"))
         assertNull(reply("1\n$id\nRESULTS\nTRACK\t5\t\t\t"))
         assertNull(reply("1\n$id\nRESULTS\nTRACK\t5\tTitle\t\tnot base64!"))
         assertNull(reply("1\n$id\nRESULTS\nTRACK\tx\tTitle\t\t"))

@@ -185,6 +185,18 @@ data class WearStreamConfig(
 object WearMirrorDefaults {
     const val DEFAULT_ADB_PORT = 5555
 
+    /** A square of 320 dp, the narrowest screen phone apps are made for. */
+    const val APP_DISPLAY = "480x480/240"
+
+    /** Leaves out what only makes sense for the phone's own screen. */
+    fun forOwnDisplay(config: WearStreamConfig): WearStreamConfig = config.copy(
+        displayMode = WearDisplayMode.NATIVE,
+        orientationLock = WearOrientationLock.AUTO,
+        cropMode = WearCropMode.NONE,
+        cameraMode = WearCameraMode.SCREEN,
+        viewOnly = false,
+    )
+
     fun toMirrorSettings(config: WearStreamConfig = WearStreamConfig()): MirrorSettings = MirrorSettings(
         maxSize = config.maxSize,
         videoBitRateMbps = (config.bitRateKbps / 1000).coerceIn(1, 30),

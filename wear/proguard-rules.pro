@@ -1,6 +1,8 @@
 # Keep the scrcpy protocol classes readable in crash reports: they are the pieces most likely to
 # need diagnosing from a user-supplied stack trace.
 -keepnames class com.scrcpy.remote.scrcpy.** { *; }
+# The watch shows these names itself after a crash (LastCrash).
+-keepnames class com.scrcpy.remote.wear.** { *; }
 
 # Strip verbose logging from release builds. Warnings and errors are kept.
 -assumenosideeffects class android.util.Log {

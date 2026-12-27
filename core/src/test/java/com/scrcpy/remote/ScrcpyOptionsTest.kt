@@ -18,6 +18,8 @@ class ScrcpyOptionsTest {
 
     @Test fun flexibleDesktopsAreOptInAndCannotReachOtherCaptureModes() {
         assertFalse(ScrcpyOptions(newDisplay = "").toServerArgs().contains("flex_display=true"))
+        assertTrue(ScrcpyOptions(newDisplay = "", keepDisplayContent = true).toServerArgs().contains("vd_destroy_content=false"))
+        assertFalse(ScrcpyOptions(keepDisplayContent = true).toServerArgs().any { it.startsWith("vd_") })
         val flexible = ScrcpyOptions(newDisplay = "720x1600/280", flexDisplay = true)
         assertTrue(flexible.toServerArgs().contains("flex_display=true"))
         assertTrue(flexible.toServerArgs().contains("display_ime_policy=local"))

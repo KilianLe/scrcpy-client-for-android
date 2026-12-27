@@ -36,6 +36,8 @@ data class ScrcpyOptions(
      */
     val newDisplay: String? = null,
     val flexDisplay: Boolean = false,
+    /** `vd_destroy_content=false`: when the session ends, its apps move to the device's own screen. */
+    val keepDisplayContent: Boolean = false,
     val crop: String? = null,
     val captureOrientation: CaptureOrientation = CaptureOrientation.FOLLOW_DEVICE,
     /**
@@ -140,6 +142,7 @@ data class ScrcpyOptions(
                 // the display id to "none" itself once a virtual display is requested.
                 add("new_display=$newDisplay")
                 if (flexDisplay) add("flex_display=true")
+                if (keepDisplayContent) add("vd_destroy_content=false")
                 // Without this the device shows the soft keyboard on its own screen instead of the
                 // display being mirrored, so it would be invisible here and visible to whoever is
                 // holding the device — the opposite of what a virtual display is for.

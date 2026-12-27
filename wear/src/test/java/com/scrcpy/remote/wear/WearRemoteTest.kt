@@ -5,6 +5,8 @@ import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WearRemoteTest {
@@ -20,6 +22,7 @@ class WearRemoteTest {
         assertEquals(RemoteMessage.NO_MEDIA, messageFor(RemoteStatus.NO_MEDIA))
         assertEquals(RemoteMessage.NO_MEDIA_ACCESS, messageFor(RemoteStatus.NO_MEDIA_ACCESS))
         assertEquals(RemoteMessage.NO_RESULTS, messageFor(RemoteStatus.NO_RESULTS))
+        assertEquals(RemoteMessage.NO_QUEUE, messageFor(RemoteStatus.NO_QUEUE))
         assertEquals(RemoteMessage.FAILED, messageFor(RemoteStatus.ERROR))
         assertEquals(RemoteMessage.UNREACHABLE, RemoteMessage.of(RemoteOutcome.Unreachable))
         assertEquals(RemoteMessage.NO_ANSWER, RemoteMessage.of(RemoteOutcome.NoAnswer))
@@ -60,6 +63,37 @@ class WearRemoteTest {
         val crown = CrownSteps()
         assertEquals(0, crown.add(40f))
         assertEquals(-1, crown.add(-50f))
+    }
+
+    @Test fun theRingStartsAtTheTopAndGoesClockwise() {
+        assertEquals(0f, Ring.fractionAt(0f, -10f), 0.001f)
+        assertEquals(0.25f, Ring.fractionAt(10f, 0f), 0.001f)
+        assertEquals(0.5f, Ring.fractionAt(0f, 10f), 0.001f)
+        assertEquals(0.75f, Ring.fractionAt(-10f, 0f), 0.001f)
+    }
+
+    @Test fun draggingPastTheTopStaysAtTheSameEnd() {
+        assertEquals(0.4f, Ring.follow(0.3f, 0.4f), 0f)
+        assertEquals(1f, Ring.follow(0.95f, 0.02f), 0f)
+        assertEquals(0f, Ring.follow(0.05f, 0.97f), 0f)
+    }
+
+    @Test fun onlyTheHandleIsDragged() {
+        assertTrue(Ring.isOnHandle(95f, 5f, 90f, 0.25f, 24f))
+        assertFalse("elsewhere on the ring", Ring.isOnHandle(0f, 90f, 90f, 0.25f, 24f))
+        assertFalse("a button inside it", Ring.isOnHandle(60f, 0f, 90f, 0.25f, 40f))
+    }
+
+    @Test fun timesAreWrittenLikeOnAPlayer() {
+        assertEquals("0:00", clock(-5))
+        assertEquals("3:04", clock(184_900))
+        assertEquals("1:02:07", clock(3_727_000))
+    }
+
+    @Test fun aCrashIsToldWithoutItsMessage() {
+        val text = LastCrash.describe(RuntimeException("outer", IllegalStateException("ma recherche")))
+        assertTrue(text, text.startsWith("IllegalStateException\nWearRemoteTest."))
+        assertFalse(text, "recherche" in text)
     }
 
     @Test fun theTileKeepsTheMicrophoneInTheMiddle() {

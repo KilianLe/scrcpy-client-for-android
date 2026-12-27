@@ -17,6 +17,7 @@ class ConnectionRequest(
     val wmSize: String? = null,
     val videoBitRateKbps: Int? = null,
     val videoCodecOptions: String? = null,
+    val keepDisplayContent: Boolean = false,
     val customTransport: ((StartupResources, (String) -> Unit) -> ScrcpyByteStreams)? = null,
     private val settingsProvider: () -> MirrorSettings,
 ) {

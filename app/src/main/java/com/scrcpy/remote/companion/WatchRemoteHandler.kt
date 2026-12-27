@@ -121,7 +121,8 @@ internal object WatchRemoteHandler {
                     ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
                 return RemoteReply(request.requestId, RemoteStatus.ICON, icon = icon)
             }
-            RemoteCommand.GetMedia, is RemoteCommand.Media, is RemoteCommand.MediaVolume, RemoteCommand.GetLyrics ->
+            is RemoteCommand.GetMedia, is RemoteCommand.Media, is RemoteCommand.MediaVolume, is RemoteCommand.SeekTo,
+            is RemoteCommand.GetLyrics, is RemoteCommand.GetQueue, is RemoteCommand.PlayQueueItem ->
                 return MediaRemote.handle(context, request.requestId, command)
             is RemoteCommand.ArtistPage -> {
                 val results = SearchCatalogue.artist(command.id)

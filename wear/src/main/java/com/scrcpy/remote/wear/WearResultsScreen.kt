@@ -3,13 +3,18 @@ package com.scrcpy.remote.wear
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
@@ -20,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -33,14 +37,18 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.wear.compose.material.Button
+import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
+import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import com.scrcpy.remote.watch.DeezerMood
+import com.scrcpy.remote.watch.QueueItem
 import com.scrcpy.remote.watch.RemoteResult
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.ResultKind
@@ -48,8 +56,9 @@ import com.scrcpy.remote.watch.ShortcutKind
 
 /** A black, round-screen list that the crown scrolls. */
 @Composable
-internal fun RemoteList(content: ScalingLazyListScope.() -> Unit) {
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+internal fun RemoteList(onHome: (() -> Unit)? = null, content: ScalingLazyListScope.() -> Unit) {
+    // The way home is above the title, which stays the first thing to be read.
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = if (onHome == null) 0 else 1)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Scaffold(positionIndicator = { PositionIndicator(scalingLazyListState = listState) }) {
@@ -63,7 +72,24 @@ internal fun RemoteList(content: ScalingLazyListScope.() -> Unit) {
                 ),
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
-            content = content,
+        ) {
+            if (onHome != null) item { HomeButton(onHome) }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun HomeButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.size(36.dp),
+        colors = ButtonDefaults.secondaryButtonColors(),
+    ) {
+        Icon(
+            Icons.Default.Home,
+            contentDescription = stringResource(R.string.remote_home),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -80,47 +106,87 @@ internal fun ListTitle(text: String) {
     )
 }
 
-/** What the watch can do with an app that plays: control it, search in it, start a mood or open it. */
+/** What can be started in an app that is not playing. */
 @Composable
-internal fun WearAppScreen(
+internal fun WearIdleScreen(
     shortcut: RemoteShortcut,
-    logo: ImageBitmap?,
-    media: MediaView,
-    onOpenMedia: () -> Unit,
+    problem: RemoteMessage?,
     onSearch: () -> Unit,
-    onMood: (DeezerMood) -> Unit,
-    onOpenApp: () -> Unit,
+    onMoods: () -> Unit,
+    onSuggestions: () -> Unit,
+    onOpen: () -> Unit,
 ) {
-    RemoteList {
-        item { ListTitle(shortcut.label) }
-        item {
-            ActionChip(
-                label = stringResource(R.string.remote_controls),
-                picture = Icons.Default.PlayArrow,
-                detail = (media as? MediaView.Playing)?.media?.title?.ifEmpty { null },
-                primary = true,
-                onClick = onOpenMedia,
-            )
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            if (problem == null) shortcut.label else stringResource(problem.text),
+            modifier = Modifier.width(130.dp),
+            style = if (problem == null) MaterialTheme.typography.button else MaterialTheme.typography.caption3,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val row = Modifier.width(154.dp).height(42.dp)
+        // An app that only has a page because it was playing has nothing to search in.
+        if (shortcut.kind in searchable) {
+            ActionChip(stringResource(R.string.remote_search), Icons.Default.Search, row, primary = true, onClick = onSearch)
         }
-        item { ActionChip(stringResource(R.string.remote_search), Icons.Default.Search, onClick = onSearch) }
         if (shortcut.kind == ShortcutKind.DEEZER) {
-            items(DeezerMood.entries) { mood ->
-                ActionChip(stringResource(moodLabel(mood)), WearIcons.MusicNote, onClick = { onMood(mood) })
+            ActionChip(stringResource(R.string.remote_moods), WearIcons.MusicNote, row, onClick = onMoods)
+        }
+        if (shortcut.kind == ShortcutKind.YOUTUBE) {
+            ActionChip(stringResource(R.string.remote_suggestions), WearIcons.Video, row, onClick = onSuggestions)
+        }
+        CompactChip(
+            onClick = onOpen,
+            label = { Text(stringResource(R.string.remote_open)) },
+            icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            colors = ChipDefaults.secondaryChipColors(),
+        )
+    }
+}
+
+private val searchable = setOf(ShortcutKind.YOUTUBE, ShortcutKind.DEEZER, ShortcutKind.WEB)
+
+@Composable
+internal fun WearMoodsScreen(onMood: (DeezerMood) -> Unit, onHome: () -> Unit) {
+    RemoteList(onHome) {
+        item { ListTitle(stringResource(R.string.remote_moods)) }
+        items(DeezerMood.entries) { mood ->
+            ActionChip(stringResource(moodLabel(mood)), WearIcons.MusicNote, onClick = { onMood(mood) })
+        }
+    }
+}
+
+/** What plays next. Deezer's moods are here too, as its controls have no room left for them. */
+@Composable
+internal fun WearQueueScreen(
+    state: RemoteUiState.Queue,
+    onPick: (QueueItem) -> Unit,
+    onMoods: () -> Unit,
+    onHome: () -> Unit,
+) {
+    RemoteList(onHome) {
+        item { ListTitle(stringResource(R.string.remote_queue)) }
+        if (state.shortcut?.kind == ShortcutKind.DEEZER) {
+            item {
+                CompactChip(
+                    onClick = onMoods,
+                    label = { Text(stringResource(R.string.remote_moods)) },
+                    colors = ChipDefaults.secondaryChipColors(),
+                )
             }
         }
-        item {
-            Chip(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onOpenApp,
-                label = { Text(stringResource(R.string.remote_open_app, shortcut.label)) },
-                icon = {
-                    if (logo != null) {
-                        Image(logo, contentDescription = null, modifier = Modifier.size(28.dp).clip(CircleShape))
-                    } else {
-                        Icon(WearIcons.PhoneAndroid, contentDescription = null)
-                    }
-                },
-                colors = ChipDefaults.secondaryChipColors(),
+        items(state.items) { item ->
+            ActionChip(
+                label = item.title,
+                picture = if (item.current) Icons.Default.PlayArrow else WearIcons.MusicNote,
+                detail = item.subtitle.ifEmpty { null },
+                primary = item.current,
+                onClick = { onPick(item) },
             )
         }
     }
@@ -130,12 +196,13 @@ internal fun WearAppScreen(
 private fun ActionChip(
     label: String,
     picture: ImageVector,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     detail: String? = null,
     primary: Boolean = false,
     onClick: () -> Unit,
 ) {
     Chip(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         onClick = onClick,
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         secondaryLabel = detail?.let { text -> { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
@@ -146,8 +213,8 @@ private fun ActionChip(
 
 /** The rows of a search. On an artist's own page, the artist's row plays them instead of leading there. */
 @Composable
-internal fun WearResultsScreen(state: RemoteUiState.Results, onPick: (ResultItem) -> Unit) {
-    RemoteList {
+internal fun WearResultsScreen(state: RemoteUiState.Results, onPick: (ResultItem) -> Unit, onHome: () -> Unit) {
+    RemoteList(onHome) {
         item { ListTitle(state.title) }
         items(state.items) { item ->
             ResultChip(item, plays = state.artistPage && item.result.kind == ResultKind.ARTIST) { onPick(item) }

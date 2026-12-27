@@ -100,6 +100,7 @@ class WearMainActivity : ComponentActivity() {
     private val remoteViewModel: WearRemoteViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        LastCrash.watch(this)
         super.onCreate(savedInstanceState)
         handleIntent(intent)
         // Reopened from the recent apps, the activity gets its old intent, already dealt with.
@@ -157,11 +158,29 @@ class WearMainActivity : ComponentActivity() {
                 }
 
                 when (val current = screen) {
-                    WearScreen.Remote -> WearRemoteTheme {
+                    WearScreen.Remote -> {
                         WearRemoteScreen(
                             viewModel = remoteViewModel,
                             dictateNow = pendingDictation,
                             onDictationStarted = { pendingDictation = false },
+                            onOpenScreen = { youTube ->
+                                val last = viewModel.loadLastDevice()
+                                if (last == null) {
+                                    // The phone has to be paired and chosen once.
+                                    screen = WearScreen.Home
+                                } else {
+                                    launchMirror(
+                                        host = last.host,
+                                        port = last.port,
+                                        deviceId = last.deviceId,
+                                        deviceName = last.deviceName,
+                                        streamConfig = streamConfig,
+                                        directCompanion = last.directCompanion,
+                                        wearNodeId = last.wearNodeId,
+                                        youTube = youTube,
+                                    )
+                                }
+                            },
                         )
                     }
 
@@ -396,6 +415,7 @@ class WearMainActivity : ComponentActivity() {
         wearNodeId: String? = null,
         phoneWidth: Int = 0,
         phoneHeight: Int = 0,
+        youTube: Boolean = false,
     ) {
         viewModel.saveLastDevice(host, port, deviceId, deviceName, directCompanion, wearNodeId)
         startActivity(
@@ -410,6 +430,7 @@ class WearMainActivity : ComponentActivity() {
                 wearNodeId = wearNodeId,
                 phoneWidth = phoneWidth,
                 phoneHeight = phoneHeight,
+                youTube = youTube,
             ),
         )
     }

@@ -3,28 +3,35 @@ package com.scrcpy.remote.wear
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -32,8 +39,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,8 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
-import androidx.wear.compose.material.CircularProgressIndicator
-import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
@@ -50,117 +53,208 @@ import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.Lyrics
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.ShortcutKind
 import kotlinx.coroutines.delay
+
+/** What the playback page can ask for. */
+internal class PlayerActions(
+    val onAction: (MediaAction) -> Unit,
+    val onVolume: (Int) -> Unit,
+    val onSeek: (Long) -> Unit,
+    val onLyrics: (Boolean) -> Unit,
+    val onSearch: () -> Unit,
+    val onQueue: () -> Unit,
+    val onMoods: () -> Unit,
+    val onSuggestions: () -> Unit,
+    val onOpen: () -> Unit,
+    val onHome: () -> Unit,
+)
 
 /**
  * What is playing on the phone, with the words of the song under the buttons when they are known.
- * The progress runs along the edge, and the crown is the volume.
+ * The progress runs along the edge, where it can be dragged, and the crown is the volume.
+ * [kind] is null when the playing app is not one of the shortcuts.
  */
 @Composable
 internal fun WearMediaScreen(
-    view: MediaView,
+    view: MediaView.Playing,
+    kind: ShortcutKind?,
     lyrics: List<LyricLine>,
-    onAction: (MediaAction) -> Unit,
-    onVolume: (Int) -> Unit,
-    onClose: () -> Unit,
+    lyricsOn: Boolean,
+    actions: PlayerActions,
 ) {
+    val media = view.media
+    val showLyrics = lyricsOn && lyrics.isNotEmpty()
+    val position = currentPosition(view, tickMs = if (showLyrics) 250L else 1_000L)
+    val played = if (media.durationMs > 0) position.toFloat() / media.durationMs else 0f
+    var dragged by remember { mutableStateOf<Float?>(null) }
     val focusRequester = remember { FocusRequester() }
     val crown = remember { CrownSteps() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    if (showLyrics && media.playing) KeepScreenOn()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .playerGestures(
+                fraction = played,
+                seekable = media.seekable,
+                onDrag = { dragged = it },
+                onSeek = { actions.onSeek((it * media.durationMs).toLong()) },
+                onSwipeUp = actions.onHome,
+            )
             .onRotaryScrollEvent { event ->
                 val steps = crown.add(event.verticalScrollPixels)
-                if (steps != 0) onVolume(steps)
+                if (steps != 0) actions.onVolume(steps)
                 true
             }
             .focusRequester(focusRequester)
             .focusable(),
-        contentAlignment = Alignment.Center,
     ) {
-        when (view) {
-            MediaView.Loading -> {
-                val loading = stringResource(R.string.remote_loading)
-                CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
-            }
-            is MediaView.Unavailable -> Column(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    stringResource(view.message.text),
-                    style = MaterialTheme.typography.body2,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(8.dp))
-                CompactChip(onClick = onClose, label = { Text(stringResource(R.string.remote_ok)) })
-            }
-            is MediaView.Playing -> Player(view, lyrics, onAction)
+        val target = dragged
+        if (target == null) {
+            Player(media, position, kind, if (lyricsOn) lyrics else null, actions)
+            PageButtons(media, kind, actions)
+        } else {
+            SeekTarget(media, (target * media.durationMs).toLong())
         }
+        if (media.durationMs > 0) ProgressRing(target ?: played, media.seekable, dragged = target != null)
     }
 }
 
+/** [lyrics] is null when the user turned them off. */
 @Composable
-private fun Player(view: MediaView.Playing, lyrics: List<LyricLine>, onAction: (MediaAction) -> Unit) {
-    val media = view.media
-    val position = currentPosition(view, tickMs = if (lyrics.isEmpty()) 1_000L else 250L)
-    if (media.durationMs > 0) {
-        CircularProgressIndicator(
-            progress = position.toFloat() / media.durationMs,
-            modifier = Modifier.fillMaxSize().padding(2.dp),
-            strokeWidth = 4.dp,
-        )
-    }
-    if (lyrics.isNotEmpty() && media.playing) KeepScreenOn()
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Line(media.app, 84.dp, MaterialTheme.typography.caption3, MaterialTheme.colors.primary)
+private fun BoxScope.Player(
+    media: MediaState,
+    position: Long,
+    kind: ShortcutKind?,
+    lyrics: List<LyricLine>?,
+    actions: PlayerActions,
+) {
+    Column(
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Line(
             media.title.ifEmpty { stringResource(R.string.remote_untitled) },
-            128.dp,
+            124.dp,
             MaterialTheme.typography.button,
             MaterialTheme.colors.onBackground,
         )
-        Line(media.artist, 144.dp, MaterialTheme.typography.caption3, MaterialTheme.colors.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
+        Line(
+            listOf(media.artist, media.app).filter { it.isNotEmpty() }.joinToString(" · "),
+            146.dp,
+            MaterialTheme.typography.caption3,
+            MaterialTheme.colors.primaryVariant,
+        )
+        Spacer(Modifier.height(3.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MediaButton(media, MediaAction.PREVIOUS, WearIcons.SkipPrevious, R.string.remote_previous, 40.dp, onAction)
+            MediaButton(media, MediaAction.PREVIOUS, WearIcons.SkipPrevious, R.string.remote_previous, 38.dp, actions)
             MediaButton(
                 media,
                 MediaAction.PLAY_PAUSE,
                 if (media.playing) WearIcons.Pause else Icons.Default.PlayArrow,
                 if (media.playing) R.string.remote_pause else R.string.remote_play,
-                48.dp,
-                onAction,
+                42.dp,
+                actions,
             )
-            MediaButton(media, MediaAction.NEXT, WearIcons.SkipNext, R.string.remote_next, 40.dp, onAction)
+            MediaButton(media, MediaAction.NEXT, WearIcons.SkipNext, R.string.remote_next, 38.dp, actions)
         }
-        Spacer(Modifier.height(4.dp))
-        if (lyrics.isEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                MediaButton(media, MediaAction.REWIND, WearIcons.FastRewind, R.string.remote_rewind, 34.dp, onAction)
-                MediaButton(media, MediaAction.FORWARD, WearIcons.FastForward, R.string.remote_forward, 34.dp, onAction)
-            }
+        Spacer(Modifier.height(3.dp))
+        if (!lyrics.isNullOrEmpty()) {
+            LyricsLines(lyrics, position, onClick = { actions.onLyrics(false) })
         } else {
-            LyricsLines(lyrics, position)
+            Row(
+                modifier = Modifier.height(LYRICS_HEIGHT),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MediaButton(media, MediaAction.REWIND, WearIcons.FastRewind, R.string.remote_rewind, 32.dp, actions)
+                // Videos have no lyrics to turn back on.
+                if (lyrics == null && kind != ShortcutKind.YOUTUBE) {
+                    Text(
+                        stringResource(R.string.remote_lyrics),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colors.surface)
+                            .clickable { actions.onLyrics(true) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.caption3,
+                        maxLines = 1,
+                    )
+                } else {
+                    Spacer(Modifier.width(12.dp))
+                }
+                MediaButton(media, MediaAction.FORWARD, WearIcons.FastForward, R.string.remote_forward, 32.dp, actions)
+            }
         }
+    }
+}
+
+/** Search, what plays next and the phone, along the bottom of the round screen. */
+@Composable
+private fun BoxScope.PageButtons(media: MediaState, kind: ShortcutKind?, actions: PlayerActions) {
+    Row(
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val raised = Modifier.offset(y = (-8).dp)
+        if (kind == ShortcutKind.YOUTUBE || kind == ShortcutKind.DEEZER || kind == ShortcutKind.WEB) {
+            PageButton(Icons.Default.Search, R.string.remote_search, raised, actions.onSearch)
+        }
+        when {
+            kind == ShortcutKind.YOUTUBE ->
+                PageButton(WearIcons.Video, R.string.remote_suggestions, Modifier, actions.onSuggestions)
+            media.hasQueue -> PageButton(WearIcons.QueueMusic, R.string.remote_queue, Modifier, actions.onQueue)
+            kind == ShortcutKind.DEEZER ->
+                PageButton(WearIcons.MusicNote, R.string.remote_moods, Modifier, actions.onMoods)
+        }
+        if (kind != null) PageButton(WearIcons.PhoneAndroid, R.string.remote_open, raised, actions.onOpen)
+    }
+}
+
+@Composable
+private fun PageButton(picture: ImageVector, @StringRes label: Int, modifier: Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.size(32.dp),
+        colors = ButtonDefaults.secondaryButtonColors(),
+    ) {
+        Icon(picture, contentDescription = stringResource(label), modifier = Modifier.size(17.dp))
+    }
+}
+
+/** Shown alone while the ring is dragged, large enough to be read next to a finger. */
+@Composable
+private fun BoxScope.SeekTarget(media: MediaState, positionMs: Long) {
+    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+        Line(media.title, 124.dp, MaterialTheme.typography.caption2, MaterialTheme.colors.onSurfaceVariant)
+        Text(clock(positionMs), style = MaterialTheme.typography.display2)
+        Text(
+            clock(media.durationMs),
+            style = MaterialTheme.typography.caption1,
+            color = MaterialTheme.colors.onSurfaceVariant,
+        )
     }
 }
 
 /** The line being sung, then a glimpse of the next one. Always as tall, so that nothing moves. */
 @Composable
-private fun LyricsLines(lyrics: List<LyricLine>, position: Long) {
+private fun LyricsLines(lyrics: List<LyricLine>, position: Long, onClick: () -> Unit) {
     val index = Lyrics.indexAt(lyrics, position)
-    Column(Modifier.height(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val hide = stringResource(R.string.remote_hide_lyrics)
+    Column(
+        modifier = Modifier.height(LYRICS_HEIGHT).clickable(onClickLabel = hide, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(
             lyrics.getOrNull(index)?.text.orEmpty().ifEmpty { "♪" },
-            modifier = Modifier.width(136.dp),
+            modifier = Modifier.width(138.dp),
             style = MaterialTheme.typography.caption2,
-            color = MaterialTheme.colors.primary,
+            color = MaterialTheme.colors.primaryVariant,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -219,14 +313,14 @@ private fun MediaButton(
     picture: ImageVector,
     @StringRes label: Int,
     size: Dp,
-    onAction: (MediaAction) -> Unit,
+    actions: PlayerActions,
 ) {
     if (action !in media.actions) {
         Spacer(Modifier.size(size))
         return
     }
     Button(
-        onClick = { onAction(action) },
+        onClick = { actions.onAction(action) },
         modifier = Modifier.size(size),
         colors = if (action == MediaAction.PLAY_PAUSE) {
             ButtonDefaults.primaryButtonColors()
@@ -236,6 +330,14 @@ private fun MediaButton(
     ) {
         Icon(picture, contentDescription = stringResource(label), modifier = Modifier.size(size * 0.55f))
     }
+}
+
+/** "3:24", or "1:02:07" from an hour on. */
+internal fun clock(ms: Long): String {
+    val seconds = ms.coerceAtLeast(0) / 1_000
+    val tail = (seconds % 60).toString().padStart(2, '0')
+    val minutes = seconds / 60
+    return if (minutes < 60) "$minutes:$tail" else "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}:$tail"
 }
 
 /** Turns the crown's pixels into whole volume steps and keeps the remainder for the next turn. */
@@ -255,3 +357,5 @@ internal class CrownSteps {
         const val PIXELS_PER_STEP = 48f
     }
 }
+
+private val LYRICS_HEIGHT = 42.dp

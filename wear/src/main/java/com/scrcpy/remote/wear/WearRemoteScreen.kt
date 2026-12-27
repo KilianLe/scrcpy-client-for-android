@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,8 +56,10 @@ import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeTextDefaults
+import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteShortcut
+import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.ShortcutKind
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -64,18 +67,21 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Voice remote: the time and the microphone in the middle, the shortcuts and the playback button
- * around them. Works over Bluetooth without Watch Host. The mirroring screens have their own tile.
+ * Voice remote: the time and the microphone in the middle, the shortcuts and the phone's screen
+ * around them. All but the screen works over Bluetooth, without Watch Host.
  */
 @Composable
 internal fun WearRemoteScreen(
     viewModel: WearRemoteViewModel,
     dictateNow: Boolean,
     onDictationStarted: () -> Unit,
+    onOpenScreen: (youTube: Boolean) -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     val shortcuts by viewModel.shortcuts.collectAsState()
     val icons by viewModel.icons.collectAsState()
+    val media by viewModel.media.collectAsState()
+    val crash by viewModel.crash.collectAsState()
     val prompt = stringResource(R.string.remote_dictation_prompt)
     val dictation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -104,31 +110,59 @@ internal fun WearRemoteScreen(
     }
     BackHandler(enabled = state != RemoteUiState.Home) { viewModel.goBack() }
 
-    when (val current = state) {
+    crash?.let {
+        CrashNote(it, onClose = viewModel::onCrashSeen)
+        return
+    }
+    WearRemoteTheme(accentOf(state)) {
+        RemotePage(viewModel, state, shortcuts, icons, media, dictate, onOpenScreen)
+    }
+}
+
+private fun accentOf(state: RemoteUiState): RemoteAccent = when (state) {
+    is RemoteUiState.App -> RemoteAccent.of(state.shortcut?.kind)
+    is RemoteUiState.Queue -> RemoteAccent.of(state.shortcut?.kind)
+    is RemoteUiState.Moods -> RemoteAccent.DEEZER
+    is RemoteUiState.Results ->
+        if (state.items.any { it.result.kind == ResultKind.VIDEO }) RemoteAccent.YOUTUBE else RemoteAccent.DEEZER
+    else -> RemoteAccent.REMOTE
+}
+
+@Composable
+private fun RemotePage(
+    viewModel: WearRemoteViewModel,
+    state: RemoteUiState,
+    shortcuts: List<RemoteShortcut>,
+    icons: Map<String, ImageBitmap>,
+    media: MediaView,
+    dictate: () -> Unit,
+    onOpenScreen: (youTube: Boolean) -> Unit,
+) {
+    when (state) {
         RemoteUiState.Home -> RemoteRing(
             shortcuts = shortcuts,
             icons = icons,
+            playing = (media as? MediaView.Playing)?.media?.takeIf { it.playing },
             onDictate = dictate,
-            onShortcut = viewModel::openShortcut,
+            onShortcut = { viewModel.openShortcut(it) },
             onOpenMedia = { viewModel.openMedia() },
+            onOpenScreen = { onOpenScreen(false) },
         )
-        is RemoteUiState.App -> {
-            val media by viewModel.media.collectAsState()
-            WearAppScreen(
-                shortcut = current.shortcut,
-                logo = icons[current.shortcut.id],
-                media = media,
-                onOpenMedia = { viewModel.openMedia() },
-                onSearch = dictate,
-                onMood = { viewModel.send(RemoteCommand.OpenMood(it)) },
-                onOpenApp = { viewModel.openApp(current.shortcut) },
-            )
-        }
+        is RemoteUiState.App -> AppPage(viewModel, state.shortcut, media, dictate, onOpenScreen)
         // Each list starts from its own top.
-        is RemoteUiState.Results -> key(current) { WearResultsScreen(current, onPick = viewModel::pick) }
+        is RemoteUiState.Results -> key(state) {
+            WearResultsScreen(state, onPick = viewModel::pick, onHome = viewModel::goHome)
+        }
+        is RemoteUiState.Moods ->
+            WearMoodsScreen(onMood = { viewModel.send(RemoteCommand.OpenMood(it)) }, onHome = viewModel::goHome)
+        is RemoteUiState.Queue -> WearQueueScreen(
+            state,
+            onPick = viewModel::playQueueItem,
+            onMoods = viewModel::openMoods,
+            onHome = viewModel::goHome,
+        )
         is RemoteUiState.Confirm -> ConfirmSearch(
-            query = current.query,
-            only = current.only,
+            query = state.query,
             logoOf = { kind -> shortcuts.firstOrNull { it.kind == kind }?.let { icons[it.id] } },
             onSend = { viewModel.send(it) },
             onDictateAgain = dictate,
@@ -141,17 +175,73 @@ internal fun WearRemoteScreen(
             val sending = stringResource(R.string.remote_sending)
             CircularProgressIndicator(Modifier.semantics { contentDescription = sending })
         }
-        is RemoteUiState.Result -> ResultMessage(current.message, onClose = viewModel::closeResult)
-        RemoteUiState.Media -> {
-            val media by viewModel.media.collectAsState()
-            val lyrics by viewModel.lyrics.collectAsState()
-            WearMediaScreen(
-                view = media,
-                lyrics = lyrics,
+        is RemoteUiState.Result -> ResultMessage(state.message, onClose = viewModel::closeResult)
+    }
+}
+
+/** The controls while the app plays, and otherwise what can be started in it. */
+@Composable
+private fun AppPage(
+    viewModel: WearRemoteViewModel,
+    shortcut: RemoteShortcut?,
+    media: MediaView,
+    dictate: () -> Unit,
+    onOpenScreen: (youTube: Boolean) -> Unit,
+) {
+    val lyrics by viewModel.lyrics.collectAsState()
+    val lyricsOn by viewModel.lyricsOn.collectAsState()
+    val open = { if (shortcut != null) viewModel.openApp(shortcut) }
+    when {
+        media is MediaView.Playing -> WearMediaScreen(
+            view = media,
+            kind = shortcut?.kind,
+            lyrics = lyrics,
+            lyricsOn = lyricsOn,
+            actions = PlayerActions(
                 onAction = viewModel::onMediaAction,
                 onVolume = viewModel::onVolume,
-                onClose = viewModel::goBack,
-            )
+                onSeek = viewModel::onSeek,
+                onLyrics = viewModel::onLyrics,
+                onSearch = dictate,
+                onQueue = viewModel::openQueue,
+                onMoods = viewModel::openMoods,
+                onSuggestions = { onOpenScreen(true) },
+                onOpen = open,
+                onHome = viewModel::goHome,
+            ),
+        )
+        media is MediaView.Unavailable && shortcut != null -> WearIdleScreen(
+            shortcut = shortcut,
+            // Nothing playing is the reason for this page, not a problem to report.
+            problem = media.message.takeIf { it != RemoteMessage.NO_MEDIA },
+            onSearch = dictate,
+            onMoods = viewModel::openMoods,
+            onSuggestions = { onOpenScreen(true) },
+            onOpen = open,
+        )
+        media is MediaView.Unavailable -> ResultMessage(media.message, onClose = viewModel::goBack)
+        else -> Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            val loading = stringResource(R.string.remote_loading)
+            CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
+        }
+    }
+}
+
+/** The names of the code that failed, to be photographed and sent. */
+@Composable
+private fun CrashNote(crash: String, onClose: () -> Unit) {
+    WearRemoteTheme {
+        RemoteList {
+            item { ListTitle(stringResource(R.string.remote_crashed)) }
+            item {
+                Text(
+                    crash,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.caption3,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            item { CompactChip(onClick = onClose, label = { Text(stringResource(R.string.remote_ok)) }) }
         }
     }
 }
@@ -160,32 +250,47 @@ internal fun WearRemoteScreen(
 private fun RemoteRing(
     shortcuts: List<RemoteShortcut>,
     icons: Map<String, ImageBitmap>,
+    playing: MediaState?,
     onDictate: () -> Unit,
     onShortcut: (RemoteShortcut) -> Unit,
     onOpenMedia: () -> Unit,
+    onOpenScreen: () -> Unit,
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         val radius = (min(maxWidth, maxHeight) - RING_BUTTON_SIZE) / 2 - RING_MARGIN
-        val count = shortcuts.size + 1
+        // An app that plays without being a shortcut is reached by a button of its own.
+        val otherPlays = playing != null && shortcuts.none { it.id == playing.shortcut }
+        val count = shortcuts.size + if (otherPlays) 2 else 1
         shortcuts.forEachIndexed { index, shortcut ->
             RingButton(
                 label = shortcut.label,
                 logo = icons[shortcut.id],
                 picture = pictureFor(shortcut.kind),
                 modifier = ringOffset(index, count, radius),
+                halo = if (shortcut.id == playing?.shortcut) RemoteAccent.of(shortcut.kind).text else null,
                 onClick = { onShortcut(shortcut) },
             )
         }
         RingButton(
-            label = stringResource(R.string.remote_media),
+            label = stringResource(R.string.remote_screen),
             logo = null,
-            picture = WearIcons.MusicNote,
+            picture = WearIcons.PhoneAndroid,
             modifier = ringOffset(shortcuts.size, count, radius),
-            onClick = onOpenMedia,
+            onClick = onOpenScreen,
         )
+        if (otherPlays) {
+            RingButton(
+                label = stringResource(R.string.remote_media),
+                logo = null,
+                picture = WearIcons.MusicNote,
+                modifier = ringOffset(count - 1, count, radius),
+                halo = RemoteAccent.REMOTE.text,
+                onClick = onOpenMedia,
+            )
+        }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -214,11 +319,14 @@ private fun RingButton(
     logo: ImageBitmap?,
     picture: ImageVector?,
     modifier: Modifier,
+    /** Drawn around the app that is playing. */
+    halo: Color? = null,
     onClick: () -> Unit,
 ) {
+    val outline = if (halo == null) Modifier else Modifier.border(3.dp, halo, CircleShape).padding(5.dp)
     Button(
         onClick = onClick,
-        modifier = modifier.size(RING_BUTTON_SIZE).semantics { contentDescription = label },
+        modifier = modifier.size(RING_BUTTON_SIZE).then(outline).semantics { contentDescription = label },
         colors = ButtonDefaults.secondaryButtonColors(),
     ) {
         if (logo != null) {
@@ -248,7 +356,6 @@ private fun pictureFor(kind: ShortcutKind): ImageVector? = when (kind) {
 @Composable
 private fun ConfirmSearch(
     query: String,
-    only: ShortcutKind?,
     logoOf: (ShortcutKind) -> ImageBitmap?,
     onSend: (RemoteCommand) -> Unit,
     onDictateAgain: () -> Unit,
@@ -256,25 +363,19 @@ private fun ConfirmSearch(
 ) {
     RemoteList {
         item { ListTitle(query) }
-        if (only == null || only == ShortcutKind.YOUTUBE) {
-            item {
-                SearchChip("YouTube", logoOf(ShortcutKind.YOUTUBE), Icons.Default.PlayArrow) {
-                    onSend(RemoteCommand.SearchYouTube(query))
-                }
+        item {
+            SearchChip("YouTube", logoOf(ShortcutKind.YOUTUBE), Icons.Default.PlayArrow) {
+                onSend(RemoteCommand.SearchYouTube(query))
             }
         }
-        if (only == null) {
-            item {
-                SearchChip(stringResource(R.string.remote_web), logoOf(ShortcutKind.WEB), Icons.Default.Search) {
-                    onSend(RemoteCommand.SearchWeb(query))
-                }
+        item {
+            SearchChip(stringResource(R.string.remote_web), logoOf(ShortcutKind.WEB), Icons.Default.Search) {
+                onSend(RemoteCommand.SearchWeb(query))
             }
         }
-        if (only == null || only == ShortcutKind.DEEZER) {
-            item {
-                SearchChip("Deezer", logoOf(ShortcutKind.DEEZER), WearIcons.MusicNote) {
-                    onSend(RemoteCommand.SearchDeezer(query))
-                }
+        item {
+            SearchChip("Deezer", logoOf(ShortcutKind.DEEZER), WearIcons.MusicNote) {
+                onSend(RemoteCommand.SearchDeezer(query))
             }
         }
         item {
