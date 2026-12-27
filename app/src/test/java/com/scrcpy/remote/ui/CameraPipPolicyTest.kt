@@ -86,7 +86,13 @@ class CameraPipPolicyTest {
         assertTrue(mirror.contains("android:resizeableActivity=\"true\""))
         assertTrue(mirror.contains("smallestScreenSize"))
         assertEquals(1, "supportsPictureInPicture".toRegex().findAll(manifest).count())
-        assertFalse(manifest.contains("android.permission.SYSTEM_ALERT_WINDOW"))
+        // SYSTEM_ALERT_WINDOW is declared solely so that the watch remote can open an app from the
+        // background. Picture-in-picture must not come to rely on it, and nothing may draw an overlay.
+        val sources = File("src").resolve("main").resolve("java").walk().filter { it.extension == "kt" }
+            .associate { it.name to it.readText() }
+        assertEquals(setOf("WatchRemoteActivity.kt", "WatchRemoteHandler.kt"),
+            sources.filterValues { it.contains("canDrawOverlays") }.keys)
+        assertTrue(sources.values.none { it.contains("TYPE_APPLICATION_OVERLAY") })
         // CAMERA permission is declared solely for optional QR code scanning (android.hardware.camera required="false").
         assertTrue(manifest.contains("android:name=\"android.hardware.camera\" android:required=\"false\""))
     }
