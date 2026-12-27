@@ -46,6 +46,29 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore the shared debug signing key
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "::error::Secret DEBUG_KEYSTORE_B64 is missing. Add it in Settings > Secrets and variables > Actions, then re-run this job."
+              exit 1
+            fi
+            echo "::warning::Secret DEBUG_KEYSTORE_B64 is not available. This build uses a temporary key and cannot update an installed app."
+            exit 0
+          fi
+          umask 077
+          keystore="$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.android"
+          if ! printf '%s' "$DEBUG_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$keystore" 2>/dev/null ||
+              ! keytool -list -keystore "$keystore" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "::error::Secret DEBUG_KEYSTORE_B64 is not a valid base64 keystore (password android, alias androiddebugkey). Paste it again."
+            exit 1
+          fi
+
       - name: Unit tests, lint, and installable APKs
         run: >-
           ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest :libadb:testDebugUnitTest
