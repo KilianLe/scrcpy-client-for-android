@@ -72,12 +72,24 @@ jobs:
           echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
 
       - name: Unit tests, lint, and installable APKs
+        shell: bash
         run: >-
           ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest :libadb:testDebugUnitTest
           :app:lintDebug :app:lintLocalRelease :core:lintDebug :wear:lintDebug :libadb:lintDebug
           :app:assembleDebug :app:assembleLocalRelease :wear:assembleLocalRelease
           :app:assembleDebugAndroidTest :app:packageLocalReleaseApks :wear:packageLocalReleaseApks
-          --no-daemon
+          --no-daemon --continue 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Summarize build errors
+        if: failure()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/gradle.log"
+          [ -f "$log" ] || exit 0
+          summary="$(grep -E -A3 '^e: |: error: |: Error: | FAILED$|^ERROR|^\* What went wrong' "$log" | cut -c1-300 | head -60 || true)"
+          summary="${summary//'%'/%25}"
+          summary="${summary//$'\r'/}"
+          echo "::error title=Build errors::${summary//$'\n'/%0A}"
 
       - name: Verify APK signatures and upgrade identity
         shell: bash
