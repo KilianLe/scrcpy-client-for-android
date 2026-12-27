@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Only the voice remote is translated to French; the mirroring screens stay in English. -->
+    <issue id="MissingTranslation" severity="ignore" />
+</lint>

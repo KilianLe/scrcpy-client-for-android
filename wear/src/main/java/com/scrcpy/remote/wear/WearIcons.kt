@@ -195,6 +195,26 @@ internal object WearIcons {
         }
     }
 
+    val Mic: ImageVector by lazy {
+        icon("Mic") {
+            moveTo(12f, 14f); curveToRelative(1.66f, 0f, 2.99f, -1.34f, 2.99f, -3f); lineTo(15f, 5f)
+            curveToRelative(0f, -1.66f, -1.34f, -3f, -3f, -3f); reflectiveCurveTo(9f, 3.34f, 9f, 5f)
+            verticalLineToRelative(6f); curveToRelative(0f, 1.66f, 1.34f, 3f, 3f, 3f); close()
+            moveTo(17.3f, 11f); curveToRelative(0f, 3f, -2.54f, 5.1f, -5.3f, 5.1f); reflectiveCurveTo(6.7f, 14f, 6.7f, 11f)
+            horizontalLineTo(5f); curveToRelative(0f, 3.41f, 2.72f, 6.23f, 6f, 6.72f); verticalLineTo(21f); horizontalLineToRelative(2f)
+            verticalLineToRelative(-3.28f); curveToRelative(3.28f, -0.48f, 6f, -3.3f, 6f, -6.72f); horizontalLineToRelative(-1.7f); close()
+        }
+    }
+
+    val MusicNote: ImageVector by lazy {
+        icon("MusicNote") {
+            moveTo(12f, 3f); verticalLineToRelative(10.55f); curveToRelative(-0.59f, -0.34f, -1.27f, -0.55f, -2f, -0.55f)
+            curveToRelative(-2.21f, 0f, -4f, 1.79f, -4f, 4f); reflectiveCurveToRelative(1.79f, 4f, 4f, 4f)
+            reflectiveCurveToRelative(4f, -1.79f, 4f, -4f); verticalLineTo(7f); horizontalLineToRelative(4f)
+            verticalLineTo(3f); horizontalLineToRelative(-6f); close()
+        }
+    }
+
     val Apps: ImageVector by lazy {
         icon("Apps") {
             moveTo(4f, 8f); horizontalLineToRelative(4f); verticalLineTo(4f); horizontalLineTo(4f); verticalLineToRelative(4f); close()

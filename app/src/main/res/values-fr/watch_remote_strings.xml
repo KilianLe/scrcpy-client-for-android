@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_remote_title">Télécommande montre</string>
+    <string name="watch_remote_card_text">Dicter une recherche ou ouvrir une appli depuis la montre</string>
+    <string name="watch_remote_web">le web</string>
+    <string name="watch_remote_tap_to_open">Touchez pour ouvrir %1$s</string>
+    <string name="watch_remote_back">Retour</string>
+    <string name="watch_remote_permissions">Autorisations</string>
+    <string name="watch_remote_allow">Autoriser</string>
+    <string name="watch_remote_allowed">Autorisé</string>
+    <string name="watch_remote_overlay_title">Ouvrir des applis depuis la montre</string>
+    <string name="watch_remote_overlay_text">Android l\'appelle « Afficher par-dessus les autres applis ». Elle permet à la montre d\'ouvrir une appli pendant que le téléphone affiche autre chose. Rien n\'est affiché par-dessus vos applis. Si le bouton est grisé, ouvrez Infos de l\'appli, puis ⋮ et Autoriser les paramètres restreints.</string>
+    <string name="watch_remote_notifications_title">Notifications</string>
+    <string name="watch_remote_notifications_text">Utilisées quand Android refuse d\'ouvrir une appli directement : il suffit alors de toucher la notification.</string>
+    <string name="watch_remote_shortcuts">Raccourcis sur la montre</string>
+    <string name="watch_remote_shortcuts_text">%1$d au plus, affichés autour du micro. La montre relit cette liste chaque fois que son appli s\'ouvre.</string>
+    <string name="watch_remote_add">Ajouter une appli</string>
+    <string name="watch_remote_reset">Liste par défaut</string>
+    <string name="watch_remote_cancel">Annuler</string>
+    <string name="watch_remote_move_up">Monter %1$s</string>
+    <string name="watch_remote_move_down">Descendre %1$s</string>
+    <string name="watch_remote_remove">Retirer %1$s</string>
+</resources>

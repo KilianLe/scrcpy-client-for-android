@@ -25,6 +25,7 @@ class BackupRulesTest {
             "sharedpref:scrcpy_remote.xml",
             "sharedpref:shortcut_trust.xml",
             "sharedpref:precision_pad.xml",
+            "sharedpref:watch_remote_prefs.xml",
         )
         assertTrue(excludes("backup_rules.xml", null).containsAll(wanted))
         assertTrue(excludes("data_extraction_rules.xml", "cloud-backup").containsAll(wanted))

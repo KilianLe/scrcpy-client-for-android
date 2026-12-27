@@ -83,6 +83,10 @@ import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.data.SavedDevice
 
 internal sealed interface WearScreen {
+    /** The voice remote, where the app opens. */
+    data object Remote : WearScreen
+
+    /** The mirroring home screen, one step behind [Remote]. */
     data object Home : WearScreen
     data object AddDevice : WearScreen
     data class PairDevice(val initialHost: String = "", val initialPort: String = "") : WearScreen
@@ -93,27 +97,32 @@ internal sealed interface WearScreen {
 
 class WearMainActivity : ComponentActivity() {
     private val viewModel: WearMainViewModel by viewModels()
+    private val remoteViewModel: WearRemoteViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
+        if (savedInstanceState == null) handleDictation(intent)
 
         setContent {
             MaterialTheme {
-                var screen by remember { mutableStateOf<WearScreen>(WearScreen.Home) }
+                var screen by remember { mutableStateOf<WearScreen>(WearScreen.Remote) }
+                LaunchedEffect(pendingDictation) {
+                    if (pendingDictation) screen = WearScreen.Remote
+                }
                 LaunchedEffect(pendingDeepLink) {
                     val req = pendingDeepLink ?: return@LaunchedEffect
                     pendingDeepLink = null
                     viewModel.startProbe(req)
                     screen = WearScreen.DeviceCheck(req)
                 }
-                BackHandler(enabled = screen != WearScreen.Home) {
+                BackHandler(enabled = screen != WearScreen.Remote) {
                     when (screen) {
                         is WearScreen.DeviceCheck -> viewModel.clearProbe()
                         is WearScreen.PairDevice, WearScreen.QrPair -> viewModel.resetPairingState()
                         else -> Unit
                     }
-                    screen = WearScreen.Home
+                    screen = if (screen == WearScreen.Home) WearScreen.Remote else WearScreen.Home
                 }
                 val savedDevices by viewModel.savedDevices.collectAsState()
                 val discovered by viewModel.discoveredServices.collectAsState()
@@ -145,6 +154,13 @@ class WearMainActivity : ComponentActivity() {
                 }
 
                 when (val current = screen) {
+                    WearScreen.Remote -> WearRemoteScreen(
+                        viewModel = remoteViewModel,
+                        dictateNow = pendingDictation,
+                        onDictationStarted = { pendingDictation = false },
+                        onOpenMirroring = { screen = WearScreen.Home },
+                    )
+
                     WearScreen.Home -> WearHomeScreen(
                         pairedPhone = pairedPhone,
                         savedDevices = savedDevices,
@@ -316,11 +332,13 @@ class WearMainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
+        handleDictation(intent)
     }
 
     override fun onStart() {
         super.onStart()
         viewModel.startDiscovery()
+        remoteViewModel.refreshShortcuts()
     }
 
     override fun onStop() {
@@ -329,6 +347,11 @@ class WearMainActivity : ComponentActivity() {
     }
 
     private var pendingDeepLink by mutableStateOf<WearConnectRequest?>(null)
+    private var pendingDictation by mutableStateOf(false)
+
+    private fun handleDictation(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_DICTATE, false) == true) pendingDictation = true
+    }
 
     private fun handleIntent(intent: Intent?) {
         val target = ScrcpyDeepLinks.parse(intent?.data?.toString()) ?: return
@@ -371,6 +394,7 @@ class WearMainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_AUTO_CONNECT_LAST = "auto_connect_last"
+        const val EXTRA_DICTATE = "dictate"
     }
 }
 

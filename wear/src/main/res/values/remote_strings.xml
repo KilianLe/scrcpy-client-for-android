@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_title">Voice remote</string>
+    <string name="remote_dictate">Dictate</string>
+    <string name="remote_dictate_again">Dictate again</string>
+    <string name="remote_dictation_prompt">What are you looking for?</string>
+    <string name="remote_shortcuts">Shortcuts</string>
+    <string name="remote_screen">Screen</string>
+    <string name="remote_web">Web</string>
+    <string name="remote_cancel">Cancel</string>
+    <string name="remote_ok">OK</string>
+    <string name="remote_sending">Sending</string>
+    <string name="remote_opened">Opened on the phone</string>
+    <string name="remote_needs_tap">Sent. Tap the notification on the phone.</string>
+    <string name="remote_no_permission">Open the phone app and allow the watch remote.</string>
+    <string name="remote_locked">Phone locked. It opens once you unlock it.</string>
+    <string name="remote_not_found">App not found on the phone</string>
+    <string name="remote_failed">The phone could not open it</string>
+    <string name="remote_unreachable">Phone out of reach</string>
+    <string name="remote_no_answer">No answer. Check the app on the phone.</string>
+    <string name="remote_no_dictation">Dictation is not available</string>
+</resources>

@@ -9,4 +9,6 @@
     <issue id="PropertyEscape">
         <ignore regexp="local\.properties" />
     </issue>
+    <!-- Only the watch remote is translated to French; everything else stays in English. -->
+    <issue id="MissingTranslation" severity="ignore" />
 </lint>

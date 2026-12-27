@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_remote_title">Watch remote</string>
+    <string name="watch_remote_card_text">Dictate a search or open an app from the watch</string>
+    <string name="watch_remote_web">the web</string>
+    <string name="watch_remote_tap_to_open">Tap to open %1$s</string>
+    <string name="watch_remote_back">Back</string>
+    <string name="watch_remote_permissions">Permissions</string>
+    <string name="watch_remote_allow">Allow</string>
+    <string name="watch_remote_allowed">Allowed</string>
+    <string name="watch_remote_overlay_title">Open apps from the watch</string>
+    <string name="watch_remote_overlay_text">Android calls it “Display over other apps”. It lets the watch open an app while this phone is showing something else. Nothing is displayed over your apps. If the switch is greyed out, open App info for this app, then ⋮ and Allow restricted settings.</string>
+    <string name="watch_remote_notifications_title">Notifications</string>
+    <string name="watch_remote_notifications_text">Used when Android refuses to open an app directly: you tap the notification instead.</string>
+    <string name="watch_remote_shortcuts">Shortcuts on the watch</string>
+    <string name="watch_remote_shortcuts_text">Up to %1$d, shown around the microphone. The watch reads this list each time its app opens.</string>
+    <string name="watch_remote_add">Add an app</string>
+    <string name="watch_remote_reset">Default list</string>
+    <string name="watch_remote_cancel">Cancel</string>
+    <string name="watch_remote_move_up">Move %1$s up</string>
+    <string name="watch_remote_move_down">Move %1$s down</string>
+    <string name="watch_remote_remove">Remove %1$s</string>
+</resources>

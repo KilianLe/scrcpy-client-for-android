@@ -4,7 +4,7 @@ An open-source Android client for low-latency screen mirroring, audio streaming,
 
 Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy) **5.2** server (built from the `third_party/scrcpy` submodule), Android `MediaCodec`, Jetpack Compose, and a hardened local `:libadb` transport stack (TLS 1.3 + BoringSSL-derived SPAKE2 pairing).
 
-- **Current version:** `3.9.2` (`versionCode` 89)
+- **Current version:** `3.9.2-montre2` (`versionCode` 91)
 - **Minimum Android version (controller):** Android 8.0 (API 26)
 - **Target / compile SDK:** Android 16 (API 36), 16 KB page-size aligned
 - **License:** [Apache-2.0](LICENSE)
@@ -36,6 +36,7 @@ Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy
 
 This repository also includes a standalone Wear OS client (`:wear`) and an integrated **Watch Host** inside `:app` (both sharing `com.andrewchqng.scrcpyremote` for Wear OS Data Layer authentication) backed by a shared `:core` library:
 
+- **Voice Remote:** The watch app opens on a microphone surrounded by shortcuts. Dictate a YouTube, web or Deezer search, or open an app on the phone, over Bluetooth and without Watch Host, Shizuku or root. Shortcuts and permissions are set under **Watch remote** on the phone. The mirroring screens are behind the **Screen** button. Also available as a Tile and a watch face complication.
 - **Pairing-Free Connection:** Toggle **Watch Host** directly from the main screen on your phone using **Shizuku** or **Root (`su`)** to bridge `scrcpy-server` over LAN TCP (`_scrcpy-watch._tcp.`) or **Wear OS Data Layer** (`MessageClient` wake + `ChannelClient` Bluetooth fallback when away from Wi-Fi). Standard ADB/TCP and Wireless Debugging pairing are also supported directly from the watch.
 - **Pre-Connect Capability Probe:** Selecting a device on the watch confirms connectivity, queries the phone's screen resolution and available video encoders, and opens **Stream Settings** filtered to mutually supported codecs (showing phone HW/SW encode and watch HW/SW decode status).
 - **Watch-First Controls & Bluetooth Preset:** Pinch-to-zoom, rotary crown scrolling (or vertical panning when zoomed), **Screen Ratio** physical resize (`1:1` / `3:4` with automatic and crash-safe `wm size reset`), single-gesture **long-press & absolute-drag** sliders (`240p–2560p`, `50 kbps–30 Mbps`, `5–120 fps`, audio off, `clipboard_autosync=false`), a **Bluetooth Preset** (`480p · 600 kbps · 20 fps` with CBR low-latency `video_codec_options` and adaptive bitrate step-down), and a 3-dots overlay with live FPS/bitrate/latency stats.

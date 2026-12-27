@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_title">Télécommande</string>
+    <string name="remote_dictate">Dicter</string>
+    <string name="remote_dictate_again">Redicter</string>
+    <string name="remote_dictation_prompt">Que cherchez-vous ?</string>
+    <string name="remote_shortcuts">Raccourcis</string>
+    <string name="remote_screen">Écran</string>
+    <string name="remote_web">Web</string>
+    <string name="remote_cancel">Annuler</string>
+    <string name="remote_ok">OK</string>
+    <string name="remote_sending">Envoi en cours</string>
+    <string name="remote_opened">Ouvert sur le téléphone</string>
+    <string name="remote_needs_tap">Envoyé. Touchez la notification sur le téléphone.</string>
+    <string name="remote_no_permission">Ouvrez l\'appli du téléphone et autorisez la télécommande.</string>
+    <string name="remote_locked">Téléphone verrouillé. Ça s\'ouvrira au déverrouillage.</string>
+    <string name="remote_not_found">Appli introuvable sur le téléphone</string>
+    <string name="remote_failed">Le téléphone n\'a pas pu l\'ouvrir</string>
+    <string name="remote_unreachable">Téléphone injoignable</string>
+    <string name="remote_no_answer">Pas de réponse. Vérifiez l\'appli du téléphone.</string>
+    <string name="remote_no_dictation">Dictée indisponible</string>
+</resources>

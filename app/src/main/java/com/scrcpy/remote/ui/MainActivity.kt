@@ -1421,6 +1421,10 @@ internal fun DeviceList(
             DeviceSearchField(searchQuery, onSearchQueryChange, onSearch = { focusManager.clearFocus() })
         }
 
+        if (searchQuery.isBlank()) item(key = "device-list-watch-remote") {
+            WatchRemoteCard()
+        }
+
         if (searchQuery.isBlank() && watchHostActive) item(key = "device-list-watch-host") {
             WatchHostCard()
         }

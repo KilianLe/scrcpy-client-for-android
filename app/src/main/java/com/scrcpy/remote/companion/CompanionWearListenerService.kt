@@ -13,10 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.TimeUnit
 
 /**
  * Receives Wear OS Data Layer wake messages and `ChannelClient` streams from the Watch app,
@@ -26,8 +29,12 @@ class CompanionWearListenerService : WearableListenerService() {
     private val scope get() = pipeScope
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
-        if (messageEvent.path != DirectBridgeProtocol.WEAR_PATH_WAKE) return
         val sourceNodeId = messageEvent.sourceNodeId
+        if (messageEvent.path == WatchRemoteProtocol.PATH_COMMAND) {
+            answerRemoteCommand(sourceNodeId, messageEvent.data)
+            return
+        }
+        if (messageEvent.path != DirectBridgeProtocol.WEAR_PATH_WAKE) return
         scope.launch {
             val state = ensureHostRunning()
             val payload = if (state.running) {
@@ -48,6 +55,22 @@ class CompanionWearListenerService : WearableListenerService() {
                 )
             }
         }
+    }
+
+    /**
+     * Runs on the listener's background thread and waits there on purpose: once this returns, GMS
+     * unbinds the service and Android may freeze the process before the watch has its answer.
+     */
+    private fun answerRemoteCommand(sourceNodeId: String, data: ByteArray) {
+        val reply = runBlocking { WatchRemoteHandler.handle(applicationContext, data) } ?: return
+        runCatching {
+            Tasks.await(
+                Wearable.getMessageClient(applicationContext)
+                    .sendMessage(sourceNodeId, WatchRemoteProtocol.PATH_REPLY, WatchRemoteProtocol.encodeReply(reply)),
+                3,
+                TimeUnit.SECONDS,
+            )
+        }.onFailure { Log.w(TAG, "Could not answer the watch", it) }
     }
 
     override fun onChannelOpened(channel: ChannelClient.Channel) {

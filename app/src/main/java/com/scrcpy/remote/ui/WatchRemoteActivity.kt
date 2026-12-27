@@ -1,0 +1,368 @@
+package com.scrcpy.remote.ui
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import com.scrcpy.remote.R
+import com.scrcpy.remote.companion.InstalledApp
+import com.scrcpy.remote.companion.RemoteShortcutStore
+import com.scrcpy.remote.watch.StoredShortcut
+import com.scrcpy.remote.watch.StoredShortcuts
+import com.scrcpy.remote.watch.WatchRemoteProtocol
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+/** Permissions and shortcuts of the voice remote on the watch. */
+class WatchRemoteActivity : ComponentActivity() {
+    private var canOpenApps by mutableStateOf(false)
+    private var canNotify by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            ScrcpyRemoteTheme {
+                WatchRemoteScreen(
+                    canOpenApps = canOpenApps,
+                    canNotify = canNotify,
+                    onPermissionsChanged = ::readPermissions,
+                    onBack = ::finish,
+                )
+            }
+        }
+    }
+
+    // Both are changed in the system settings, so they are read again on every return.
+    override fun onResume() {
+        super.onResume()
+        readPermissions()
+    }
+
+    private fun readPermissions() {
+        canOpenApps = Settings.canDrawOverlays(this)
+        canNotify = NotificationManagerCompat.from(this).areNotificationsEnabled()
+    }
+}
+
+/** Entry on the main screen. */
+@Composable
+internal fun WatchRemoteCard(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Card(
+        onClick = { context.startActivity(Intent(context, WatchRemoteActivity::class.java)) },
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Outlined.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.watch_remote_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.watch_remote_card_text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WatchRemoteScreen(
+    canOpenApps: Boolean,
+    canNotify: Boolean,
+    onPermissionsChanged: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val store = remember(context) { RemoteShortcutStore(context) }
+    var shortcuts by remember(store) { mutableStateOf(store.load()) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val notificationRequest = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        // Android stops asking after two refusals; its settings page is then the only way.
+        if (!granted) context.openSettings(notificationSettings(context))
+        onPermissionsChanged()
+    }
+
+    fun update(changed: List<StoredShortcut>) {
+        store.save(changed)
+        shortcuts = changed
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.watch_remote_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.watch_remote_back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { insets ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(insets),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { SectionTitle(stringResource(R.string.watch_remote_permissions)) }
+            item {
+                PermissionCard(
+                    title = stringResource(R.string.watch_remote_overlay_title),
+                    text = stringResource(R.string.watch_remote_overlay_text),
+                    granted = canOpenApps,
+                    onAllow = { context.openSettings(overlaySettings(context)) },
+                )
+            }
+            item {
+                PermissionCard(
+                    title = stringResource(R.string.watch_remote_notifications_title),
+                    text = stringResource(R.string.watch_remote_notifications_text),
+                    granted = canNotify,
+                    onAllow = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.openSettings(notificationSettings(context))
+                        }
+                    },
+                )
+            }
+            item { SectionTitle(stringResource(R.string.watch_remote_shortcuts)) }
+            item {
+                Text(
+                    stringResource(R.string.watch_remote_shortcuts_text, WatchRemoteProtocol.MAX_SHORTCUTS),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            itemsIndexed(shortcuts, key = { _, shortcut -> shortcut.id }) { index, shortcut ->
+                ShortcutRow(
+                    label = shortcut.label,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < shortcuts.lastIndex,
+                    onMove = { offset -> update(StoredShortcuts.move(shortcuts, shortcut.id, offset)) },
+                    onRemove = { update(shortcuts.filter { it.id != shortcut.id }) },
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { picking = true },
+                        enabled = shortcuts.size < WatchRemoteProtocol.MAX_SHORTCUTS,
+                    ) { Text(stringResource(R.string.watch_remote_add)) }
+                    OutlinedButton(
+                        onClick = {
+                            store.reset()
+                            shortcuts = store.load()
+                        },
+                    ) { Text(stringResource(R.string.watch_remote_reset)) }
+                }
+            }
+        }
+    }
+
+    if (picking) {
+        AppPicker(
+            store = store,
+            showWeb = shortcuts.none { it.packageName == null },
+            hidden = shortcuts.mapNotNull { it.packageName }.toSet(),
+            onDismiss = { picking = false },
+            onPick = { shortcut ->
+                picking = false
+                update(StoredShortcuts.add(shortcuts, shortcut))
+            },
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+@Composable
+private fun PermissionCard(title: String, text: String, granted: Boolean, onAllow: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            if (granted) {
+                Text(
+                    stringResource(R.string.watch_remote_allowed),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                Button(onClick = onAllow) { Text(stringResource(R.string.watch_remote_allow)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutRow(
+    label: String,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMove: (Int) -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
+            Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.watch_remote_move_up, label))
+        }
+        IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
+            Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.watch_remote_move_down, label))
+        }
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Default.Close, stringResource(R.string.watch_remote_remove, label))
+        }
+    }
+}
+
+@Composable
+private fun AppPicker(
+    store: RemoteShortcutStore,
+    showWeb: Boolean,
+    hidden: Set<String>,
+    onDismiss: () -> Unit,
+    onPick: (StoredShortcut) -> Unit,
+) {
+    var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
+    LaunchedEffect(store) { apps = withContext(Dispatchers.IO) { store.installedApps() } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.watch_remote_add)) },
+        text = {
+            val loaded = apps
+            if (loaded == null) {
+                CircularProgressIndicator()
+            } else {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    if (showWeb) {
+                        item(key = "web") {
+                            val web = StoredShortcuts.defaults.first { it.packageName == null }
+                            PickerRow(web.label) { onPick(web) }
+                        }
+                    }
+                    items(loaded.filter { it.packageName !in hidden }, key = { it.packageName }) { app ->
+                        PickerRow(app.label) {
+                            onPick(StoredShortcuts.forApp(app.packageName, app.label, ::newShortcutId))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.watch_remote_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun PickerRow(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        style = MaterialTheme.typography.bodyLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+private fun newShortcutId(): String = "app_" + UUID.randomUUID().toString().replace("-", "").take(16)
+
+private fun overlaySettings(context: Context) =
+    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", context.packageName, null))
+
+private fun notificationSettings(context: Context) =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+private fun Context.openSettings(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+        )
+    }
+}
