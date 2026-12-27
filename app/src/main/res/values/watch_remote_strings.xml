@@ -22,4 +22,12 @@
     <string name="watch_remote_move_up">Move %1$s up</string>
     <string name="watch_remote_move_down">Move %1$s down</string>
     <string name="watch_remote_remove">Remove %1$s</string>
+    <string name="watch_remote_youtube_title">Choose a video on the watch</string>
+    <string name="watch_remote_youtube_text">With a free key from Google, a YouTube search shows the videos on the watch, up to 100 searches a day. Without a key, it opens the search on this phone. The key stays on this phone.</string>
+    <string name="watch_remote_youtube_key">YouTube Data API v3 key</string>
+    <string name="watch_remote_youtube_save">Save</string>
+    <string name="watch_remote_youtube_create">Create a key</string>
+    <string name="watch_remote_youtube_saved">Key saved</string>
+    <string name="watch_remote_youtube_refused">YouTube refused the last search: the key is wrong, or today\'s searches are used up.</string>
+    <string name="watch_remote_youtube_remove">Remove the key</string>
 </resources>

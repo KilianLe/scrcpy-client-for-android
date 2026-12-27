@@ -21,7 +21,11 @@ class WatchRemoteProtocolTest {
             RemoteCommand.ShortcutIcon("youtube"),
             RemoteCommand.GetMedia,
             RemoteCommand.MediaVolume(-3),
-        ) + MediaAction.entries.map(RemoteCommand::Media)
+            RemoteCommand.OpenResult(ResultKind.TRACK, "6297555"),
+            RemoteCommand.OpenResult(ResultKind.VIDEO, "abc_DEF-123"),
+            RemoteCommand.ArtistPage("310260"),
+            RemoteCommand.GetLyrics,
+        ) + MediaAction.entries.map(RemoteCommand::Media) + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
             val request = RemoteRequest(id, command)
             assertEquals(request, WatchRemoteProtocol.decodeRequest(WatchRemoteProtocol.encodeRequest(request)))
@@ -49,6 +53,11 @@ class WatchRemoteProtocolTest {
         assertNull("argument on a list", decode("1\n$id\nLIST_SHORTCUTS\nx"))
         assertNull("icon of a package", decode("1\n$id\nSHORTCUT_ICON\ncom.example.app"))
         assertNull("unknown action", decode("1\n$id\nMEDIA\nDELETE"))
+        assertNull("unknown mood", decode("1\n$id\nOPEN_MOOD\nplaylist/5"))
+        assertNull("artist address", decode("1\n$id\nARTIST_PAGE\n5/../6"))
+        for (result in listOf("TRACK", "TRACK 0", "TRACK abc", "TRACK 5 6", "VIDEO 5", "VIDEO abc_DEF-12/", "URL 5")) {
+            assertNull(result, decode("1\n$id\nOPEN_RESULT\n$result"))
+        }
         for (steps in listOf("0", "16", "-16", "+1", "1.5", "x", "")) {
             assertNull("volume $steps", decode("1\n$id\nMEDIA_VOLUME\n$steps"))
         }
@@ -101,6 +110,17 @@ class WatchRemoteProtocolTest {
         }
     }
 
+    @Test fun aFullListOfResultsSurvivesTheTrip() {
+        val results = (1..WatchRemoteProtocol.MAX_RESULTS).map {
+            RemoteResult(ResultKind.TRACK, "$it", "é".repeat(80), "🎵".repeat(40),
+                "A".repeat(WatchRemoteProtocol.MAX_PICTURE_LENGTH))
+        }
+        for (list in listOf(results, listOf(RemoteResult(ResultKind.VIDEO, "abc_DEF-123", "Titre")))) {
+            val reply = RemoteReply(id, RemoteStatus.RESULTS, results = list)
+            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+        }
+    }
+
     @Test fun aTitleCannotAddFieldsToTheMessage() {
         val media = MediaState("App", "a\tb\nc", "x".repeat(300), true, -5, 10, 1, 2, emptySet())
         val reply = WatchRemoteProtocol.decodeReply(
@@ -120,6 +140,11 @@ class WatchRemoteProtocolTest {
         assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0"))
         assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t-1\t0\t0\t0\t"))
         assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\tDELETE"))
+        assertNull(reply("1\n$id\nRESULTS\nTRACK\t5\t\t\t"))
+        assertNull(reply("1\n$id\nRESULTS\nTRACK\t5\tTitle\t\tnot base64!"))
+        assertNull(reply("1\n$id\nRESULTS\nTRACK\tx\tTitle\t\t"))
+        assertNull(reply("1\n$id\nLYRICS\n-5\tline"))
+        assertNull(reply("1\n$id\nLYRICS\nline"))
         assertNull(reply("1\n$id\nOPENED\nweb\tWEB\tWeb"))
         assertNull(reply("1\n$id\nSHORTCUTS\nweb\tOTHER\tWeb"))
         assertNull(reply("1\n$id\nSHORTCUTS\nweb\tWEB"))
@@ -141,8 +166,12 @@ class WatchRemoteProtocolTest {
         )
         assertEquals("https://www.google.com/search?q=a%26b%3Dc%23d%2B1", WatchSearchUrls.web("a&b=c#d+1"))
         assertEquals(
-            "https://api.deezer.com/search?limit=10&q=a%26limit%3D9%23",
-            WatchSearchUrls.deezerCatalogue("a&limit=9#"),
+            "https://api.deezer.com/search/artist?limit=3&q=a%26limit%3D9%23",
+            WatchSearchUrls.deezerCatalogue(ResultKind.ARTIST, "a&limit=9#", 3),
+        )
+        assertEquals(
+            "https://lrclib.net/api/get?track_name=a%26b&artist_name=c%20d&duration=204&album_name=e%23",
+            WatchSearchUrls.lyrics("a&b", "c d", "e#", 204),
         )
     }
 }

@@ -28,5 +28,21 @@
     <string name="remote_previous">Précédent</string>
     <string name="remote_forward">Avancer</string>
     <string name="remote_rewind">Reculer</string>
-    <string name="remote_volume">Volume %1$d %%</string>
+    <string name="remote_search">Rechercher</string>
+    <string name="remote_controls">Télécommande</string>
+    <string name="remote_open_app">Ouvrir %1$s</string>
+    <string name="remote_no_results">Aucun résultat</string>
+    <string name="remote_artist">Artiste</string>
+    <string name="remote_track">Titre</string>
+    <string name="remote_album">Album</string>
+    <string name="remote_playlist">Playlist</string>
+    <string name="remote_play_artist">Écouter cet artiste</string>
+    <string name="remote_mood_flow">Mon Flow</string>
+    <string name="remote_mood_chill">Chill</string>
+    <string name="remote_mood_good">Bonne humeur</string>
+    <string name="remote_mood_party">Fête</string>
+    <string name="remote_mood_motivation">Motivation</string>
+    <string name="remote_mood_focus">Concentration</string>
+    <string name="remote_mood_romance">Romance</string>
+    <string name="remote_mood_melancholy">Mélancolie</string>
 </resources>

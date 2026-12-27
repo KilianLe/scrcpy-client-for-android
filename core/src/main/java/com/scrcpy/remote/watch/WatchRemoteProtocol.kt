@@ -4,6 +4,7 @@ import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
+import java.util.Locale
 
 /** What the watch may ask for. A closed list: never a URL, a package name or an intent. */
 sealed interface RemoteCommand {
@@ -11,6 +12,13 @@ sealed interface RemoteCommand {
     data class SearchWeb(val query: String) : RemoteCommand
     data class SearchDeezer(val query: String) : RemoteCommand
     data class OpenShortcut(val id: String) : RemoteCommand
+
+    /** Opens one row of a search. */
+    data class OpenResult(val kind: ResultKind, val id: String) : RemoteCommand
+
+    /** Asks for an artist's best known tracks and albums. */
+    data class ArtistPage(val id: String) : RemoteCommand
+    data class OpenMood(val mood: DeezerMood) : RemoteCommand
     data object ListShortcuts : RemoteCommand
     data class ShortcutIcon(val id: String) : RemoteCommand
     data object GetMedia : RemoteCommand
@@ -18,6 +26,9 @@ sealed interface RemoteCommand {
 
     /** Turns the volume of what is playing up or down by [steps]. */
     data class MediaVolume(val steps: Int) : RemoteCommand
+
+    /** Asks for the words of the song that is playing. */
+    data object GetLyrics : RemoteCommand
 }
 
 enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, FORWARD, REWIND }
@@ -64,6 +75,15 @@ enum class RemoteStatus {
 
     /** The user has not allowed this app to control playback. */
     NO_MEDIA_ACCESS,
+
+    /** Answer to a search or to [RemoteCommand.ArtistPage]. */
+    RESULTS,
+    NO_RESULTS,
+
+    /** Answers to [RemoteCommand.GetLyrics]; while loading, the watch asks again. */
+    LYRICS,
+    LYRICS_LOADING,
+    NO_LYRICS,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -80,6 +100,10 @@ data class RemoteReply(
     val icon: String? = null,
     /** Only with [RemoteStatus.MEDIA]. */
     val media: MediaState? = null,
+    /** Only with [RemoteStatus.RESULTS]. */
+    val results: List<RemoteResult> = emptyList(),
+    /** Only with [RemoteStatus.LYRICS]. */
+    val lyrics: List<LyricLine> = emptyList(),
 )
 
 /**
@@ -95,6 +119,12 @@ object WatchRemoteProtocol {
     const val MAX_LABEL_LENGTH = 30
     const val MAX_MEDIA_TEXT_LENGTH = 80
     const val MAX_VOLUME_STEPS = 15
+    const val MAX_RESULTS = 12
+    const val MAX_LYRIC_LINES = 200
+    const val MAX_LYRIC_LENGTH = 120
+
+    /** In Base64; twelve of them still fit in one reply. */
+    const val MAX_PICTURE_LENGTH = 4_200
 
     /** In Base64. The Data Layer carries messages of up to 100 KB. */
     const val MAX_ICON_LENGTH = 60_000
@@ -114,6 +144,10 @@ object WatchRemoteProtocol {
     private const val GET_MEDIA = "GET_MEDIA"
     private const val MEDIA = "MEDIA"
     private const val MEDIA_VOLUME = "MEDIA_VOLUME"
+    private const val OPEN_RESULT = "OPEN_RESULT"
+    private const val ARTIST_PAGE = "ARTIST_PAGE"
+    private const val OPEN_MOOD = "OPEN_MOOD"
+    private const val GET_LYRICS = "GET_LYRICS"
 
     private val requestIdPattern = Regex("[0-9a-f]{16}")
     private val shortcutIdPattern = Regex("[a-z0-9_]{1,40}")
@@ -130,6 +164,8 @@ object WatchRemoteProtocol {
     /** A title or an artist; empty when the app gives none. */
     fun cleanMediaText(raw: String?): String = raw?.let { cleanLine(it, MAX_MEDIA_TEXT_LENGTH) }.orEmpty()
 
+    fun cleanLyric(raw: String): String = cleanLine(raw, MAX_LYRIC_LENGTH).orEmpty()
+
     fun encodeRequest(request: RemoteRequest): ByteArray {
         val (name, argument) = when (val command = request.command) {
             is RemoteCommand.SearchYouTube -> SEARCH_YOUTUBE to command.query
@@ -141,6 +177,10 @@ object WatchRemoteProtocol {
             RemoteCommand.GetMedia -> GET_MEDIA to null
             is RemoteCommand.Media -> MEDIA to command.action.name
             is RemoteCommand.MediaVolume -> MEDIA_VOLUME to command.steps.toString()
+            is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
+            is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
+            is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
+            RemoteCommand.GetLyrics -> GET_LYRICS to null
         }
         return listOfNotNull(VERSION, request.requestId, name, argument)
             .joinToString("\n")
@@ -165,6 +205,10 @@ object WatchRemoteProtocol {
             MEDIA_VOLUME -> argument?.takeIf(stepsPattern::matches)?.toInt()
                 ?.takeIf { it in -MAX_VOLUME_STEPS..MAX_VOLUME_STEPS }
                 ?.let(RemoteCommand::MediaVolume)
+            OPEN_RESULT -> argument?.let(::parseOpenResult)
+            ARTIST_PAGE -> argument?.takeIf(ResultKind.ARTIST::isValidId)?.let(RemoteCommand::ArtistPage)
+            OPEN_MOOD -> DeezerMood.entries.firstOrNull { it.name == argument }?.let(RemoteCommand::OpenMood)
+            GET_LYRICS -> if (argument == null) RemoteCommand.GetLyrics else null
             else -> null
         } ?: return null
         return RemoteRequest(requestId, command)
@@ -179,6 +223,10 @@ object WatchRemoteProtocol {
                 reply.shortcuts.take(MAX_SHORTCUTS).map { "${it.id}\t${it.kind.name}\t${it.label}" }
             RemoteStatus.ICON -> listOfNotNull(reply.icon)
             RemoteStatus.MEDIA -> listOfNotNull(reply.media?.let(::formatMedia))
+            RemoteStatus.RESULTS -> reply.results.take(MAX_RESULTS).map {
+                "${it.kind.name}\t${it.id}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}\t${it.picture.orEmpty()}"
+            }
+            RemoteStatus.LYRICS -> reply.lyrics.take(MAX_LYRIC_LINES).map { "${it.atMs}\t${cleanLyric(it.text)}" }
             else -> emptyList()
         }
         return (listOf(VERSION, reply.requestId, reply.status.name) + rows)
@@ -204,6 +252,14 @@ object WatchRemoteProtocol {
             RemoteStatus.MEDIA -> {
                 val media = rows.singleOrNull()?.let(::parseMedia) ?: return null
                 RemoteReply(requestId, status, media = media)
+            }
+            RemoteStatus.RESULTS -> {
+                if (rows.size > MAX_RESULTS) return null
+                RemoteReply(requestId, status, results = rows.map { parseResult(it) ?: return null })
+            }
+            RemoteStatus.LYRICS -> {
+                if (rows.size > MAX_LYRIC_LINES) return null
+                RemoteReply(requestId, status, lyrics = rows.map { parseLyric(it) ?: return null })
             }
             else -> if (rows.isEmpty()) RemoteReply(requestId, status) else null
         }
@@ -244,6 +300,30 @@ object WatchRemoteProtocol {
             maxVolume = fields[7].toIntOrNull()?.takeIf { it >= 0 } ?: return null,
             actions = actions.toSet(),
         )
+    }
+
+    private fun parseOpenResult(argument: String): RemoteCommand? {
+        val fields = argument.split(' ')
+        if (fields.size != 2) return null
+        val kind = ResultKind.entries.firstOrNull { it.name == fields[0] } ?: return null
+        return if (kind.isValidId(fields[1])) RemoteCommand.OpenResult(kind, fields[1]) else null
+    }
+
+    private fun parseResult(row: String): RemoteResult? {
+        val fields = row.split('\t')
+        if (fields.size != 5) return null
+        val (kindName, id, title, subtitle, picture) = fields
+        val kind = ResultKind.entries.firstOrNull { it.name == kindName } ?: return null
+        if (!kind.isValidId(id) || title.isEmpty()) return null
+        if (cleanMediaText(title) != title || cleanMediaText(subtitle) != subtitle) return null
+        if (picture.isNotEmpty() && (picture.length > MAX_PICTURE_LENGTH || !iconPattern.matches(picture))) return null
+        return RemoteResult(kind, id, title, subtitle, picture.ifEmpty { null })
+    }
+
+    private fun parseLyric(row: String): LyricLine? {
+        val fields = row.split('\t')
+        if (fields.size != 2 || cleanLyric(fields[1]) != fields[1]) return null
+        return LyricLine(fields[0].toLongOrNull()?.takeIf { it >= 0 } ?: return null, fields[1])
     }
 
     private fun parseShortcut(row: String): RemoteShortcut? {
@@ -306,8 +386,25 @@ object WatchSearchUrls {
 
     fun web(query: String): String = "https://www.google.com/search?q=${encode(query)}"
 
-    /** Deezer's public catalogue search, answered in JSON and read by [DeezerSearch]. */
-    fun deezerCatalogue(query: String): String = "https://api.deezer.com/search?limit=10&q=${encode(query)}"
+    /** Deezer's public catalogue, answered in JSON and read by [CatalogueAnswers]. */
+    fun deezerCatalogue(kind: ResultKind, query: String, limit: Int): String {
+        val path = if (kind == ResultKind.TRACK) "" else "/${kind.name.lowercase(Locale.ROOT)}"
+        return "https://api.deezer.com/search$path?limit=$limit&q=${encode(query)}"
+    }
+
+    fun deezerArtistTracks(id: String, limit: Int): String = "https://api.deezer.com/artist/$id/top?limit=$limit"
+
+    fun deezerArtistAlbums(id: String, limit: Int): String = "https://api.deezer.com/artist/$id/albums?limit=$limit"
+
+    /** YouTube's official search. The user's key travels in a header, not in the address. */
+    fun youTubeCatalogue(query: String): String =
+        "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video" +
+            "&maxResults=${WatchRemoteProtocol.MAX_RESULTS}&q=${encode(query)}"
+
+    /** LRCLIB, an open lyrics database. The length keeps it from answering with another version. */
+    fun lyrics(title: String, artist: String, album: String?, seconds: Long): String =
+        "https://lrclib.net/api/get?track_name=${encode(title)}&artist_name=${encode(artist)}&duration=$seconds" +
+            album?.let { "&album_name=${encode(it)}" }.orEmpty()
 
     // URLEncoder writes a space as "+", which only means a space in a query string.
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")

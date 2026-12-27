@@ -22,4 +22,12 @@
     <string name="watch_remote_move_up">Monter %1$s</string>
     <string name="watch_remote_move_down">Descendre %1$s</string>
     <string name="watch_remote_remove">Retirer %1$s</string>
+    <string name="watch_remote_youtube_title">Choisir une vidéo sur la montre</string>
+    <string name="watch_remote_youtube_text">Avec une clé gratuite de Google, une recherche YouTube affiche les vidéos sur la montre, jusqu\'à 100 recherches par jour. Sans clé, elle ouvre la recherche sur ce téléphone. La clé reste sur ce téléphone.</string>
+    <string name="watch_remote_youtube_key">Clé YouTube Data API v3</string>
+    <string name="watch_remote_youtube_save">Enregistrer</string>
+    <string name="watch_remote_youtube_create">Créer une clé</string>
+    <string name="watch_remote_youtube_saved">Clé enregistrée</string>
+    <string name="watch_remote_youtube_refused">YouTube a refusé la dernière recherche : la clé est fausse, ou les recherches du jour sont épuisées.</string>
+    <string name="watch_remote_youtube_remove">Retirer la clé</string>
 </resources>

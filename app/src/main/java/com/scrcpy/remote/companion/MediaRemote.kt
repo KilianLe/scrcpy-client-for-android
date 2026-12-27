@@ -15,6 +15,7 @@ import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
+import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.delay
 
@@ -32,6 +33,7 @@ internal object MediaRemote {
         if (!hasAccess(context)) return RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
         return try {
             val target = findController(context)
+            if (command == RemoteCommand.GetLyrics) return lyrics(requestId, target)
             if (target != null && command != RemoteCommand.GetMedia) {
                 when (command) {
                     is RemoteCommand.Media -> act(target, command.action)
@@ -49,6 +51,26 @@ internal object MediaRemote {
         } catch (_: SecurityException) {
             RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
         }
+    }
+
+    private fun lyrics(requestId: String, controller: MediaController?): RemoteReply {
+        val song = controller?.let(::songOf) ?: return RemoteReply(requestId, RemoteStatus.NO_LYRICS)
+        val lines = LyricsCatalogue.linesFor(song) ?: return RemoteReply(requestId, RemoteStatus.LYRICS_LOADING)
+        if (lines.isEmpty()) return RemoteReply(requestId, RemoteStatus.NO_LYRICS)
+        return RemoteReply(requestId, RemoteStatus.LYRICS, lyrics = lines)
+    }
+
+    /** Null for a video or a radio: only what is clearly a song is looked up outside the phone. */
+    private fun songOf(controller: MediaController): Song? {
+        val metadata = controller.metadata ?: return null
+        val album = metadata.firstText(MediaMetadata.METADATA_KEY_ALBUM)
+        if (album == null && controller.packageName != StoredShortcuts.DEEZER_PACKAGE) return null
+        return Song(
+            title = metadata.firstText(MediaMetadata.METADATA_KEY_TITLE) ?: return null,
+            artist = metadata.firstText(MediaMetadata.METADATA_KEY_ARTIST) ?: return null,
+            album = album,
+            durationMs = durationOf(controller).takeIf { it in 1_000L..3_600_000L } ?: return null,
+        )
     }
 
     /** What is playing now, or else the most recent app that is only paused. */

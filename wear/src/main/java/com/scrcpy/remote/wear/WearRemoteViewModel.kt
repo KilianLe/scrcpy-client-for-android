@@ -3,18 +3,22 @@ package com.scrcpy.remote.wear
 import android.app.Application
 import android.graphics.BitmapFactory
 import android.os.SystemClock
+import android.util.Base64
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.wear.tiles.TileService
+import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
+import com.scrcpy.remote.watch.RemoteResult
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.RemoteStatus
+import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +44,7 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
     NO_DICTATION(R.string.remote_no_dictation),
     NO_MEDIA(R.string.remote_no_media),
     NO_MEDIA_ACCESS(R.string.remote_no_media_access),
+    NO_RESULTS(R.string.remote_no_results),
     ;
 
     companion object {
@@ -54,8 +59,10 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.NOT_FOUND -> NOT_FOUND
                 RemoteStatus.NO_MEDIA -> NO_MEDIA
                 RemoteStatus.NO_MEDIA_ACCESS -> NO_MEDIA_ACCESS
+                RemoteStatus.NO_RESULTS -> NO_RESULTS
                 RemoteStatus.INVALID, RemoteStatus.ERROR,
-                RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA,
+                RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.RESULTS,
+                RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
                 -> FAILED
             }
         }
@@ -65,14 +72,22 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
 internal sealed interface RemoteUiState {
     data object Home : RemoteUiState
 
-    /** The dictated text, read back before anything is sent. */
-    data class Confirm(val query: String) : RemoteUiState
+    /** The page of an app that plays: YouTube or Deezer. */
+    data class App(val shortcut: RemoteShortcut) : RemoteUiState
+
+    /** The dictated text, read back before anything is sent. [only] is the app it was meant for. */
+    data class Confirm(val query: String, val only: ShortcutKind? = null) : RemoteUiState
     data object Sending : RemoteUiState
+
+    data class Results(val title: String, val items: List<ResultItem>, val artistPage: Boolean) : RemoteUiState
 
     /** [thenMedia]: what was opened can play something, so its controls come next. */
     data class Result(val message: RemoteMessage, val thenMedia: Boolean = false) : RemoteUiState
     data object Media : RemoteUiState
 }
+
+/** A row of a search with its picture ready to draw. */
+internal class ResultItem(val result: RemoteResult, val picture: ImageBitmap?)
 
 internal sealed interface MediaView {
     data object Loading : MediaView
@@ -97,6 +112,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private val _media = MutableStateFlow<MediaView>(MediaView.Loading)
     val media: StateFlow<MediaView> = _media.asStateFlow()
 
+    private val _lyrics = MutableStateFlow<List<LyricLine>>(emptyList())
+    val lyrics: StateFlow<List<LyricLine>> = _lyrics.asStateFlow()
+
+    /** The pages to come back to, the latest last. */
+    private val pages = ArrayDeque<RemoteUiState>()
+
     private var visible = false
     private var refreshJob: Job? = null
     private var sendJob: Job? = null
@@ -104,6 +125,11 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     private val pendingActions = ArrayDeque<MediaAction>()
     private var pendingVolume = 0
+
+    /** Until then, an app that was just opened may not have started to play. */
+    private var openingUntil = 0L
+    private var lyricsSong: Pair<String, String>? = null
+    private var lyricsPending = false
     private val mediaWakeUp = Channel<Unit>(Channel.CONFLATED)
 
     init {
@@ -113,7 +139,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     fun onVisible() {
         visible = true
         refreshShortcuts()
-        if (_state.value == RemoteUiState.Media) followMedia()
+        if (followsMedia(_state.value)) followMedia()
     }
 
     /** Playback is not followed while the app is off screen. */
@@ -157,57 +183,131 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
     }
 
+    private fun followsMedia(state: RemoteUiState) = state is RemoteUiState.Media || state is RemoteUiState.App
+
+    private fun moveTo(state: RemoteUiState) {
+        leaveMedia()
+        _state.value = state
+        if (visible && followsMedia(state)) followMedia()
+    }
+
+    /** Remembers the page being left, unless it is one that only passes by. */
+    private fun keepPage() {
+        val page = _state.value
+        if (page is RemoteUiState.App || page is RemoteUiState.Results || page is RemoteUiState.Confirm) {
+            pages.addLast(page)
+        }
+    }
+
+    fun goBack() {
+        sendJob?.cancel()
+        moveTo(pages.removeLastOrNull() ?: RemoteUiState.Home)
+    }
+
+    fun goHome() {
+        pages.clear()
+        goBack()
+    }
+
     fun onDictated(text: String?) {
         val query = text?.let(WatchRemoteProtocol::cleanQuery) ?: return
-        leaveMedia()
-        _state.value = RemoteUiState.Confirm(query)
+        val page = _state.value
+        // Dictating again replaces the text instead of adding a page.
+        if (page !is RemoteUiState.Confirm) keepPage()
+        val only = when (page) {
+            is RemoteUiState.App -> page.shortcut.kind
+            is RemoteUiState.Confirm -> page.only
+            else -> null
+        }
+        moveTo(RemoteUiState.Confirm(query, only))
     }
 
     fun onDictationUnavailable() {
-        leaveMedia()
-        _state.value = RemoteUiState.Result(RemoteMessage.NO_DICTATION)
+        keepPage()
+        moveTo(RemoteUiState.Result(RemoteMessage.NO_DICTATION))
     }
 
     /** For a shortcut chosen on the tile. */
     fun openShortcut(id: String) {
-        if (WatchRemoteProtocol.isValidShortcutId(id)) send(RemoteCommand.OpenShortcut(id))
+        val shortcut = _shortcuts.value.firstOrNull { it.id == id }
+        if (shortcut != null) openShortcut(shortcut)
     }
 
-    fun send(command: RemoteCommand) {
+    /** YouTube and Deezer have a page of their own here; the other apps open on the phone at once. */
+    fun openShortcut(shortcut: RemoteShortcut) {
+        if (shortcut.kind == ShortcutKind.YOUTUBE || shortcut.kind == ShortcutKind.DEEZER) {
+            keepPage()
+            moveTo(RemoteUiState.App(shortcut))
+        } else {
+            openApp(shortcut)
+        }
+    }
+
+    fun openApp(shortcut: RemoteShortcut) = send(RemoteCommand.OpenShortcut(shortcut.id))
+
+    fun pick(item: ResultItem) {
+        val page = _state.value as? RemoteUiState.Results ?: return
+        if (item.result.kind == ResultKind.ARTIST && !page.artistPage) {
+            send(RemoteCommand.ArtistPage(item.result.id), artist = item)
+        } else {
+            send(RemoteCommand.OpenResult(item.result.kind, item.result.id))
+        }
+    }
+
+    /** [artist]: whose page is asked for. */
+    fun send(command: RemoteCommand, artist: ResultItem? = null) {
         if (_state.value == RemoteUiState.Sending) return
-        leaveMedia()
-        _state.value = RemoteUiState.Sending
+        keepPage()
+        moveTo(RemoteUiState.Sending)
         sendJob = viewModelScope.launch {
-            val message = RemoteMessage.of(WearRemoteClient.send(getApplication(), command))
-            val thenMedia = message == RemoteMessage.OPENED && store.mediaAllowed && canPlay(command)
-            _state.value = RemoteUiState.Result(message, thenMedia)
+            val outcome = WearRemoteClient.send(getApplication(), command)
+            val results = (outcome as? RemoteOutcome.Answered)?.reply?.results.orEmpty()
+            if (results.isEmpty()) {
+                val message = RemoteMessage.of(outcome)
+                moveTo(RemoteUiState.Result(message, thenMedia = message == RemoteMessage.OPENED && plays(command)))
+                return@launch
+            }
+            val items = withContext(Dispatchers.Default) { results.map { ResultItem(it, decodePicture(it.picture)) } }
+            val title = artist?.result?.title ?: queryOf(command)
+            moveTo(RemoteUiState.Results(title, listOfNotNull(artist) + items, artistPage = artist != null))
         }
     }
 
-    private fun canPlay(command: RemoteCommand): Boolean = when (command) {
-        is RemoteCommand.SearchYouTube, is RemoteCommand.SearchDeezer -> true
-        is RemoteCommand.OpenShortcut -> {
-            val kind = _shortcuts.value.firstOrNull { it.id == command.id }?.kind
-            kind == ShortcutKind.YOUTUBE || kind == ShortcutKind.DEEZER
-        }
+    private fun queryOf(command: RemoteCommand): String = when (command) {
+        is RemoteCommand.SearchYouTube -> command.query
+        is RemoteCommand.SearchDeezer -> command.query
+        else -> ""
+    }
+
+    private fun plays(command: RemoteCommand): Boolean = when (command) {
+        is RemoteCommand.OpenResult, is RemoteCommand.OpenMood,
+        is RemoteCommand.SearchYouTube, is RemoteCommand.SearchDeezer,
+        -> true
         else -> false
     }
 
+    private fun decodePicture(base64: String?): ImageBitmap? {
+        val data = try {
+            Base64.decode(base64 ?: return null, Base64.DEFAULT)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, size)
+        if (size.outWidth !in 1..MAX_PICTURE_PX || size.outHeight !in 1..MAX_PICTURE_PX) return null
+        return BitmapFactory.decodeByteArray(data, 0, data.size)?.asImageBitmap()
+    }
+
     fun closeResult() {
-        if ((_state.value as? RemoteUiState.Result)?.thenMedia == true) openMedia() else goHome()
+        if ((_state.value as? RemoteUiState.Result)?.thenMedia == true) openMedia(justOpened = true) else goBack()
     }
 
-    fun goHome() {
+    fun openMedia(justOpened: Boolean = false) {
         sendJob?.cancel()
-        leaveMedia()
-        _state.value = RemoteUiState.Home
-    }
-
-    fun openMedia() {
-        sendJob?.cancel()
+        keepPage()
+        openingUntil = if (justOpened) SystemClock.elapsedRealtime() + OPENING_MS else 0L
         _media.value = MediaView.Loading
-        _state.value = RemoteUiState.Media
-        if (visible) followMedia()
+        moveTo(RemoteUiState.Media)
     }
 
     fun onMediaAction(action: MediaAction) {
@@ -255,7 +355,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                 // An answer older than the last tap would undo on screen what the user just did.
                 if (pendingActions.isNotEmpty() || pendingVolume != 0) continue
                 showMedia(outcome)
-                withTimeoutOrNull(MEDIA_REFRESH_MS) { mediaWakeUp.receive() }
+                if (_state.value == RemoteUiState.Media) updateLyrics()
+                val soon = lyricsPending || SystemClock.elapsedRealtime() < openingUntil
+                withTimeoutOrNull(if (soon) MEDIA_SOON_MS else MEDIA_REFRESH_MS) { mediaWakeUp.receive() }
             }
         }
     }
@@ -271,19 +373,41 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private fun showMedia(outcome: RemoteOutcome) {
         val media = (outcome as? RemoteOutcome.Answered)?.reply?.media
         if (media != null) {
-            store.mediaAllowed = true
+            openingUntil = 0L
             _media.value = MediaView.Playing(media, SystemClock.elapsedRealtime())
             return
         }
         val message = RemoteMessage.of(outcome)
-        if (message == RemoteMessage.NO_MEDIA) store.mediaAllowed = true
-        if (message == RemoteMessage.NO_MEDIA_ACCESS) store.mediaAllowed = false
+        if (message == RemoteMessage.NO_MEDIA && SystemClock.elapsedRealtime() < openingUntil) return
+        openingUntil = 0L
         _media.value = MediaView.Unavailable(message)
+    }
+
+    /** Asked once per song, then again only while the phone is still fetching them. */
+    private suspend fun updateLyrics() {
+        val media = (_media.value as? MediaView.Playing)?.media
+        if (media == null) {
+            lyricsPending = false
+            return
+        }
+        val song = media.title to media.artist
+        if (song != lyricsSong) {
+            lyricsSong = song
+            lyricsPending = true
+            _lyrics.value = emptyList()
+        }
+        if (!lyricsPending) return
+        val reply = ask(RemoteCommand.GetLyrics) ?: return
+        lyricsPending = reply.status == RemoteStatus.LYRICS_LOADING
+        _lyrics.value = reply.lyrics
     }
 
     private companion object {
         const val MEDIA_REFRESH_MS = 3_000L
+        const val MEDIA_SOON_MS = 1_000L
+        const val OPENING_MS = 10_000L
         const val MAX_PENDING_ACTIONS = 5
+        const val MAX_PICTURE_PX = 256
     }
 }
 

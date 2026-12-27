@@ -13,6 +13,16 @@ internal class RemoteShortcutStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("watch_remote_prefs", Context.MODE_PRIVATE)
 
+    /** The user's own key to YouTube's search. Kept out of backups, like everything in this file. */
+    var youTubeKey: String?
+        get() = prefs.getString(KEY_YOUTUBE_KEY, null)
+        set(value) = prefs.edit().putString(KEY_YOUTUBE_KEY, value).remove(KEY_YOUTUBE_REFUSED).apply()
+
+    /** YouTube turned the key down at the last search: wrong key, or no more searches today. */
+    var youTubeKeyRefused: Boolean
+        get() = prefs.getBoolean(KEY_YOUTUBE_REFUSED, false)
+        set(value) = prefs.edit().putBoolean(KEY_YOUTUBE_REFUSED, value).apply()
+
     /** The saved list, or the default one, without the apps this phone does not have. */
     fun load(): List<StoredShortcut> {
         val stored = prefs.getString(KEY_SHORTCUTS, null)?.let(StoredShortcuts::decode) ?: StoredShortcuts.defaults
@@ -39,7 +49,12 @@ internal class RemoteShortcutStore(context: Context) {
             .sortedWith(compareBy<InstalledApp, String>(Collator.getInstance()) { it.label })
     }
 
-    private companion object {
-        const val KEY_SHORTCUTS = "shortcuts"
+    companion object {
+        private const val KEY_SHORTCUTS = "shortcuts"
+        private const val KEY_YOUTUBE_KEY = "youtube_key"
+        private const val KEY_YOUTUBE_REFUSED = "youtube_key_refused"
+        private val youTubeKeyPattern = Regex("[A-Za-z0-9._-]{20,200}")
+
+        fun isYouTubeKey(text: String): Boolean = youTubeKeyPattern.matches(text)
     }
 }

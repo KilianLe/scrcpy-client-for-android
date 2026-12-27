@@ -358,9 +358,13 @@ class WearMainActivity : ComponentActivity() {
     /** What was tapped on a tile or a complication. */
     private fun handleRemote(intent: Intent) {
         val shortcut = intent.getStringExtra(EXTRA_SHORTCUT)
+        val dictate = intent.getBooleanExtra(EXTRA_DICTATE, false)
+        val media = intent.getBooleanExtra(EXTRA_MEDIA, false)
+        // A tap on the tile starts afresh, whatever page the app was left on.
+        if (dictate || media || shortcut != null) remoteViewModel.goHome()
         when {
-            intent.getBooleanExtra(EXTRA_DICTATE, false) -> pendingDictation = true
-            intent.getBooleanExtra(EXTRA_MEDIA, false) -> remoteViewModel.openMedia()
+            dictate -> pendingDictation = true
+            media -> remoteViewModel.openMedia()
             shortcut != null -> remoteViewModel.openShortcut(shortcut)
             intent.getBooleanExtra(EXTRA_OPEN_MIRRORING, false) -> {
                 pendingScreen = WearScreen.Home

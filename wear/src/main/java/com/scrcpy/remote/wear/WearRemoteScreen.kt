@@ -28,11 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,10 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Chip
@@ -58,8 +53,6 @@ import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.PositionIndicator
-import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeTextDefaults
 import com.scrcpy.remote.watch.RemoteCommand
@@ -109,22 +102,37 @@ internal fun WearRemoteScreen(
             dictate()
         }
     }
-    BackHandler(enabled = state != RemoteUiState.Home) { viewModel.goHome() }
+    BackHandler(enabled = state != RemoteUiState.Home) { viewModel.goBack() }
 
     when (val current = state) {
         RemoteUiState.Home -> RemoteRing(
             shortcuts = shortcuts,
             icons = icons,
             onDictate = dictate,
-            onShortcut = { viewModel.send(RemoteCommand.OpenShortcut(it.id)) },
-            onOpenMedia = viewModel::openMedia,
+            onShortcut = viewModel::openShortcut,
+            onOpenMedia = { viewModel.openMedia() },
         )
+        is RemoteUiState.App -> {
+            val media by viewModel.media.collectAsState()
+            WearAppScreen(
+                shortcut = current.shortcut,
+                logo = icons[current.shortcut.id],
+                media = media,
+                onOpenMedia = { viewModel.openMedia() },
+                onSearch = dictate,
+                onMood = { viewModel.send(RemoteCommand.OpenMood(it)) },
+                onOpenApp = { viewModel.openApp(current.shortcut) },
+            )
+        }
+        // Each list starts from its own top.
+        is RemoteUiState.Results -> key(current) { WearResultsScreen(current, onPick = viewModel::pick) }
         is RemoteUiState.Confirm -> ConfirmSearch(
             query = current.query,
+            only = current.only,
             logoOf = { kind -> shortcuts.firstOrNull { it.kind == kind }?.let { icons[it.id] } },
-            onSend = viewModel::send,
+            onSend = { viewModel.send(it) },
             onDictateAgain = dictate,
-            onCancel = viewModel::goHome,
+            onCancel = viewModel::goBack,
         )
         RemoteUiState.Sending -> Box(
             Modifier.fillMaxSize().background(Color.Black),
@@ -136,11 +144,13 @@ internal fun WearRemoteScreen(
         is RemoteUiState.Result -> ResultMessage(current.message, onClose = viewModel::closeResult)
         RemoteUiState.Media -> {
             val media by viewModel.media.collectAsState()
+            val lyrics by viewModel.lyrics.collectAsState()
             WearMediaScreen(
                 view = media,
+                lyrics = lyrics,
                 onAction = viewModel::onMediaAction,
                 onVolume = viewModel::onVolume,
-                onClose = viewModel::goHome,
+                onClose = viewModel::goBack,
             )
         }
     }
@@ -238,63 +248,48 @@ private fun pictureFor(kind: ShortcutKind): ImageVector? = when (kind) {
 @Composable
 private fun ConfirmSearch(
     query: String,
+    only: ShortcutKind?,
     logoOf: (ShortcutKind) -> ImageBitmap?,
     onSend: (RemoteCommand) -> Unit,
     onDictateAgain: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Scaffold(positionIndicator = { PositionIndicator(scalingLazyListState = listState) }) {
-        ScalingLazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .rotaryScrollable(
-                    behavior = RotaryScrollableDefaults.behavior(scrollableState = listState),
-                    focusRequester = focusRequester,
-                ),
-            state = listState,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            item {
-                Text(
-                    text = query,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.title3,
-                    textAlign = TextAlign.Center,
-                )
-            }
+    RemoteList {
+        item { ListTitle(query) }
+        if (only == null || only == ShortcutKind.YOUTUBE) {
             item {
                 SearchChip("YouTube", logoOf(ShortcutKind.YOUTUBE), Icons.Default.PlayArrow) {
                     onSend(RemoteCommand.SearchYouTube(query))
                 }
             }
+        }
+        if (only == null) {
             item {
                 SearchChip(stringResource(R.string.remote_web), logoOf(ShortcutKind.WEB), Icons.Default.Search) {
                     onSend(RemoteCommand.SearchWeb(query))
                 }
             }
+        }
+        if (only == null || only == ShortcutKind.DEEZER) {
             item {
                 SearchChip("Deezer", logoOf(ShortcutKind.DEEZER), WearIcons.MusicNote) {
                     onSend(RemoteCommand.SearchDeezer(query))
                 }
             }
-            item {
-                CompactChip(
-                    onClick = onDictateAgain,
-                    label = { Text(stringResource(R.string.remote_dictate_again)) },
-                    colors = ChipDefaults.secondaryChipColors(),
-                )
-            }
-            item {
-                CompactChip(
-                    onClick = onCancel,
-                    label = { Text(stringResource(R.string.remote_cancel)) },
-                    colors = ChipDefaults.secondaryChipColors(),
-                )
-            }
+        }
+        item {
+            CompactChip(
+                onClick = onDictateAgain,
+                label = { Text(stringResource(R.string.remote_dictate_again)) },
+                colors = ChipDefaults.secondaryChipColors(),
+            )
+        }
+        item {
+            CompactChip(
+                onClick = onCancel,
+                label = { Text(stringResource(R.string.remote_cancel)) },
+                colors = ChipDefaults.secondaryChipColors(),
+            )
         }
     }
 }

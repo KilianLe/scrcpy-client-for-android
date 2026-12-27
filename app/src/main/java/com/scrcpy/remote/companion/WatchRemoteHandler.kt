@@ -11,11 +11,13 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
-import com.scrcpy.remote.watch.DeezerItem
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteRequest
+import com.scrcpy.remote.watch.RemoteResult
 import com.scrcpy.remote.watch.RemoteStatus
+import com.scrcpy.remote.watch.ResultKind
+import com.scrcpy.remote.watch.ResultLinks
 import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.WatchRemoteProtocol
@@ -29,19 +31,24 @@ internal object RemoteIntents {
     private const val CLAUDE_CODE_URL = "https://claude.ai/code"
     private const val WEB_HOME_URL = "https://www.google.com/"
 
-    /** [deezer] is what [DeezerCatalogue] found for a Deezer search. */
-    fun forCommand(context: Context, command: RemoteCommand, deezer: DeezerItem? = null): List<Intent> {
+    fun forCommand(context: Context, command: RemoteCommand): List<Intent> {
         val candidates: List<Intent?> = when (command) {
             is RemoteCommand.SearchYouTube -> {
                 val url = WatchSearchUrls.youTube(command.query)
                 listOf(view(url, StoredShortcuts.YOUTUBE_PACKAGE), view(url, null))
             }
             is RemoteCommand.SearchWeb -> listOf(view(WatchSearchUrls.web(command.query), null))
-            is RemoteCommand.SearchDeezer -> listOf(
-                deezer?.let { view(it.appUrl(), StoredShortcuts.DEEZER_PACKAGE) },
-                deezer?.let { view(it.webUrl(), StoredShortcuts.DEEZER_PACKAGE) },
-                launcher(context, StoredShortcuts.DEEZER_PACKAGE),
-            )
+            // Deezer's app has no link for a search: this is only for when its catalogue is out of reach.
+            is RemoteCommand.SearchDeezer -> listOf(launcher(context, StoredShortcuts.DEEZER_PACKAGE))
+            is RemoteCommand.OpenResult -> {
+                val url = ResultLinks.app(command.kind, command.id)
+                if (command.kind == ResultKind.VIDEO) {
+                    listOf(view(url, StoredShortcuts.YOUTUBE_PACKAGE), view(url, null))
+                } else {
+                    deezer(context, url, ResultLinks.web(command.kind, command.id))
+                }
+            }
+            is RemoteCommand.OpenMood -> deezer(context, ResultLinks.app(command.mood), ResultLinks.web(command.mood))
             is RemoteCommand.OpenShortcut -> forShortcut(context, command.id)
             else -> emptyList()
         }
@@ -50,7 +57,8 @@ internal object RemoteIntents {
 
     fun label(context: Context, command: RemoteCommand): String = when (command) {
         is RemoteCommand.SearchYouTube -> "YouTube"
-        is RemoteCommand.SearchDeezer -> "Deezer"
+        is RemoteCommand.SearchDeezer, is RemoteCommand.OpenMood -> "Deezer"
+        is RemoteCommand.OpenResult -> if (command.kind == ResultKind.VIDEO) "YouTube" else "Deezer"
         is RemoteCommand.SearchWeb -> context.getString(R.string.watch_remote_web)
         is RemoteCommand.OpenShortcut ->
             RemoteShortcutStore(context).load().firstOrNull { it.id == command.id }?.label.orEmpty()
@@ -60,6 +68,12 @@ internal object RemoteIntents {
     /** Null when the user has not chosen one: Android then answers with its own list of browsers. */
     fun browserPackage(context: Context): String? =
         view(WEB_HOME_URL, null).resolveActivity(context.packageManager)?.packageName?.takeIf { it != "android" }
+
+    private fun deezer(context: Context, appUrl: String, webUrl: String): List<Intent?> = listOf(
+        view(appUrl, StoredShortcuts.DEEZER_PACKAGE),
+        view(webUrl, StoredShortcuts.DEEZER_PACKAGE),
+        launcher(context, StoredShortcuts.DEEZER_PACKAGE),
+    )
 
     private fun forShortcut(context: Context, id: String): List<Intent?> {
         val shortcut = RemoteShortcutStore(context).load().firstOrNull { it.id == id } ?: return emptyList()
@@ -107,17 +121,38 @@ internal object WatchRemoteHandler {
                     ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
                 return RemoteReply(request.requestId, RemoteStatus.ICON, icon = icon)
             }
-            RemoteCommand.GetMedia, is RemoteCommand.Media, is RemoteCommand.MediaVolume ->
+            RemoteCommand.GetMedia, is RemoteCommand.Media, is RemoteCommand.MediaVolume, RemoteCommand.GetLyrics ->
                 return MediaRemote.handle(context, request.requestId, command)
+            is RemoteCommand.ArtistPage -> {
+                val results = SearchCatalogue.artist(command.id)
+                    ?: return RemoteReply(request.requestId, RemoteStatus.ERROR)
+                return resultsReply(request, results)
+            }
             is RemoteCommand.SearchYouTube, is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer,
-            is RemoteCommand.OpenShortcut -> Unit
+            is RemoteCommand.OpenShortcut, is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit
         }
         if (RemoteIntents.forCommand(context, request.command).isEmpty()) {
             return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
         }
-        val deezer = (request.command as? RemoteCommand.SearchDeezer)?.let { DeezerCatalogue.find(it.query) }
-        return RemoteReply(request.requestId, open(context, request, deezer))
+        search(context, request.command)?.let { return resultsReply(request, it) }
+        return RemoteReply(request.requestId, open(context, request))
     }
+
+    /** Null when the watch cannot be given a choice: the search is then opened on the phone. */
+    private suspend fun search(context: Context, command: RemoteCommand): List<RemoteResult>? = when (command) {
+        is RemoteCommand.SearchDeezer -> SearchCatalogue.deezer(command.query)
+        is RemoteCommand.SearchYouTube -> {
+            val store = RemoteShortcutStore(context)
+            store.youTubeKey?.let { SearchCatalogue.youTube(command.query, it, store) }
+        }
+        else -> null
+    }
+
+    private fun resultsReply(request: RemoteRequest, results: List<RemoteResult>) = RemoteReply(
+        requestId = request.requestId,
+        status = if (results.isEmpty()) RemoteStatus.NO_RESULTS else RemoteStatus.RESULTS,
+        results = results,
+    )
 
     /** Called by [RemoteLaunchActivity]; only the first result of a request counts. */
     fun report(requestId: String, status: RemoteStatus) {
@@ -128,26 +163,26 @@ internal object WatchRemoteHandler {
         context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
     }
 
-    private suspend fun open(context: Context, request: RemoteRequest, deezer: DeezerItem?): RemoteStatus {
+    private suspend fun open(context: Context, request: RemoteRequest): RemoteStatus {
         // Android lets an app in the background open a screen only with the overlay permission.
-        if (!Settings.canDrawOverlays(context)) return askForTap(context, request, deezer)
+        if (!Settings.canDrawOverlays(context)) return askForTap(context, request)
         val result = CompletableDeferred<RemoteStatus>()
         pending[request.requestId] = result
         try {
             try {
-                context.startActivity(RemoteLaunchActivity.intent(context, request, deezer))
+                context.startActivity(RemoteLaunchActivity.intent(context, request))
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Could not start the launch screen", e)
-                return askForTap(context, request, deezer)
+                return askForTap(context, request)
             }
             // Android refuses a background start without an error, so silence means refused.
-            return withTimeoutOrNull(LAUNCH_TIMEOUT_MS) { result.await() } ?: askForTap(context, request, deezer)
+            return withTimeoutOrNull(LAUNCH_TIMEOUT_MS) { result.await() } ?: askForTap(context, request)
         } finally {
             pending.remove(request.requestId)
         }
     }
 
-    private fun askForTap(context: Context, request: RemoteRequest, deezer: DeezerItem?): RemoteStatus {
+    private fun askForTap(context: Context, request: RemoteRequest): RemoteStatus {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (manager == null || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
             return RemoteStatus.NO_PERMISSION
@@ -162,7 +197,7 @@ internal object WatchRemoteHandler {
         val open = PendingIntent.getActivity(
             context,
             NOTIFICATION_ID,
-            RemoteLaunchActivity.intent(context, request, deezer),
+            RemoteLaunchActivity.intent(context, request),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val label = RemoteIntents.label(context, request.command)

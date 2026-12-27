@@ -11,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.WindowManager
-import com.scrcpy.remote.watch.DeezerItem
 import com.scrcpy.remote.watch.RemoteRequest
 import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.WatchRemoteProtocol
@@ -95,7 +94,7 @@ class RemoteLaunchActivity : Activity() {
         val command = request?.command ?: return
         if (opened || isFinishing) return
         opened = true
-        val launched = RemoteIntents.forCommand(this, command, readDeezerItem()).any { target ->
+        val launched = RemoteIntents.forCommand(this, command).any { target ->
             try {
                 startActivity(target)
                 true
@@ -112,12 +111,6 @@ class RemoteLaunchActivity : Activity() {
         finish()
     }
 
-    private fun readDeezerItem(): DeezerItem? {
-        val kind = DeezerItem.Kind.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_DEEZER_KIND) }
-        val id = intent.getLongExtra(EXTRA_DEEZER_ID, 0)
-        return if (kind != null && id > 0) DeezerItem(kind, id) else null
-    }
-
     private fun report(status: RemoteStatus) {
         request?.let { WatchRemoteHandler.report(it.requestId, status) }
     }
@@ -125,16 +118,12 @@ class RemoteLaunchActivity : Activity() {
     companion object {
         private const val TAG = "RemoteLaunch"
         private const val EXTRA_REQUEST = "request"
-        private const val EXTRA_DEEZER_KIND = "deezer_kind"
-        private const val EXTRA_DEEZER_ID = "deezer_id"
         private const val LOCKED_REPORT_DELAY_MS = 2_000L
         private const val UNLOCK_WAIT_MS = 60_000L
 
-        internal fun intent(context: Context, request: RemoteRequest, deezer: DeezerItem?): Intent =
+        internal fun intent(context: Context, request: RemoteRequest): Intent =
             Intent(context, RemoteLaunchActivity::class.java)
                 .putExtra(EXTRA_REQUEST, WatchRemoteProtocol.encodeRequest(request))
-                .putExtra(EXTRA_DEEZER_KIND, deezer?.kind?.name)
-                .putExtra(EXTRA_DEEZER_ID, deezer?.id ?: 0L)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
     }
 }

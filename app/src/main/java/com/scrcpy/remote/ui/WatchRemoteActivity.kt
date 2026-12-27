@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -213,6 +214,8 @@ private fun WatchRemoteScreen(
                     },
                 )
             }
+            item { SectionTitle("YouTube") }
+            item { YouTubeKeyCard(store) }
             item { SectionTitle(stringResource(R.string.watch_remote_shortcuts)) }
             item {
                 Text(
@@ -284,6 +287,64 @@ private fun PermissionCard(title: String, text: String, granted: Boolean, onAllo
                 )
             } else {
                 Button(onClick = onAllow) { Text(stringResource(R.string.watch_remote_allow)) }
+            }
+        }
+    }
+}
+
+/** The saved key is never shown again, only replaced or removed. */
+@Composable
+private fun YouTubeKeyCard(store: RemoteShortcutStore) {
+    val context = LocalContext.current
+    var saved by remember(store) { mutableStateOf(store.youTubeKey != null) }
+    var typed by remember { mutableStateOf("") }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.watch_remote_youtube_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.watch_remote_youtube_text), style = MaterialTheme.typography.bodyMedium)
+            if (saved) {
+                Text(
+                    stringResource(
+                        if (store.youTubeKeyRefused) {
+                            R.string.watch_remote_youtube_refused
+                        } else {
+                            R.string.watch_remote_youtube_saved
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (store.youTubeKeyRefused) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+                OutlinedButton(
+                    onClick = {
+                        store.youTubeKey = null
+                        saved = false
+                    },
+                ) { Text(stringResource(R.string.watch_remote_youtube_remove)) }
+            } else {
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it.trim() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.watch_remote_youtube_key)) },
+                    singleLine = true,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            store.youTubeKey = typed
+                            typed = ""
+                            saved = true
+                        },
+                        enabled = RemoteShortcutStore.isYouTubeKey(typed),
+                    ) { Text(stringResource(R.string.watch_remote_youtube_save)) }
+                    TextButton(onClick = { context.openSettings(youTubeKeyPage()) }) {
+                        Text(stringResource(R.string.watch_remote_youtube_create))
+                    }
+                }
             }
         }
     }
@@ -365,6 +426,9 @@ private fun PickerRow(label: String, onClick: () -> Unit) {
 }
 
 private fun newShortcutId(): String = "app_" + UUID.randomUUID().toString().replace("-", "").take(16)
+
+private fun youTubeKeyPage() =
+    Intent(Intent.ACTION_VIEW, Uri.parse("https://console.cloud.google.com/apis/library/youtube.googleapis.com"))
 
 private fun overlaySettings(context: Context) =
     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", context.packageName, null))
