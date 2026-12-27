@@ -68,6 +68,8 @@ jobs:
             echo "::error::Secret DEBUG_KEYSTORE_B64 is not a valid base64 keystore (password android, alias androiddebugkey). Paste it again."
             exit 1
           fi
+          # Runners set XDG_CONFIG_HOME, which would otherwise send Gradle to ~/.config/.android.
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
 
       - name: Unit tests, lint, and installable APKs
         run: >-
@@ -87,6 +89,13 @@ jobs:
           wear_release="wear/build/outputs/apk/localRelease/wear-universal-localRelease.apk"
           expected_digest="$("$tools/apksigner" verify --print-certs "$debug" | awk '/Signer #1 certificate SHA-256 digest:/ { print $NF }')"
           test -n "$expected_digest"
+          if [ -n "${ANDROID_USER_HOME:-}" ]; then
+            key_digest="$(keytool -exportcert -keystore "$ANDROID_USER_HOME/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | sha256sum | cut -d' ' -f1)"
+            if [ "$expected_digest" != "$key_digest" ]; then
+              echo "::error::The APKs are not signed with the key from DEBUG_KEYSTORE_B64."
+              exit 1
+            fi
+          fi
           expected_code="$(sed -n 's/.*extra\["appVersionCode"\][[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' build.gradle.kts | head -1)"
           expected_name="$(sed -n 's/.*extra\["appVersionName"\][[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' build.gradle.kts | head -1)"
           test -n "$expected_code"
