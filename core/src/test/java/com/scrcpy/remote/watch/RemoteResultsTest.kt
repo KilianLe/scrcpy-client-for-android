@@ -104,4 +104,14 @@ class RemoteResultsTest {
         assertTrue(lines.isNotEmpty())
         assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
     }
+
+    @Test fun aSuggestedVideoIsFoundAgainByItsTitle() {
+        fun video(id: String, title: String) = FoundResult(RemoteResult(ResultKind.VIDEO, id, title), null)
+        val long = "Une tr\u00E8s longue vid\u00E9o sur les trains de nuit en Europe"
+        val found = listOf(video("aaaaaaaaaaa", "Trains"), video("bbbbbbbbbbb", "Les trains !"), video("ccccccccccc", long))
+        assertEquals("bbbbbbbbbbb", CatalogueAnswers.called(found, "Les Trains"))
+        assertEquals("ccccccccccc", CatalogueAnswers.called(found, long.take(45)))
+        assertNull("too short to be a cut title", CatalogueAnswers.called(found, "Une"))
+        assertNull(CatalogueAnswers.called(found, "!"))
+    }
 }

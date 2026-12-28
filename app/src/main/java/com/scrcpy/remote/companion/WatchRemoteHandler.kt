@@ -187,12 +187,18 @@ internal object WatchRemoteHandler {
     }
 
     private suspend fun playSuggestion(context: Context, request: RemoteRequest, id: String): RemoteStatus {
-        if (YouTubeScreen.play(id)) return RemoteStatus.OPENED
-        // YouTube may have been left since.
-        val opened = open(context, request)
-        if (opened != RemoteStatus.OPENED) return opened
-        delay(PAGE_MS)
-        return if (YouTubeScreen.play(id)) RemoteStatus.OPENED else RemoteStatus.ERROR
+        if (YouTubeScreen.stillShows(id) && YouTubeScreen.play(id)) return RemoteStatus.OPENED
+        // Most often, another video of the list was opened since: its title finds this one again.
+        val video = YouTubeScreen.knownVideo(id) ?: return RemoteStatus.ERROR
+        val store = RemoteShortcutStore(context)
+        val found = store.youTubeKey?.let { SearchCatalogue.videoCalled(video, it, store) }
+        if (found != null) SearchCatalogue.lastVideoId = found
+        val command = if (found == null) {
+            RemoteCommand.OpenYouTubeSearch(video.title)
+        } else {
+            RemoteCommand.OpenResult(ResultKind.VIDEO, found)
+        }
+        return open(context, request.copy(command = command))
     }
 
     private fun screenOf(context: Context): PhoneScreen? {

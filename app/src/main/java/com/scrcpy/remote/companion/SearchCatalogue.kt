@@ -108,6 +108,16 @@ internal object SearchCatalogue {
         return if (answer.ok) withPictures(CatalogueAnswers.youTube(answer.text())) else null
     }
 
+    /** The id of a video that YouTube suggested, and named without giving its address. */
+    suspend fun videoCalled(video: RemoteResult, key: String, store: RemoteShortcutStore): String? {
+        val query = WatchRemoteProtocol.cleanQuery("${video.title} ${video.subtitle.substringBefore(" \u00B7 ")}") ?: return null
+        val answer = withContext(Dispatchers.IO) {
+            ask { RemoteHttp.get(WatchSearchUrls.youTubeCatalogue(query), youTubeHeaders(key)) }
+        } ?: return null
+        store.youTubeKeyRefused = answer.code in keyRefusals
+        return if (answer.ok) CatalogueAnswers.called(CatalogueAnswers.youTube(answer.text()), video.title) else null
+    }
+
     /** The video the watch last opened, which spares a search when its chapters are asked for. */
     @Volatile
     var lastVideoId: String? = null

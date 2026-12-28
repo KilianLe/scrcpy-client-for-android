@@ -126,6 +126,19 @@ object CatalogueAnswers {
     fun playing(videos: List<VideoDetails>, title: String, durationMs: Long): VideoDetails? =
         videos.firstOrNull { simplify(it.title) == simplify(title) && abs(it.durationMs - durationMs) <= 2_000 }
 
+    /** The id of the one with this [title], which either side may have cut. */
+    fun called(found: List<FoundResult>, title: String): String? {
+        val wanted = simplify(title).ifEmpty { return null }
+        return found.firstOrNull { simplify(it.result.title) == wanted }?.result?.id
+            ?: found.firstOrNull {
+                val name = simplify(it.result.title)
+                minOf(name.length, wanted.length) >= MIN_CUT_TITLE && (name.startsWith(wanted) || wanted.startsWith(name))
+            }?.result?.id
+    }
+
+    /** Shorter titles start like too many others. */
+    private const val MIN_CUT_TITLE = 30
+
     /** "PT1H2M3S". */
     private fun isoDuration(text: String): Long? {
         val match = Regex("P(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?").matchEntire(text) ?: return null

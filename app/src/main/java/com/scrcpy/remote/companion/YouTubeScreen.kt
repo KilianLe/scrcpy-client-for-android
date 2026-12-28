@@ -33,6 +33,7 @@ internal object YouTubeScreen {
     private const val MAX_NODES = 1_500
     private const val MAX_SCROLLS = 8
     private const val MAX_LISTS = 3
+    private const val MAX_KNOWN = 60
 
     /** With the time to open YouTube, less than the watch waits for an answer. */
     private const val READING_MS = 6_000L
@@ -55,6 +56,12 @@ internal object YouTubeScreen {
 
     /** The videos the watch already has from this page. */
     private val given = mutableSetOf<String>()
+
+    /** The latest ones from any page, to find a video again once YouTube shows something else. */
+    private val known = LinkedHashMap<String, RemoteResult>()
+
+    /** One of the videos of the page was opened, so the page is not on the screen any more. */
+    private var left = false
 
     /** What was tried since the page was opened, for [lastFailure]. */
     private val steps = mutableListOf<String>()
@@ -91,6 +98,7 @@ internal object YouTubeScreen {
         if (!more) {
             given.clear()
             steps.clear()
+            left = false
             lastFailure = null
         }
         val found = mutableListOf<RemoteResult>()
@@ -118,9 +126,16 @@ internal object YouTubeScreen {
         // A single one is most likely an ad; several are a page whose texts have changed.
         if (found.isEmpty() && !more && doubtful.size >= ENOUGH) found += doubtful.values
         found.mapTo(given) { it.id }
+        found.forEach { known[it.id] = it.copy(picture = null) }
+        while (known.size > MAX_KNOWN) known.remove(known.keys.first())
         if (given.size >= ENOUGH) lastFailure = null else if (found.isEmpty()) lastFailure = report()
         return found.take(WatchRemoteProtocol.MAX_SUGGESTIONS)
     }
+
+    fun knownVideo(id: String): RemoteResult? = known[id]
+
+    /** Whether the page a video was read from should still be there. */
+    fun stillShows(id: String): Boolean = !left && id in given && isInFront
 
     /** Looks for a video of [suggestions] back up the list, then further down, and presses it. */
     suspend fun play(id: String): Boolean {
@@ -129,13 +144,20 @@ internal object YouTubeScreen {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
         )) {
             for (scroll in 0..MAX_SCROLLS) {
-                val cards = YouTubeAccessService.current?.youTubeWindow()?.let(::cardsIn).orEmpty()
-                cards.firstOrNull { it.video.id == id }?.let { return press(it.node) }
+                val card = cardOf(id)
+                if (card != null) {
+                    // YouTube may obey and still say that it did not.
+                    left = press(card.node) || run { delay(SCROLL_MS); cardOf(id) == null }
+                    return left
+                }
                 if (!scrollPage(direction)) break
             }
         }
         return false
     }
+
+    private fun cardOf(id: String): Card? =
+        YouTubeAccessService.current?.youTubeWindow()?.let(::cardsIn)?.firstOrNull { it.video.id == id }
 
     private fun resultOf(card: Card, screen: Bitmap?, list: Rect) = RemoteResult(
         ResultKind.SUGGESTION, card.video.id, card.video.title, card.video.subtitle,

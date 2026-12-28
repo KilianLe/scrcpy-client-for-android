@@ -68,7 +68,7 @@ class RemoteLaunchActivity : Activity() {
         }
         // A trusted phone unlocks by itself within this delay; otherwise the watch is told, and
         // the app still opens if the phone is unlocked before this screen gives up.
-        handler.postDelayed({ report(RemoteStatus.LOCKED) }, LOCKED_REPORT_DELAY_MS)
+        handler.postDelayed({ if (isLocked()) report(RemoteStatus.LOCKED) else open() }, LOCKED_REPORT_DELAY_MS)
         handler.postDelayed({ finish() }, UNLOCK_WAIT_MS)
         keyguard.requestDismissKeyguard(
             this,
@@ -85,15 +85,23 @@ class RemoteLaunchActivity : Activity() {
         super.onDestroy()
     }
 
+    /** Android also cancels when there is no lock left to remove. */
     private fun giveUp() {
+        if (!isLocked()) {
+            open()
+            return
+        }
         report(RemoteStatus.LOCKED)
         finish()
     }
+
+    private fun isLocked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
     private fun open() {
         val command = request?.command ?: return
         if (opened || isFinishing) return
         opened = true
+        handler.removeCallbacksAndMessages(null)
         val launched = RemoteIntents.forCommand(this, command).any { target ->
             try {
                 startActivity(target)

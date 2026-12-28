@@ -246,13 +246,31 @@ internal fun WearResultsScreen(
     state: RemoteUiState.Results,
     onPick: (ResultItem) -> Unit,
     onHome: () -> Unit,
-    onYouTubeHome: () -> Unit,
+    onSuggestions: (related: Boolean) -> Unit,
     onScreen: () -> Unit,
     onPhoneSearch: (String) -> Unit,
 ) {
-    val suggested = state.items.any { it.result.kind == ResultKind.SUGGESTION }
     RemoteList(onHome) {
         item { ListTitle(state.title) }
+        // Above the videos, or it would only be found by going through all of them.
+        if (state.related != null) {
+            item {
+                CompactChip(
+                    onClick = { onSuggestions(!state.related) },
+                    label = {
+                        Text(stringResource(if (state.related) R.string.remote_youtube_home else R.string.remote_related))
+                    },
+                    icon = {
+                        Icon(
+                            if (state.related) Icons.Default.Home else WearIcons.Video,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    colors = ChipDefaults.secondaryChipColors(),
+                )
+            }
+        }
         items(state.items) { item ->
             if (item.result.kind.isVideo) {
                 VideoCard(item) { onPick(item) }
@@ -273,10 +291,7 @@ internal fun WearResultsScreen(
                 }
             }
         }
-        if (suggested) {
-            item {
-                ActionChip(stringResource(R.string.remote_youtube_home), Icons.Default.Home, onClick = onYouTubeHome)
-            }
+        if (state.related != null) {
             item {
                 ActionChip(stringResource(R.string.remote_youtube_screen), WearIcons.PhoneAndroid, onClick = onScreen)
             }

@@ -95,6 +95,8 @@ internal sealed interface RemoteUiState {
         val loading: Boolean = false,
         /** What was searched, when the phone can show the search itself. */
         val phoneSearch: String? = null,
+        /** For YouTube's suggestions: under the video, or on its home page. */
+        val related: Boolean? = null,
         val page: Any = Any(),
     ) : RemoteUiState
 
@@ -345,10 +347,11 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             when {
                 reply != null && reply.results.isNotEmpty() -> {
                     val items = itemsOf(reply)
-                    pages.removeAll { it is RemoteUiState.Results }
+                    // Back still leads from what follows a video to the page where that video was found.
+                    pages.removeAll { it is RemoteUiState.Results && it.related != !related }
                     val title = if (related) R.string.remote_related else R.string.remote_suggestions
                     val first = RemoteUiState.Results(
-                        getApplication<Application>().getString(title), items, artistPage = false, loading = true,
+                        getApplication<Application>().getString(title), items, artistPage = false, loading = true, related = related,
                     )
                     moveTo(first)
                     addMore(first)

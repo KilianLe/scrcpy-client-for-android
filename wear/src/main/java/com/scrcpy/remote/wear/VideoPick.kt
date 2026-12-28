@@ -8,7 +8,7 @@ import kotlin.math.abs
 internal enum class MirrorView {
     PHONE,
 
-    /** YouTube on a display of its own, to choose a video in it. */
+    /** YouTube's pages, to choose a video in them. */
     SUGGESTIONS,
 
     /** The top of the phone's screen, where YouTube has its video. */

@@ -159,7 +159,7 @@ private fun RemotePage(
                 state,
                 onPick = viewModel::pick,
                 onHome = viewModel::goHome,
-                onYouTubeHome = { viewModel.openSuggestions(related = false) },
+                onSuggestions = { viewModel.openSuggestions(it) },
                 onScreen = { onOpenScreen(MirrorView.SUGGESTIONS) },
                 onPhoneSearch = { viewModel.send(RemoteCommand.OpenYouTubeSearch(it)) },
             )
