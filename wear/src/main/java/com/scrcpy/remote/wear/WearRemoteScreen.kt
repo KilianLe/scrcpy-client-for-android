@@ -129,7 +129,7 @@ internal fun WearRemoteScreen(
 private fun accentOf(state: RemoteUiState): RemoteAccent = when (state) {
     is RemoteUiState.App -> RemoteAccent.of(state.shortcut?.kind)
     is RemoteUiState.Queue -> RemoteAccent.of(state.shortcut?.kind)
-    is RemoteUiState.Chapters -> RemoteAccent.YOUTUBE
+    is RemoteUiState.Chapters, RemoteUiState.VideoOptions -> RemoteAccent.YOUTUBE
     is RemoteUiState.Moods -> RemoteAccent.DEEZER
     is RemoteUiState.Results ->
         if (state.items.any { it.result.kind.isVideo }) RemoteAccent.YOUTUBE else RemoteAccent.DEEZER
@@ -163,8 +163,11 @@ private fun RemotePage(
         is RemoteUiState.App -> AppPage(viewModel, state.shortcut, media, dictate, onOpenScreen)
         // Each list starts from its own top.
         is RemoteUiState.Results -> key(state.page) {
+            val keeping by viewModel.keeping.collectAsState()
             WearResultsScreen(
                 state,
+                keeping,
+                onKeep = viewModel::keepForLater,
                 onPick = viewModel::pick,
                 onHome = viewModel::goHome,
                 onSuggestions = { viewModel.openSuggestions(it) },
@@ -182,6 +185,12 @@ private fun RemotePage(
         )
         is RemoteUiState.Chapters ->
             WearChaptersScreen(state, onPick = viewModel::playChapter, onHome = viewModel::goHome)
+        RemoteUiState.VideoOptions -> WearVideoOptionsScreen(
+            onVideo = viewModel::onVideo,
+            onVideos = viewModel::openSuggestions,
+            onOpen = { shortcuts.firstOrNull { it.kind == ShortcutKind.YOUTUBE }?.let(viewModel::openApp) },
+            onHome = viewModel::goHome,
+        )
         RemoteUiState.Claude -> {
             val prompts by viewModel.prompts.collectAsState()
             WearClaudeScreen(
@@ -270,6 +279,7 @@ private fun AppPage(
                     onWatch = { onOpenScreen(MirrorView.VIDEO) },
                     onChapters = viewModel::openChapters,
                     onSkipAd = viewModel::onSkipAd,
+                    onMore = viewModel::openVideoOptions,
                     onOpen = open,
                     onHome = viewModel::goHome,
                 ),

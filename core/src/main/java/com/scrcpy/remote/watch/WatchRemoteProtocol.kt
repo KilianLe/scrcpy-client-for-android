@@ -1,5 +1,6 @@
 package com.scrcpy.remote.watch
 
+import com.scrcpy.remote.scrcpy.Relay
 import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -55,6 +56,12 @@ sealed interface RemoteCommand {
      */
     data class GetSuggestions(val page: VideoPage = VideoPage.HOME, val more: Boolean = false) : RemoteCommand
 
+    /**
+     * Presses one of YouTube's buttons for the video it plays or, with the [id] of a suggestion,
+     * for that one, which can only be kept for later.
+     */
+    data class OnVideo(val action: VideoAction, val id: String? = null) : RemoteCommand
+
     /** Turns the phone's screen on with this app, unless the phone is in use or the app already plays. */
     data class Wake(val shortcut: String) : RemoteCommand
 
@@ -63,6 +70,9 @@ sealed interface RemoteCommand {
 
     /** Asks where the phone's wireless debugging is now: its address changes with the Wi-Fi. */
     data object GetLink : RemoteCommand
+
+    /** Asks whether the phone's screen can be sent over Bluetooth, see [PhoneRelay]. */
+    data object GetRelay : RemoteCommand
 
     /** Opens the phone's own page to turn wireless debugging on. */
     data object OpenDebugging : RemoteCommand
@@ -79,6 +89,8 @@ sealed interface RemoteCommand {
 
 /** Lists of videos in YouTube's app. [RELATED]: the ones under the video being watched. */
 enum class VideoPage { HOME, RELATED, HISTORY, SUBSCRIPTIONS, WATCH_LATER }
+
+enum class VideoAction { WATCH_LATER, LIKE }
 
 /** The conversations, or the sessions of Claude Code. */
 enum class ClaudePage { CHAT, CODE }
@@ -120,6 +132,12 @@ data class PhoneScreen(val width: Int, val height: Int)
  * has not allowed it yet, which only a debugging connection can do.
  */
 data class PhoneLink(val host: String, val port: Int?, val wantsSwitch: Boolean = false)
+
+/**
+ * The process that sends the phone's screen over Bluetooth. When it is not [running], the watch
+ * starts it with [secret] the next time it has a debugging connection.
+ */
+data class PhoneRelay(val running: Boolean, val secret: String)
 
 data class RemoteRequest(val requestId: String, val command: RemoteCommand)
 
@@ -175,6 +193,13 @@ enum class RemoteStatus {
     DEBUGGING_OFF,
     NO_WIFI,
 
+    /** Answer to [RemoteCommand.GetRelay], when the user wants one. */
+    RELAY,
+
+    /** Answers to [RemoteCommand.OnVideo]. */
+    DONE,
+    NO_BUTTON,
+
     /** Answer to [RemoteCommand.ListTickets]. The phone also sends it by itself when they change. */
     TICKETS,
 }
@@ -205,6 +230,8 @@ data class RemoteReply(
     val screen: PhoneScreen? = null,
     /** Only with [RemoteStatus.LINK]. */
     val link: PhoneLink? = null,
+    /** Only with [RemoteStatus.RELAY]. */
+    val relay: PhoneRelay? = null,
     /** Only with [RemoteStatus.TICKETS]. */
     val tickets: List<Ticket> = emptyList(),
 )
@@ -220,6 +247,9 @@ object WatchRemoteProtocol {
 
     /** The phone's tickets, sent to the watch as a reply that nothing asked for. */
     const val PATH_TICKETS = "/scrcpy/remote/tickets"
+
+    /** What plays on the phone, kept up to date on the watch as an answer to [RemoteCommand.GetMedia]. */
+    const val PATH_PLAYING = "/scrcpy/remote/playing"
 
     /** The request id of a message that answers no request. */
     const val NO_REQUEST = "0000000000000000"
@@ -274,9 +304,11 @@ object WatchRemoteProtocol {
     private const val SKIP_AD = "SKIP_AD"
     private const val GET_SUGGESTIONS = "GET_SUGGESTIONS"
     private const val WAKE = "WAKE"
+    private const val ON_VIDEO = "ON_VIDEO"
     private const val MORE = "MORE"
     private const val GET_SCREEN = "GET_SCREEN"
     private const val GET_LINK = "GET_LINK"
+    private const val GET_RELAY = "GET_RELAY"
     private const val OPEN_DEBUGGING = "OPEN_DEBUGGING"
     private const val LIST_TICKETS = "LIST_TICKETS"
     private const val OPEN_CLAUDE = "OPEN_CLAUDE"
@@ -333,8 +365,10 @@ object WatchRemoteProtocol {
                 else -> command.page.name
             }
             is RemoteCommand.Wake -> WAKE to command.shortcut
+            is RemoteCommand.OnVideo -> ON_VIDEO to words(command.action.name, command.id)
             RemoteCommand.GetScreen -> GET_SCREEN to null
             RemoteCommand.GetLink -> GET_LINK to null
+            RemoteCommand.GetRelay -> GET_RELAY to null
             RemoteCommand.OpenDebugging -> OPEN_DEBUGGING to null
             RemoteCommand.ListTickets -> LIST_TICKETS to null
             is RemoteCommand.OpenClaude -> OPEN_CLAUDE to command.page.name
@@ -367,8 +401,10 @@ object WatchRemoteProtocol {
                 else -> VideoPage.entries.firstOrNull { it.name == argument }?.let { RemoteCommand.GetSuggestions(it) }
             }
             WAKE -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::Wake)
+            ON_VIDEO -> argument?.let(::parseOnVideo)
             GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null
             GET_LINK -> if (argument == null) RemoteCommand.GetLink else null
+            GET_RELAY -> if (argument == null) RemoteCommand.GetRelay else null
             OPEN_DEBUGGING -> if (argument == null) RemoteCommand.OpenDebugging else null
             LIST_TICKETS -> if (argument == null) RemoteCommand.ListTickets else null
             OPEN_CLAUDE -> claudePage(argument)?.let(RemoteCommand::OpenClaude)
@@ -389,7 +425,21 @@ object WatchRemoteProtocol {
 
     private fun claudePage(name: String?): ClaudePage? = ClaudePage.entries.firstOrNull { it.name == name }
 
-    private fun words(value: Any, shortcut: String?): String = if (shortcut == null) "$value" else "$value $shortcut"
+    private fun words(value: Any, other: String?): String = if (other == null) "$value" else "$value $other"
+
+    private fun parseOnVideo(argument: String): RemoteCommand? {
+        val fields = argument.split(' ')
+        val action = VideoAction.entries.firstOrNull { it.name == fields[0] } ?: return null
+        return when (fields.size) {
+            1 -> RemoteCommand.OnVideo(action)
+            2 -> if (action == VideoAction.WATCH_LATER && ResultKind.SUGGESTION.isValidId(fields[1])) {
+                RemoteCommand.OnVideo(action, fields[1])
+            } else {
+                null
+            }
+            else -> null
+        }
+    }
 
     private fun parseMediaCommand(name: String, argument: String?): RemoteCommand? {
         val fields = argument?.split(' ').orEmpty()
@@ -435,6 +485,7 @@ object WatchRemoteProtocol {
             }
             RemoteStatus.TICKETS -> reply.tickets.take(Tickets.MAX_TICKETS).map(Tickets::formatRow)
             RemoteStatus.SCREEN -> listOfNotNull(reply.screen?.let { "${it.width}\t${it.height}" })
+            RemoteStatus.RELAY -> listOfNotNull(reply.relay?.let { "${flag(it.running)}\t${it.secret}" })
             RemoteStatus.LINK ->
                 listOfNotNull(reply.link?.let { "${it.host}\t${it.port ?: 0}\t${flag(it.wantsSwitch)}" })
             else -> emptyList()
@@ -486,6 +537,10 @@ object WatchRemoteProtocol {
             RemoteStatus.TICKETS -> {
                 if (rows.size > Tickets.MAX_TICKETS) return null
                 RemoteReply(requestId, status, tickets = rows.map { Tickets.parseRow(it) ?: return null })
+            }
+            RemoteStatus.RELAY -> {
+                val relay = rows.singleOrNull()?.let(::parseRelay) ?: return null
+                RemoteReply(requestId, status, relay = relay)
             }
             RemoteStatus.LINK -> {
                 val link = rows.singleOrNull()?.let(::parseLink) ?: return null
@@ -555,6 +610,12 @@ object WatchRemoteProtocol {
         if (fields.size != 3 || !addressPattern.matches(fields[0]) || !portPattern.matches(fields[1])) return null
         val port = fields[1].toInt().takeIf { it <= 65_535 } ?: return null
         return PhoneLink(fields[0], port.takeIf { it > 0 }, parseFlag(fields[2]) ?: return null)
+    }
+
+    private fun parseRelay(row: String): PhoneRelay? {
+        val fields = row.split('\t')
+        if (fields.size != 2 || !Relay.isSecret(fields[1])) return null
+        return PhoneRelay(parseFlag(fields[0]) ?: return null, fields[1])
     }
 
     fun maxPictureLength(kind: ResultKind): Int =

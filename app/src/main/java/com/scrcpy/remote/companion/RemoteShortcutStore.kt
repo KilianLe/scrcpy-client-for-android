@@ -28,6 +28,11 @@ internal class RemoteShortcutStore(context: Context) {
         get() = prefs.getBoolean(KEY_SWITCHES_DEBUGGING, false)
         set(value) = prefs.edit().putBoolean(KEY_SWITCHES_DEBUGGING, value).apply()
 
+    /** Known to this app, to the watch and to the relay. Null when the user wants no relay. */
+    var relaySecret: String?
+        get() = prefs.getString(KEY_RELAY_SECRET, null)
+        set(value) = prefs.edit().putString(KEY_RELAY_SECRET, value).apply()
+
     /** Where wireless debugging was last found, or 0. */
     var debugPort: Int
         get() = prefs.getInt(KEY_DEBUG_PORT, 0)
@@ -64,6 +69,7 @@ internal class RemoteShortcutStore(context: Context) {
         private const val KEY_YOUTUBE_KEY = "youtube_key"
         private const val KEY_YOUTUBE_REFUSED = "youtube_key_refused"
         private const val KEY_SWITCHES_DEBUGGING = "switches_debugging"
+        private const val KEY_RELAY_SECRET = "relay_secret"
         private const val KEY_DEBUG_PORT = "debug_port"
         private val youTubeKeyPattern = Regex("[A-Za-z0-9._-]{20,200}")
 

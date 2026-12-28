@@ -75,6 +75,7 @@ internal class PlayerActions(
     val onWatch: () -> Unit,
     val onChapters: () -> Unit,
     val onSkipAd: () -> Unit,
+    val onMore: () -> Unit,
     val onOpen: () -> Unit,
     val onHome: () -> Unit,
 )
@@ -278,7 +279,10 @@ private fun BoxScope.Player(
     }
 }
 
-/** Search, what plays next and the phone, along the bottom of the round screen. */
+/**
+ * Search, what plays next and the phone, along the bottom of the round screen. YouTube has too many
+ * pages for that: the last button leads to the others.
+ */
 @Composable
 private fun BoxScope.PageButtons(media: MediaState, kind: ShortcutKind?, actions: PlayerActions) {
     Row(
@@ -296,7 +300,11 @@ private fun BoxScope.PageButtons(media: MediaState, kind: ShortcutKind?, actions
             kind == ShortcutKind.DEEZER ->
                 PageButton(WearIcons.MusicNote, R.string.remote_moods, Modifier, actions.onMoods)
         }
-        if (kind != null) PageButton(WearIcons.PhoneAndroid, R.string.remote_open, raised, actions.onOpen)
+        if (kind == ShortcutKind.YOUTUBE) {
+            PageButton(WearIcons.MoreHoriz, R.string.remote_more, raised, actions.onMore)
+        } else if (kind != null) {
+            PageButton(WearIcons.PhoneAndroid, R.string.remote_open, raised, actions.onOpen)
+        }
     }
 }
 

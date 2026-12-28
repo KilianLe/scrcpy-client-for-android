@@ -1,43 +1,120 @@
 package com.scrcpy.remote.wear
 
 import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import androidx.annotation.DrawableRes
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.MonochromaticImageComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService
+import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
+import com.scrcpy.remote.watch.ShortcutKind
+import com.scrcpy.remote.watch.TicketStore
+import java.time.LocalDateTime
+import java.util.Locale
 
-/** A fixed microphone on the watch face that opens the voice remote. */
+/**
+ * The remote on the watch face: what plays on the phone, or else today's train, or else the way
+ * into the remote. The face chooses the colours, the font and how much of the text fits.
+ */
 class RemoteComplicationService : ComplicationDataSourceService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData? = dataFor(type)
+    /** [heading] is empty when [text] says it all. */
+    private class Shown(
+        @param:DrawableRes val picture: Int,
+        val heading: String,
+        val text: String,
+        /** [text] where there is room for about ten letters only. */
+        val brief: String,
+        /** Null opens the remote where it was left. */
+        val opens: String?,
+    )
+
+    override fun getPreviewData(type: ComplicationType): ComplicationData? =
+        dataFor(type, Shown(R.drawable.ic_face_video, "YouTube", getString(R.string.remote_media), getString(R.string.remote_media), null))
 
     override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
-        listener.onComplicationData(dataFor(request.complicationType))
+        listener.onComplicationData(dataFor(request.complicationType, shownNow()))
     }
 
-    private fun dataFor(type: ComplicationType): ComplicationData? {
-        val image = MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_remote_mic)).build()
-        val description = PlainComplicationText.Builder(getString(R.string.remote_title)).build()
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, WearMainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    private fun shownNow(): Shown {
+        val playing = PlayingStore(this)
+        val shortcuts = WearRemoteStore(this).shortcuts()
+        val news = FaceNews.of(playing.load(), playing.sinceMs, TicketStore(this).load(), LocalDateTime.now())
+        return when (news) {
+            is FaceNews.Playing -> Shown(
+                picture = when {
+                    !news.media.playing -> R.drawable.ic_face_pause
+                    shortcuts.any { it.id == news.media.shortcut && it.kind == ShortcutKind.YOUTUBE } -> R.drawable.ic_face_video
+                    else -> R.drawable.ic_remote_media
+                },
+                heading = news.media.app,
+                text = news.media.title.ifEmpty { getString(R.string.remote_media) },
+                brief = FaceNews.shortened(news.media.title.ifEmpty { news.media.app }),
+                opens = WearMainActivity.EXTRA_MEDIA,
+            )
+            is FaceNews.Train -> Shown(
+                picture = R.drawable.ic_face_train,
+                heading = news.ticket.time?.let { String.format(Locale.ROOT, "%02d:%02d", it.hour, it.minute) }.orEmpty(),
+                text = news.ticket.title,
+                brief = FaceNews.shortened(FaceNews.destination(news.ticket.title)),
+                opens = WearMainActivity.EXTRA_TICKETS,
+            )
+            FaceNews.Remote -> Shown(
+                picture = R.drawable.ic_remote_mic,
+                heading = "",
+                text = getString(R.string.remote_title),
+                brief = getString(R.string.remote_dictate),
+                opens = null,
+            )
+        }
+    }
+
+    private fun dataFor(type: ComplicationType, shown: Shown): ComplicationData? {
+        val image = MonochromaticImage.Builder(Icon.createWithResource(this, shown.picture)).build()
+        val description = plain(listOf(shown.heading, shown.text).filter { it.isNotEmpty() }.joinToString(", "))
+        val heading = shown.heading.takeIf { it.isNotEmpty() }?.let(::plain)
+        val open = opening(shown.opens)
         return when (type) {
             ComplicationType.MONOCHROMATIC_IMAGE ->
                 MonochromaticImageComplicationData.Builder(image, description).setTapAction(open).build()
             ComplicationType.SHORT_TEXT ->
-                ShortTextComplicationData.Builder(
-                    PlainComplicationText.Builder(getString(R.string.remote_dictate)).build(),
-                    description,
-                ).setMonochromaticImage(image).setTapAction(open).build()
+                ShortTextComplicationData.Builder(plain(shown.brief), description)
+                    .setTitle(heading).setMonochromaticImage(image).setTapAction(open).build()
+            ComplicationType.LONG_TEXT ->
+                LongTextComplicationData.Builder(plain(shown.text), description)
+                    .setTitle(heading).setMonochromaticImage(image).setTapAction(open).build()
             else -> null
+        }
+    }
+
+    private fun plain(text: String) = PlainComplicationText.Builder(text).build()
+
+    /** Android tells two of these apart by their number only, not by what they carry. */
+    private fun opening(page: String?): PendingIntent {
+        val intent = Intent(this, WearMainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (page != null) intent.putExtra(page, true)
+        val number = when (page) {
+            WearMainActivity.EXTRA_MEDIA -> 1
+            WearMainActivity.EXTRA_TICKETS -> 2
+            else -> 0
+        }
+        return PendingIntent.getActivity(this, number, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    companion object {
+        /** To be called when what the face shows has changed. */
+        fun refresh(context: Context) {
+            ComplicationDataSourceUpdateRequester
+                .create(context, ComponentName(context, RemoteComplicationService::class.java))
+                .requestUpdateAll()
         }
     }
 }

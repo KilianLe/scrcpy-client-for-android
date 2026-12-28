@@ -285,6 +285,15 @@ internal object WearIcons {
         }
     }
 
+    val Clock: ImageVector by lazy {
+        icon("Clock") {
+            moveTo(12f, 2f); curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f); reflectiveCurveTo(6.48f, 22f, 12f, 22f)
+            reflectiveCurveTo(22f, 17.52f, 22f, 12f); reflectiveCurveTo(17.52f, 2f, 12f, 2f); close()
+            moveTo(16.2f, 16.2f); lineTo(11f, 13f); verticalLineTo(7f); horizontalLineToRelative(1.5f)
+            verticalLineToRelative(5.2f); lineToRelative(4.5f, 2.7f); lineToRelative(-0.8f, 1.3f); close()
+        }
+    }
+
     val Chapters: ImageVector by lazy {
         icon("Chapters") {
             for (y in listOf(6f, 11f, 16f)) {

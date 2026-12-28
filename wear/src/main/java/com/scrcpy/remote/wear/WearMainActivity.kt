@@ -390,8 +390,26 @@ class WearMainActivity : ComponentActivity() {
         openingScreen = lifecycleScope.launch {
             try {
                 val overDebugging = last.wearNodeId == null && !last.directCompanion
-                val found = if (overDebugging) remoteViewModel.findPhone() else null
+                val relay = if (overDebugging) remoteViewModel.findRelay() else null
+                val phone = if (relay?.running == true) WearDataLayerTransport.findPairedPhone(this@WearMainActivity) else null
+                val found = if (overDebugging) remoteViewModel.findPhone(quickly = phone != null) else null
                 val stopped = found?.status == RemoteStatus.DEBUGGING_OFF || found?.status == RemoteStatus.NO_WIFI
+                if (phone != null && found?.link?.port == null) {
+                    launchMirror(
+                        host = WearMirrorDefaults.DATA_LAYER_HOST,
+                        port = 0,
+                        deviceId = last.deviceId,
+                        deviceName = last.deviceName,
+                        streamConfig = WearMirrorDefaults.overBluetooth(viewModel.streamConfig.value),
+                        directCompanion = false,
+                        wearNodeId = phone.id,
+                        view = view,
+                        crop = remoteViewModel.cropFor(view),
+                        // The way over Wi-Fi is still the first one to try the next time.
+                        remember = false,
+                    )
+                    return@launch
+                }
                 // A fixed port does not depend on wireless debugging.
                 if (found != null && stopped && last.port != WearMirrorDefaults.DEFAULT_ADB_PORT) {
                     remoteViewModel.onNoScreen(found.status)
@@ -409,6 +427,8 @@ class WearMainActivity : ComponentActivity() {
                     view = view,
                     crop = crop,
                     allowsSwitch = found?.link?.wantsSwitch == true,
+                    relaySecret = relay?.takeIf { !it.running }?.secret,
+                    relayNodeId = phone?.id,
                 )
             } finally {
                 lookingForPhone = false
@@ -421,12 +441,14 @@ class WearMainActivity : ComponentActivity() {
         val shortcut = intent.getStringExtra(EXTRA_SHORTCUT)
         val dictate = intent.getBooleanExtra(EXTRA_DICTATE, false)
         val media = intent.getBooleanExtra(EXTRA_MEDIA, false)
+        val tickets = intent.getBooleanExtra(EXTRA_TICKETS, false)
         // A tap on the tile starts afresh, whatever page the app was left on.
-        if (dictate || media || shortcut != null) remoteViewModel.goHome()
+        if (dictate || media || tickets || shortcut != null) remoteViewModel.goHome()
         when {
             intent.getBooleanExtra(EXTRA_VIDEO_PICKED, false) -> remoteViewModel.onVideoPicked()
             dictate -> pendingDictation = true
             media -> remoteViewModel.openMedia()
+            tickets -> remoteViewModel.openTickets()
             shortcut != null -> remoteViewModel.openShortcut(shortcut)
             intent.getBooleanExtra(EXTRA_OPEN_MIRRORING, false) -> {
                 pendingScreen = WearScreen.Home
@@ -461,8 +483,11 @@ class WearMainActivity : ComponentActivity() {
         view: MirrorView = MirrorView.PHONE,
         crop: String? = null,
         allowsSwitch: Boolean = false,
+        relaySecret: String? = null,
+        relayNodeId: String? = null,
+        remember: Boolean = true,
     ) {
-        viewModel.saveLastDevice(host, port, deviceId, deviceName, directCompanion, wearNodeId)
+        if (remember) viewModel.saveLastDevice(host, port, deviceId, deviceName, directCompanion, wearNodeId)
         startActivity(
             WearMirrorActivity.createIntent(
                 context = this,
@@ -478,6 +503,8 @@ class WearMainActivity : ComponentActivity() {
                 view = view,
                 crop = crop,
                 allowsSwitch = allowsSwitch,
+                relaySecret = relaySecret,
+                relayNodeId = relayNodeId,
             ),
         )
     }
@@ -486,6 +513,7 @@ class WearMainActivity : ComponentActivity() {
         const val EXTRA_AUTO_CONNECT_LAST = "auto_connect_last"
         const val EXTRA_DICTATE = "dictate"
         const val EXTRA_MEDIA = "media"
+        const val EXTRA_TICKETS = "tickets"
 
         /** The id of a voice remote shortcut to open on the phone. */
         const val EXTRA_SHORTCUT = "shortcut"

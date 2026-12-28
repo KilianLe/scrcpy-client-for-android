@@ -7,6 +7,7 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
+import com.scrcpy.remote.scrcpy.Relay
 import com.scrcpy.remote.scrcpy.copyFlushing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +37,12 @@ class CompanionWearListenerService : WearableListenerService() {
         }
         if (messageEvent.path != DirectBridgeProtocol.WEAR_PATH_WAKE) return
         scope.launch {
-            val state = ensureHostRunning()
-            val payload = if (state.running) {
+            val relay = RelayLink.isRunning(applicationContext)
+            val state = if (relay) CompanionHostState() else ensureHostRunning()
+            val payload = if (relay) {
+                // Only the phone itself reaches it, which leaves Bluetooth to the watch.
+                DirectBridgeProtocol.formatReadyPayload("127.0.0.1", Relay.PORT).toByteArray(Charsets.UTF_8)
+            } else if (state.running) {
                 DirectBridgeProtocol.formatReadyPayload(
                     host = state.hostIp ?: "127.0.0.1",
                     port = state.port,
@@ -78,21 +83,24 @@ class CompanionWearListenerService : WearableListenerService() {
         if (path != DirectBridgeProtocol.WEAR_PATH_VIDEO && path != DirectBridgeProtocol.WEAR_PATH_CONTROL) {
             return
         }
+        // Nothing holds this process but what the user allowed for the remote: Android stays bound to
+        // the services that see what is playing and YouTube, and so does not freeze the picture.
         scope.launch {
-            val state = ensureHostRunning()
+            val relay = RelayLink.connect(applicationContext)
+            val state = if (relay != null) CompanionHostState() else ensureHostRunning()
             val channelClient = Wearable.getChannelClient(applicationContext)
-            if (!state.running) {
+            if (relay == null && !state.running) {
                 runCatching { Tasks.await(channelClient.close(channel)) }
                 return@launch
             }
 
-            var tcp: Socket? = null
+            var tcp: Socket? = relay
             try {
-                val rawSocket = Socket().apply {
+                val rawSocket = relay ?: Socket().apply {
                     tcpNoDelay = true
                     connect(InetSocketAddress("127.0.0.1", state.port), 3_000)
                 }
-                val localSocket: Socket = if (state.securityEnabled) {
+                val localSocket: Socket = if (relay == null && state.securityEnabled) {
                     val sslFactory = com.scrcpy.remote.scrcpy.DirectBridgeTls
                         .createClientSslContext(state.certFingerprint)
                         .socketFactory

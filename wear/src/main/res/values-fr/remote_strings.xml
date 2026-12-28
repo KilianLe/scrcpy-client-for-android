@@ -63,6 +63,16 @@
     <string name="remote_history">Historique</string>
     <string name="remote_subscriptions">Abonnements</string>
     <string name="remote_watch_later">À regarder plus tard</string>
+    <string name="remote_more">Plus d\'options</string>
+    <string name="remote_this_video">Cette vidéo</string>
+    <string name="remote_my_lists">Mes listes</string>
+    <string name="remote_keep">Regarder plus tard</string>
+    <string name="remote_kept">Ajoutée à « À regarder plus tard »</string>
+    <string name="remote_keep_again">Pas ajoutée, réessayer</string>
+    <string name="remote_like">J\'aime</string>
+    <string name="remote_done">C\'est fait</string>
+    <string name="remote_no_button">Bouton introuvable dans YouTube. Affichez la vidéo sur le téléphone, puis réessayez.</string>
+    <string name="remote_by_bluetooth">Bluetooth</string>
     <string name="remote_youtube_home">Accueil YouTube</string>
     <string name="remote_youtube_screen">Écran YouTube</string>
     <string name="remote_back_to_remote">Retour à la télécommande</string>

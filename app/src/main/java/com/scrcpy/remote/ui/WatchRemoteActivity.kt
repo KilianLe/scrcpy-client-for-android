@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,14 +70,18 @@ import com.scrcpy.remote.R
 import com.scrcpy.remote.companion.DebugLink
 import com.scrcpy.remote.companion.InstalledApp
 import com.scrcpy.remote.companion.MediaRemote
+import com.scrcpy.remote.companion.RelayLink
 import com.scrcpy.remote.companion.RemoteMediaAccessService
 import com.scrcpy.remote.companion.RemoteShortcutStore
 import com.scrcpy.remote.companion.YouTubeAccessService
 import com.scrcpy.remote.companion.YouTubeScreen
+import com.scrcpy.remote.scrcpy.Relay
 import com.scrcpy.remote.watch.StoredShortcut
 import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -233,6 +238,7 @@ private fun WatchRemoteScreen(
             }
             item { SectionTitle(stringResource(R.string.watch_remote_link_section)) }
             item { DebuggingCard(store, granted = canSwitchDebugging) }
+            item { RelayCard(store) }
             item { SectionTitle(stringResource(R.string.ticket_section)) }
             item { TicketsCard() }
             item { SectionTitle("YouTube") }
@@ -347,6 +353,50 @@ private fun DebuggingCard(store: RemoteShortcutStore, granted: Boolean) {
         }
     }
 }
+
+/** Also turned on here and finished by the watch, over Wi-Fi, after each restart of the phone. */
+@Composable
+private fun RelayCard(store: RemoteShortcutStore) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var on by remember(store) { mutableStateOf(store.relaySecret != null) }
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(on) {
+        running = false
+        while (on) {
+            running = withContext(Dispatchers.IO) { RelayLink.isRunning(context) }
+            delay(RELAY_CHECK_MS)
+        }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.watch_remote_relay_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.watch_remote_relay_text), style = MaterialTheme.typography.bodyMedium)
+            if (on) {
+                Text(
+                    stringResource(if (running) R.string.watch_remote_relay_on else R.string.watch_remote_relay_waiting),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                OutlinedButton(
+                    onClick = {
+                        on = false
+                        scope.launch(Dispatchers.IO) { RelayLink.turnOff(context) }
+                    },
+                ) { Text(stringResource(R.string.watch_remote_link_stop)) }
+            } else {
+                Button(
+                    onClick = {
+                        store.relaySecret = Relay.newSecret()
+                        on = true
+                    },
+                ) { Text(stringResource(R.string.watch_remote_allow)) }
+            }
+        }
+    }
+}
+
+private const val RELAY_CHECK_MS = 3_000L
 
 @Composable
 private fun TicketsCard() {

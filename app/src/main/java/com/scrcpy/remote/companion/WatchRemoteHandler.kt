@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
 import com.scrcpy.remote.watch.ClaudePage
+import com.scrcpy.remote.watch.PhoneRelay
 import com.scrcpy.remote.watch.PhoneScreen
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
@@ -149,6 +150,9 @@ internal object WatchRemoteHandler {
     /** With the time to open YouTube, less than the watch waits for an answer. */
     private const val PLAY_TIMEOUT_MS = 10_000L
 
+    /** Buttons may be looked for on two pages, then in YouTube's lists. */
+    private const val BUTTON_TIMEOUT_MS = 12_000L
+
     private val pending = ConcurrentHashMap<String, CompletableDeferred<RemoteStatus>>()
 
     /** The reply to send back, or null for a message that cannot even be answered. */
@@ -165,6 +169,16 @@ internal object WatchRemoteHandler {
                     ?.let { ShortcutIcons.base64Png(context, it) }
                     ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
                 return RemoteReply(request.requestId, RemoteStatus.ICON, icon = icon)
+            }
+            is RemoteCommand.OnVideo -> {
+                val status = withTimeoutOrNull(BUTTON_TIMEOUT_MS) { onVideo(context, request, command) }
+                return RemoteReply(request.requestId, status ?: RemoteStatus.NO_BUTTON)
+            }
+            RemoteCommand.GetRelay -> {
+                val secret = RemoteShortcutStore(context).relaySecret
+                    ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
+                val relay = PhoneRelay(RelayLink.isRunning(context), secret)
+                return RemoteReply(request.requestId, RemoteStatus.RELAY, relay = relay)
             }
             is RemoteCommand.Wake -> return wake(context, request, command.shortcut)
             is RemoteCommand.Media -> {
@@ -217,6 +231,24 @@ internal object WatchRemoteHandler {
             delay(PAGE_MS)
         }
         return resultsReply(request, YouTubeScreen.suggestions(more))
+    }
+
+    private suspend fun onVideo(context: Context, request: RemoteRequest, command: RemoteCommand.OnVideo): RemoteStatus {
+        if (!YouTubeScreen.isReadable) return RemoteStatus.ERROR
+        val id = command.id
+        val done = if (id != null) {
+            YouTubeScreen.stillShows(id) && YouTubeScreen.saveForLater(id)
+        } else {
+            if (!YouTubeScreen.isInFront) {
+                val shortcut = MediaRemote.youTubeShortcut(context) ?: return RemoteStatus.NOT_FOUND
+                val opened = open(context, request.copy(command = RemoteCommand.OpenShortcut(shortcut)))
+                if (opened != RemoteStatus.OPENED) return opened
+                delay(PAGE_MS)
+            }
+            if (!YouTubeScreen.showsVideo() && MediaRemote.showYouTubeVideo(context)) delay(PAGE_MS)
+            YouTubeScreen.onCurrentVideo(command.action)
+        }
+        return if (done) RemoteStatus.DONE else RemoteStatus.NO_BUTTON
     }
 
     /** Answers as [RemoteCommand.GetMedia] does, or tells why the app could not be shown. */

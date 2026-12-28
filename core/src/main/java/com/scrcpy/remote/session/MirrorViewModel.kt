@@ -34,6 +34,7 @@ import com.scrcpy.remote.scrcpy.DeviceDisplay
 import com.scrcpy.remote.scrcpy.DeviceEncoder
 import com.scrcpy.remote.scrcpy.DeviceMessage
 import com.scrcpy.remote.scrcpy.PlaybackDuplication
+import com.scrcpy.remote.scrcpy.Relay
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.ScrcpySession
 import kotlinx.coroutines.CancellationException
@@ -2311,6 +2312,19 @@ class MirrorViewModel @JvmOverloads constructor(
                 if (said.isNotBlank()) Log.w(TAG, "The device kept its debugging switch: $said")
             } catch (e: java.io.IOException) {
                 Log.w(TAG, "Could not ask for the debugging switch", e)
+            }
+        }
+    }
+
+    /** Leaves a [Relay] running on the device, for when only Bluetooth is left. */
+    fun startRelay(secret: String) {
+        val active = session ?: return
+        val command = Relay.startCommand(getApplication<Application>().packageName, secret)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                active.runAppCommand(command)
+            } catch (e: java.io.IOException) {
+                Log.w(TAG, "Could not start the relay", e)
             }
         }
     }

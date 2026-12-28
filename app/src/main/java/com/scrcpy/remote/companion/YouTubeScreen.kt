@@ -12,7 +12,9 @@ import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.Suggestion
 import com.scrcpy.remote.watch.Suggestions
+import com.scrcpy.remote.watch.VideoAction
 import com.scrcpy.remote.watch.WatchRemoteProtocol
+import com.scrcpy.remote.watch.YouTubeWords
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
@@ -29,6 +31,8 @@ internal object YouTubeScreen {
     private val adSigns = listOf("ad_progress_text", "ad_countdown", "player_learn_more_button")
 
     private val playButtons = listOf("player_control_play_pause_replay_button", "player_control_play_pause_replay_button_touch_area")
+
+    private val likeButtons = listOf("like_button")
 
     /** From the text of a button up to what reacts to a touch. */
     private const val MAX_PARENTS = 5
@@ -54,6 +58,19 @@ internal object YouTubeScreen {
     private const val PICTURE_TIMEOUT_MS = 1_500L
     private const val PICTURE_WIDTH = 176
 
+    /** For the page of the video to be there, scrolled back to its top. */
+    private const val REACH_MS = 3_000L
+    private const val MAX_ROW_SCROLLS = 3
+
+    /** For YouTube to show its lists, then to close them. */
+    private const val SAVE_MS = 4_000L
+
+    /** Where the button of a card's own menu is, across the card. */
+    private const val MENU_FROM = 0.8f
+
+    /** A [node] together with what YouTube says it is. */
+    private class Labelled(val node: AccessibilityNodeInfo, val text: String)
+
     private class Card(val node: AccessibilityNodeInfo, val bounds: Rect, val video: Suggestion)
 
     /** Fewer videos than that are a failure to look into. */
@@ -71,7 +88,7 @@ internal object YouTubeScreen {
     /** What was tried since the page was opened, for [lastFailure]. */
     private val steps = mutableListOf<String>()
 
-    /** Shapes and names of what was on the screen when videos were missing, without any of its text. */
+    /** Shapes and names of what was on the screen when videos were missing, with its texts masked. */
     @Volatile
     var lastFailure: String? = null
         private set
@@ -156,23 +173,180 @@ internal object YouTubeScreen {
     /** Whether the page a video was read from should still be there. */
     fun stillShows(id: String): Boolean = !left && id in given && isInFront
 
-    /** Looks for a video of [suggestions] back up the list, then further down, and presses it. */
+    /** Presses a video of [suggestions]. */
     suspend fun play(id: String): Boolean {
+        val card = reach(id) ?: return false
+        // YouTube may obey and still say that it did not.
+        left = press(card.node) || run { delay(SCROLL_MS); cardOf(id) == null }
+        return left
+    }
+
+    /** Looks for a video of [suggestions] back up the list, then further down. */
+    private suspend fun reach(id: String): Card? {
         for (direction in listOf(
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD,
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
         )) {
             for (scroll in 0..MAX_SCROLLS) {
-                val card = cardOf(id)
-                if (card != null) {
-                    // YouTube may obey and still say that it did not.
-                    left = press(card.node) || run { delay(SCROLL_MS); cardOf(id) == null }
-                    return left
-                }
+                cardOf(id)?.let { return it }
                 if (!scrollPage(direction)) break
             }
         }
+        return null
+    }
+
+    /** Whether YouTube shows a video with its buttons, and not only in a corner of another page. */
+    suspend fun showsVideo(): Boolean = reachLikeButton() != null
+
+    /** Presses a button under the video that YouTube shows. False when it was not found. */
+    suspend fun onCurrentVideo(action: VideoAction): Boolean {
+        val like = reachLikeButton() ?: return failed("no page of a video")
+        if (action == VideoAction.LIKE) return isOn(like) || press(like.node)
+        val row = boundsOf(like.node)
+        for (scroll in 0..MAX_ROW_SCROLLS) {
+            val window = YouTubeAccessService.current?.youTubeWindow() ?: break
+            val save = labelledIn(window)
+                .firstOrNull { YouTubeWords.isSave(it.text) && boundsOf(it.node).centerY() in row.top..row.bottom }
+            if (save != null) {
+                val before = textsIn(window)
+                return press(save.node) && settle(before, savePressed = true)
+            }
+            // The buttons are in a row that may go on beyond the edge of the screen.
+            if (rowAt(window, row)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) break
+            delay(SCROLL_MS)
+        }
+        return failed("no button to save")
+    }
+
+    /** Keeps a video of [suggestions] for later, through the menu of its card. */
+    suspend fun saveForLater(id: String): Boolean {
+        for (attempt in 1..2) {
+            val card = reach(id) ?: return failed("the video is gone")
+            val window = YouTubeAccessService.current?.youTubeWindow() ?: return false
+            val menu = menuOf(window, card)
+            if (menu != null) {
+                val before = textsIn(window)
+                return press(menu) && settle(before, savePressed = false)
+            }
+            // The bottom of the screen may hide it.
+            if (!scrollPage(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break
+        }
+        return failed("no menu on the card")
+    }
+
+    /** The first button under a video, which tells that its page is on the screen. */
+    private suspend fun reachLikeButton(): Labelled? {
+        val end = SystemClock.elapsedRealtime() + REACH_MS
+        var turned = false
+        while (SystemClock.elapsedRealtime() < end) {
+            val window = YouTubeAccessService.current?.youTubeWindow()
+            if (window != null) {
+                find(window, likeButtons)?.let { return Labelled(it, textOf(it).orEmpty()) }
+                labelledIn(window).firstOrNull { YouTubeWords.isLike(it.text) }?.let { return it }
+                val bounds = boundsOf(window)
+                if (bounds.width() > bounds.height() && !turned) {
+                    // A video on the whole of a phone held sideways has no button of its own.
+                    turned = true
+                    YouTubeAccessService.current?.goBack()
+                } else if (scrollPage(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+                    continue
+                }
+            }
+            delay(POLL_MS)
+        }
+        return null
+    }
+
+    /**
+     * Follows what YouTube shows once a button was pressed: a message that all is done, or its
+     * lists to choose from. [before]: what could be read until then.
+     */
+    private suspend fun settle(before: Set<String>, savePressed: Boolean): Boolean {
+        var saving = savePressed
+        var changing = false
+        var chosen = false
+        val end = SystemClock.elapsedRealtime() + SAVE_MS
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(POLL_MS)
+            val window = YouTubeAccessService.current?.youTubeWindow() ?: continue
+            val new = labelledIn(window, small = false).filter { it.text !in before }
+            if (new.any { YouTubeWords.isSavedForLater(it.text) }) return true
+            val later = new.firstOrNull { YouTubeWords.isWatchLater(it.text) }
+            if (later == null) {
+                // The list closes by itself once it has been chosen.
+                if (chosen) return true
+                val save = new.firstOrNull { !saving && YouTubeWords.isSave(it.text) }
+                val change = new.firstOrNull { !changing && YouTubeWords.isChange(it.text) }
+                if (save != null) saving = press(save.node) else if (change != null) changing = press(change.node)
+            } else if (YouTubeWords.isRemoval(later.text) || isOn(later)) {
+                YouTubeAccessService.current?.goBack()
+                return true
+            } else if (!chosen) {
+                chosen = press(later.node)
+            }
+        }
+        if (!chosen) failed("nothing to choose")
+        // Whatever still covers the page is not to be left there.
+        val window = YouTubeAccessService.current?.youTubeWindow()
+        if (window != null && textsIn(window).none { it in before }) YouTubeAccessService.current?.goBack()
+        return chosen
+    }
+
+    private fun failed(reason: String): Boolean {
+        steps.clear()
+        steps += reason
+        lastFailure = report()
         return false
+    }
+
+    private fun isOn(button: Labelled): Boolean =
+        button.node.isChecked || button.node.isSelected || YouTubeWords.isOn(button.text)
+
+    private fun textsIn(window: AccessibilityNodeInfo): Set<String> =
+        labelledIn(window, small = false).mapTo(mutableSetOf()) { it.text }
+
+    /** [small] leaves out what is too wide to be one button among others. */
+    private fun labelledIn(window: AccessibilityNodeInfo, small: Boolean = true): List<Labelled> {
+        val width = boundsOf(window).width()
+        val found = mutableListOf<Labelled>()
+        visit(window) { node, _ ->
+            val text = textOf(node)
+            if (text != null && (!small || boundsOf(node).width() * 2 < width)) found += Labelled(node, text)
+            true
+        }
+        return found
+    }
+
+    /** What scrolls sideways through the middle of [place]. */
+    private fun rowAt(window: AccessibilityNodeInfo, place: Rect): AccessibilityNodeInfo? {
+        var row: AccessibilityNodeInfo? = null
+        visit(window) { node, _ ->
+            val bounds = boundsOf(node)
+            if (node.isScrollable && bounds.contains(bounds.centerX(), place.centerY()) &&
+                (isRow(node) || bounds.height() * 2 < bounds.width())
+            ) {
+                row = node
+            }
+            true
+        }
+        return row
+    }
+
+    /** A small button at the end of the card, named or not. */
+    private fun menuOf(window: AccessibilityNodeInfo, card: Card): AccessibilityNodeInfo? {
+        val found = mutableListOf<AccessibilityNodeInfo>()
+        visit(window) { node, _ ->
+            val bounds = boundsOf(node)
+            val atEnd = bounds.centerX() > card.bounds.left + card.bounds.width() * MENU_FROM
+            if (node.isClickable && atEnd && bounds.width() * 4 < card.bounds.width() &&
+                card.bounds.contains(bounds.centerX(), bounds.centerY())
+            ) {
+                found += node
+            }
+            true
+        }
+        // The picture may have buttons of its own, above.
+        return found.maxByOrNull { boundsOf(it).centerY() }
     }
 
     private fun cardOf(id: String): Card? =
@@ -313,7 +487,7 @@ internal object YouTubeScreen {
         }
     }
 
-    /** Every letter becomes an x and every digit a 0: enough to see how YouTube is built today. */
+    /** Letters become x and digits 0, but for the names of buttons: enough to see how YouTube is built today. */
     private fun report(): String = buildString {
         steps.forEach { append(it).append('\n') }
         val window = YouTubeAccessService.current?.youTubeWindow()
@@ -323,8 +497,7 @@ internal object YouTubeScreen {
         }
         visit(window) { node, depth ->
             val name = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
-            val text = textOf(node).orEmpty().take(120)
-                .replace(Regex("\\p{L}"), "x").replace(Regex("\\d"), "0")
+            val text = YouTubeWords.masked(textOf(node).orEmpty().take(120))
             if (name.isNotEmpty() || text.isNotEmpty() || node.isScrollable) {
                 val bounds = boundsOf(node)
                 append(" ".repeat(depth)).append(node.className?.toString()?.substringAfterLast('.'))

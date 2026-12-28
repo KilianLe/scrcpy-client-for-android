@@ -47,6 +47,10 @@ class WatchRemoteProtocolTest {
             RemoteCommand.GetSuggestions(more = true),
             RemoteCommand.GetScreen,
             RemoteCommand.GetLink,
+            RemoteCommand.GetRelay,
+            RemoteCommand.OnVideo(VideoAction.LIKE),
+            RemoteCommand.OnVideo(VideoAction.WATCH_LATER),
+            RemoteCommand.OnVideo(VideoAction.WATCH_LATER, "0123456789abcdef"),
             RemoteCommand.OpenDebugging,
             RemoteCommand.ListTickets,
             RemoteCommand.OpenClaude(ClaudePage.CHAT),
@@ -91,6 +95,10 @@ class WatchRemoteProtocolTest {
         assertNull("argument on suggestions", decode("1\n$id\nGET_SUGGESTIONS\nx"))
         assertNull("argument on the screen", decode("1\n$id\nGET_SCREEN\nx"))
         assertNull("argument on the address", decode("1\n$id\nGET_LINK\nx"))
+        assertNull("argument on the relay", decode("1\n$id\nGET_RELAY\nx"))
+        for (video in listOf("", "DELETE", "LIKE $id", "WATCH_LATER abc_DEF-123", "WATCH_LATER $id $id")) {
+            assertNull("video <$video>", decode("1\n$id\nON_VIDEO\n$video"))
+        }
         for (ask in listOf("", "CHAT", "CHAT ", "CHAT  two", "CHAT a\tb", "URL x", "x", "CHAT " + "a".repeat(1001))) {
             assertNull("ask <$ask>", decode("1\n$id\nASK_CLAUDE\n$ask"))
         }
@@ -130,7 +138,8 @@ class WatchRemoteProtocolTest {
     }
 
     @Test fun repliesSurviveTheTrip() {
-        val withRow = setOf(RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.SCREEN, RemoteStatus.LINK)
+        val withRow = setOf(RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.SCREEN, RemoteStatus.LINK,
+            RemoteStatus.RELAY)
         for (status in RemoteStatus.entries - withRow) {
             val reply = RemoteReply(id, status)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
@@ -197,6 +206,17 @@ class WatchRemoteProtocolTest {
         }
     }
 
+    @Test fun theRelaySurvivesTheTrip() {
+        val secret = "0123456789abcdef0123456789abcdef"
+        for (relay in listOf(PhoneRelay(true, secret), PhoneRelay(false, secret))) {
+            val reply = RemoteReply(id, RemoteStatus.RELAY, relay = relay)
+            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+        }
+        for (row in listOf("", "1", "1\t", "2\t$secret", "1\t$secret; reboot", "1\t$id")) {
+            assertNull(row, WatchRemoteProtocol.decodeReply("1\n$id\nRELAY\n$row".toByteArray()))
+        }
+    }
+
     @Test fun aFullQueueSurvivesTheTrip() {
         val queue = (1L..WatchRemoteProtocol.MAX_QUEUE_ITEMS).map { QueueItem(it, "é".repeat(80), "🎵".repeat(40), it == 1L) }
         for (list in listOf(queue, listOf(QueueItem(-1, "Titre", "", false)))) {
@@ -217,7 +237,7 @@ class WatchRemoteProtocolTest {
 
     @Test fun badRepliesAreRefused() {
         fun reply(text: String) = WatchRemoteProtocol.decodeReply(text.toByteArray())
-        assertNull(reply("1\n$id\nDONE"))
+        assertNull(reply("1\n$id\nFINISHED"))
         assertNull(reply("1\n$id\nICON"))
         assertNull(reply("1\n$id\nICON\nnot base64!"))
         assertNull(reply("1\n$id\nMEDIA"))

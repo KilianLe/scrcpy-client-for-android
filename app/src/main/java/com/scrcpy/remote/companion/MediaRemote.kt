@@ -1,5 +1,7 @@
 package com.scrcpy.remote.companion
 
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -8,8 +10,10 @@ import android.media.VolumeProvider
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.MediaAction
@@ -24,6 +28,7 @@ import kotlinx.coroutines.delay
 
 /** Shows and controls whatever is playing on this phone, through Android's media sessions. */
 internal object MediaRemote {
+    private const val TAG = "MediaRemote"
     private const val SEEK_STEP_MS = 10_000L
 
     /** Apps announce their new state a moment after they obey. */
@@ -67,6 +72,36 @@ internal object MediaRemote {
             }
         } catch (_: SecurityException) {
             RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
+        }
+    }
+
+    /** What plays, without what changes all the time or only serves the player's page. */
+    fun forFace(context: Context): MediaState? {
+        if (!hasAccess(context)) return null
+        return try {
+            findController(context, null)?.let { describe(context, it) }
+                ?.copy(positionMs = 0, volume = 0, maxVolume = 0, actions = emptySet(), hasQueue = false, ad = AdState.NONE)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "What plays cannot be read", e)
+            null
+        }
+    }
+
+    /** Opens the page of the video in YouTube, which may show it in a corner of another page. */
+    fun showYouTubeVideo(context: Context): Boolean {
+        val page = findController(context, youTubeShortcut(context) ?: return false)?.sessionActivity ?: return false
+        val options = ActivityOptions.makeBasic()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Its replacement came with Android 16 only.
+            @Suppress("DEPRECATION")
+            options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+        }
+        return try {
+            page.send(context, 0, null, null, null, null, options.toBundle())
+            true
+        } catch (e: PendingIntent.CanceledException) {
+            Log.w(TAG, "YouTube withdrew the page of its video", e)
+            false
         }
     }
 

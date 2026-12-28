@@ -16,6 +16,7 @@ import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.Lyrics
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.PhoneRelay
 import com.scrcpy.remote.watch.QueueItem
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
@@ -27,6 +28,7 @@ import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.Ticket
 import com.scrcpy.remote.watch.TicketStore
 import com.scrcpy.remote.watch.Tickets
+import com.scrcpy.remote.watch.VideoAction
 import com.scrcpy.remote.watch.VideoPage
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +60,8 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
     NO_CHAPTERS(R.string.remote_no_chapters),
     DEBUGGING_OFF(R.string.remote_debugging_off),
     NO_WIFI(R.string.remote_no_wifi),
+    DONE(R.string.remote_done, done = true),
+    NO_BUTTON(R.string.remote_no_button),
     ;
 
     companion object {
@@ -77,11 +81,13 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.NO_CHAPTERS -> NO_CHAPTERS
                 RemoteStatus.DEBUGGING_OFF -> DEBUGGING_OFF
                 RemoteStatus.NO_WIFI -> NO_WIFI
+                RemoteStatus.DONE -> DONE
+                RemoteStatus.NO_BUTTON -> NO_BUTTON
                 RemoteStatus.INVALID, RemoteStatus.ERROR,
                 RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.RESULTS,
                 RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
                 RemoteStatus.QUEUE, RemoteStatus.SCREEN, RemoteStatus.CHAPTERS, RemoteStatus.LINK,
-                RemoteStatus.TICKETS,
+                RemoteStatus.TICKETS, RemoteStatus.RELAY,
                 -> FAILED
             }
         }
@@ -117,6 +123,9 @@ internal sealed interface RemoteUiState {
     /** [current]: the one that was playing when the list was asked for, or -1. */
     data class Chapters(val items: List<LyricLine>, val current: Int) : RemoteUiState
 
+    /** What the player of YouTube has no room for. */
+    data object VideoOptions : RemoteUiState
+
     data object Claude : RemoteUiState
 
     /** Read back before it goes to Claude. */
@@ -130,6 +139,9 @@ internal sealed interface RemoteUiState {
 
 /** A row of a search with its picture ready to draw. */
 internal class ResultItem(val result: RemoteResult, val picture: ImageBitmap?)
+
+/** Whether a video of a list has been kept for later. */
+internal enum class Keeping { UNDER_WAY, KEPT, FAILED }
 
 internal sealed interface MediaView {
     data object Loading : MediaView
@@ -169,6 +181,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     private val _prompts = MutableStateFlow(promptStore.load())
     val prompts: StateFlow<List<String>> = _prompts.asStateFlow()
+
+    /** By the ids of the videos. */
+    private val _keeping = MutableStateFlow<Map<String, Keeping>>(emptyMap())
+    val keeping: StateFlow<Map<String, Keeping>> = _keeping.asStateFlow()
 
     private val _crash = MutableStateFlow(LastCrash.take(application))
 
@@ -379,7 +395,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     }
 
     /** On the platform there is no time to choose: the only ticket of the day opens at once. */
-    private fun openTickets() {
+    fun openTickets() {
         keepPage()
         val now = LocalDateTime.now()
         val today = _tickets.value.filter { Tickets.isToday(it, now) }
@@ -402,6 +418,32 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     }
 
     fun openQueue() = send(RemoteCommand.GetQueue(currentApp()?.id))
+
+    fun openVideoOptions() {
+        keepPage()
+        moveTo(RemoteUiState.VideoOptions)
+    }
+
+    /** For the video that plays. The options are not kept: back leads to the player. */
+    fun onVideo(action: VideoAction) {
+        if (_state.value == RemoteUiState.Sending) return
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.OnVideo(action))
+            moveTo(RemoteUiState.Result(RemoteMessage.of(outcome)))
+        }
+    }
+
+    /** For a video of the list, which stays on the screen meanwhile. */
+    fun keepForLater(item: ResultItem) {
+        val id = item.result.id
+        if (_keeping.value[id].let { it == Keeping.UNDER_WAY || it == Keeping.KEPT }) return
+        _keeping.value += id to Keeping.UNDER_WAY
+        viewModelScope.launch {
+            val kept = ask(RemoteCommand.OnVideo(VideoAction.WATCH_LATER, id))?.status == RemoteStatus.DONE
+            _keeping.value += id to if (kept) Keeping.KEPT else Keeping.FAILED
+        }
+    }
 
     fun openChapters() = send(RemoteCommand.GetChapters(currentApp()?.id))
 
@@ -478,8 +520,15 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         showOpened(ShortcutKind.YOUTUBE)
     }
 
-    /** Where the phone's screen can be reached now; null when the phone does not say. */
-    suspend fun findPhone(): RemoteReply? = withTimeoutOrNull(LINK_TIMEOUT_MS) { ask(RemoteCommand.GetLink) }
+    /**
+     * Where the phone's screen can be reached now; null when the phone does not say. [quickly]: there
+     * is another way to the screen, so this one is not worth a long search.
+     */
+    suspend fun findPhone(quickly: Boolean): RemoteReply? =
+        withTimeoutOrNull(if (quickly) QUICK_LINK_MS else LINK_TIMEOUT_MS) { ask(RemoteCommand.GetLink) }
+
+    /** Null when the user wants none, or when the phone does not answer. */
+    suspend fun findRelay(): PhoneRelay? = withTimeoutOrNull(SCREEN_TIMEOUT_MS) { ask(RemoteCommand.GetRelay) }?.relay
 
     /** The phone's screen cannot be shown, and [status] tells why. */
     fun onNoScreen(status: RemoteStatus) {
@@ -727,6 +776,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
         /** The phone may have to turn debugging on, then to look for its port twice. */
         const val LINK_TIMEOUT_MS = 10_000L
+
+        /** Enough to knock at the last known port. */
+        const val QUICK_LINK_MS = 2_500L
 
         /** Only there to show which app plays. */
         const val MEDIA_HOME_MS = 10_000L

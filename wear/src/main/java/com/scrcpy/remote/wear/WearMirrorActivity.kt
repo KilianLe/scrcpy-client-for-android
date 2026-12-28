@@ -94,6 +94,8 @@ class WearMirrorActivity : ComponentActivity() {
         val suggestions = view == MirrorView.SUGGESTIONS
         val crop = intent.getStringExtra(EXTRA_CROP)
         val allowsSwitch = intent.getBooleanExtra(EXTRA_ALLOWS_SWITCH, false)
+        val relaySecret = intent.getStringExtra(EXTRA_RELAY_SECRET)
+        val relayNodeId = intent.getStringExtra(EXTRA_RELAY_NODE_ID)
         val savedConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
             ?.let(::parseWearStreamConfig)
             ?: WearStreamConfig()
@@ -182,6 +184,7 @@ class WearMirrorActivity : ComponentActivity() {
                 val crown = remember { CrownSteps() }
                 val connectedNow = state is MirrorUiState.Connected
                 if (allowsSwitch) LaunchedEffect(connectedNow) { if (connectedNow) viewModel.allowDebuggingSwitch() }
+                if (relaySecret != null) LaunchedEffect(connectedNow) { if (connectedNow) viewModel.startRelay(relaySecret) }
                 if (suggestions) LaunchedEffect(connectedNow) { if (connectedNow) waitForVideo(pick) }
 
                 if (reading) {
@@ -357,6 +360,13 @@ class WearMirrorActivity : ComponentActivity() {
                                     overflow = if (showDetails) TextOverflow.Clip else TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(10.dp))
+                                if (relayNodeId != null) {
+                                    CompactChip(
+                                        onClick = { relaunchOverBluetooth(savedConfig, relayNodeId) },
+                                        label = { Text(stringResource(R.string.remote_by_bluetooth)) },
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     CompactChip(
                                         onClick = { viewModel.reconnect() },
@@ -517,6 +527,23 @@ class WearMirrorActivity : ComponentActivity() {
         finish()
     }
 
+    /** The two can be on different networks, or on one that keeps its devices apart. */
+    private fun relaunchOverBluetooth(config: WearStreamConfig, nodeId: String) {
+        if (adaptedIntent != null) return
+        adaptedIntent = createIntent(
+            context = this,
+            host = WearMirrorDefaults.DATA_LAYER_HOST,
+            port = 0,
+            deviceId = intent.getStringExtra(EXTRA_DEVICE_ID),
+            deviceName = intent.getStringExtra(EXTRA_DEVICE_NAME).orEmpty(),
+            streamConfig = WearMirrorDefaults.overBluetooth(config),
+            wearNodeId = nodeId,
+            view = MirrorView.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_VIEW) } ?: MirrorView.PHONE,
+            crop = intent.getStringExtra(EXTRA_CROP),
+        )
+        finish()
+    }
+
     private val idleHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val finishWhenIdle = Runnable { finish() }
 
@@ -567,6 +594,8 @@ class WearMirrorActivity : ComponentActivity() {
         private const val EXTRA_VIEW = "view"
         private const val EXTRA_CROP = "crop"
         private const val EXTRA_ALLOWS_SWITCH = "allows_switch"
+        private const val EXTRA_RELAY_SECRET = "relay_secret"
+        private const val EXTRA_RELAY_NODE_ID = "relay_node_id"
         private const val PICK_POLL_MS = 1_200L
 
         internal fun createIntent(
@@ -585,6 +614,10 @@ class WearMirrorActivity : ComponentActivity() {
             crop: String? = null,
             /** The user wants the phone to turn debugging on by itself from now on. */
             allowsSwitch: Boolean = false,
+            /** Starts the phone's relay once connected. */
+            relaySecret: String? = null,
+            /** The phone, when its relay runs and can take over from a connection that fails. */
+            relayNodeId: String? = null,
         ): Intent = Intent(context, WearMirrorActivity::class.java).apply {
             putExtra(EXTRA_HOST, host)
             putExtra(EXTRA_PORT, port)
@@ -597,6 +630,8 @@ class WearMirrorActivity : ComponentActivity() {
             putExtra(EXTRA_VIEW, view.name)
             if (crop != null) putExtra(EXTRA_CROP, crop)
             putExtra(EXTRA_ALLOWS_SWITCH, allowsSwitch)
+            if (relaySecret != null) putExtra(EXTRA_RELAY_SECRET, relaySecret)
+            if (relayNodeId != null) putExtra(EXTRA_RELAY_NODE_ID, relayNodeId)
             if (wearNodeId != null) putExtra(EXTRA_WEAR_NODE_ID, wearNodeId)
         }
     }

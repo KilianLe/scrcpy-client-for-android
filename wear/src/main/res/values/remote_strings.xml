@@ -63,6 +63,16 @@
     <string name="remote_history">History</string>
     <string name="remote_subscriptions">Subscriptions</string>
     <string name="remote_watch_later">Watch later</string>
+    <string name="remote_more">More options</string>
+    <string name="remote_this_video">This video</string>
+    <string name="remote_my_lists">My lists</string>
+    <string name="remote_keep">Keep for later</string>
+    <string name="remote_kept">Added to Watch later</string>
+    <string name="remote_keep_again">Not added, try again</string>
+    <string name="remote_like">Like</string>
+    <string name="remote_done">Done</string>
+    <string name="remote_no_button">Button not found in YouTube. Show the video on the phone, then try again.</string>
+    <string name="remote_by_bluetooth">Bluetooth</string>
     <string name="remote_youtube_home">YouTube home</string>
     <string name="remote_youtube_screen">YouTube on screen</string>
     <string name="remote_back_to_remote">Back to the remote</string>

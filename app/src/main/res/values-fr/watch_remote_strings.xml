@@ -30,10 +30,10 @@
     <string name="watch_remote_youtube_saved">Clé enregistrée</string>
     <string name="watch_remote_youtube_refused">YouTube a refusé la dernière recherche : la clé est fausse, ou les recherches du jour sont épuisées.</string>
     <string name="watch_remote_youtube_remove">Retirer la clé</string>
-    <string name="watch_remote_screen_title">Passer les pubs et choisir les suggestions</string>
-    <string name="watch_remote_screen_text">Permet à la montre d\'appuyer sur le bouton « Passer » des pubs YouTube et d\'afficher les vidéos que YouTube vous propose. Dans les réglages d\'accessibilité, choisissez Télécommande montre. Android prévient que le service peut voir l\'écran : cette appli ne regarde que YouTube, seulement quand la montre le demande, et n\'envoie les titres et les images qu\'à votre montre. Si le bouton est grisé, ouvrez Infos de l\'appli, puis ⋮ et Autoriser les paramètres restreints.</string>
-    <string name="watch_remote_failure_title">Suggestions introuvables</string>
-    <string name="watch_remote_failure_text">La dernière fois, trop peu de vidéos ont été reconnues dans YouTube. Copiez ce rapport pour faire corriger l\'appli : il décrit la disposition de l\'écran, toutes les lettres et tous les chiffres y sont masqués.</string>
+    <string name="watch_remote_screen_title">Passer les pubs, choisir et garder des vidéos</string>
+    <string name="watch_remote_screen_text">Permet à la montre d\'appuyer sur le bouton « Passer » des pubs YouTube, d\'afficher les vidéos que YouTube vous propose, d\'en garder pour plus tard et de les aimer. Dans les réglages d\'accessibilité, choisissez Télécommande montre. Android prévient que le service peut voir l\'écran : cette appli ne regarde que YouTube, seulement quand la montre le demande, et n\'envoie les titres et les images qu\'à votre montre. Si le bouton est grisé, ouvrez Infos de l\'appli, puis ⋮ et Autoriser les paramètres restreints.</string>
+    <string name="watch_remote_failure_title">YouTube n\'a pas été reconnu</string>
+    <string name="watch_remote_failure_text">La dernière fois, des vidéos ou un bouton n\'ont pas été trouvés dans YouTube. Copiez ce rapport pour faire corriger l\'appli : il décrit la disposition de l\'écran, tous les textes y sont masqués, sauf le nom de quelques boutons.</string>
     <string name="watch_remote_failure_copy">Copier le rapport</string>
     <string name="watch_remote_settings">les réglages</string>
     <string name="watch_remote_link_section">Écran du téléphone sur la montre</string>
@@ -42,6 +42,10 @@
     <string name="watch_remote_link_waiting">Presque fini : ouvrez une fois l\'écran du téléphone depuis la montre.</string>
     <string name="watch_remote_link_on">Activé</string>
     <string name="watch_remote_link_stop">Désactiver</string>
+    <string name="watch_remote_relay_title">Voir l\'écran sans Wi-Fi</string>
+    <string name="watch_remote_relay_text">L\'image passe alors par le Bluetooth de la montre, un peu moins fluide. Il faut du Wi-Fi une seule fois après chaque redémarrage du téléphone ou mise à jour de l\'appli : la montre y lance un relais, un programme qui a les droits du débogage et n\'obéit qu\'à cette appli. Laissez « Débogage USB » activé dans les options pour les développeurs, sinon Android arrête le relais avec le Wi-Fi.</string>
+    <string name="watch_remote_relay_waiting">En attente : en Wi-Fi, ouvrez une fois l\'écran du téléphone depuis la montre.</string>
+    <string name="watch_remote_relay_on">Le relais fonctionne : l\'écran peut passer par le Bluetooth.</string>
     <string name="ticket_section">Billets</string>
     <string name="ticket_card_text">Gardez les codes de vos billets de train sur la montre, même sans le téléphone.</string>
     <string name="ticket_open">Mes billets</string>

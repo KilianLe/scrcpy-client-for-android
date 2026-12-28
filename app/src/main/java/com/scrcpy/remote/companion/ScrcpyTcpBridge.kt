@@ -7,6 +7,7 @@ import com.scrcpy.remote.scrcpy.DirectBridgeCommand
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import com.scrcpy.remote.scrcpy.ProbeResponse
 import com.scrcpy.remote.scrcpy.DisplayResize
+import com.scrcpy.remote.scrcpy.Relay
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.copyFlushing
 import com.scrcpy.remote.scrcpy.toScrcpyOptions
@@ -33,6 +34,9 @@ class ScrcpyTcpBridge(
     private val tlsEnabled: Boolean = false,
     private val authSecret: String? = null,
     private val authPin: String? = null,
+    /** Set for a [Relay]: only this phone can then connect, and only its app is answered. */
+    private val relaySecret: String? = null,
+    private val onStopAsked: () -> Unit = {},
 ) {
     @Volatile var certFingerprint: String? = null
         private set
@@ -87,12 +91,20 @@ class ScrcpyTcpBridge(
                     ServerSocket()
                 }
                 ss.reuseAddress = true
-                ss.bind(java.net.InetSocketAddress(bindPort))
+                ss.bind(
+                    if (relaySecret == null) {
+                        java.net.InetSocketAddress(bindPort)
+                    } else {
+                        java.net.InetSocketAddress("127.0.0.1", bindPort)
+                    },
+                )
                 return ss
             }
             val ss = try {
                 createServerSocket(port)
-            } catch (_: java.net.BindException) {
+            } catch (e: java.net.BindException) {
+                // The app only knows one port for its relay.
+                if (relaySecret != null) throw e
                 createServerSocket(0)
             }
             serverSocket = ss
@@ -149,6 +161,10 @@ class ScrcpyTcpBridge(
             }
             val input = tcp.getInputStream()
             val output = tcp.getOutputStream()
+            if (relaySecret != null && !Relay.accept(input, output, relaySecret)) {
+                runCatching { tcp.close() }
+                return
+            }
             if (!authSecret.isNullOrBlank() || !authPin.isNullOrBlank()) {
                 val now = System.currentTimeMillis()
                 if (now < authLockoutUntilMs.get()) {
@@ -173,6 +189,11 @@ class ScrcpyTcpBridge(
                 output.flush()
             }
             val line = readLine(input)
+            if (relaySecret != null && line == Relay.STOP) {
+                runCatching { tcp.close() }
+                onStopAsked()
+                return
+            }
             when (val cmd = DirectBridgeProtocol.parseLine(line)) {
                 is DirectBridgeCommand.Probe -> handleProbe(tcp)
                 is DirectBridgeCommand.Video -> handleVideo(tcp, cmd)

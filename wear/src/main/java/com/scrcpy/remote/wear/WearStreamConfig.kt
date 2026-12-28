@@ -186,6 +186,9 @@ data class WearStreamConfig(
 object WearMirrorDefaults {
     const val DEFAULT_ADB_PORT = 5555
 
+    /** Stands for the address of a phone that is reached through Bluetooth. */
+    const val DATA_LAYER_HOST = "wear-datalayer"
+
     /**
      * The top of the phone's screen, without YouTube's bar and its small player at the bottom. It is
      * higher than wide: black bands on both sides keep the round edge from cutting the pictures and
@@ -221,6 +224,12 @@ object WearMirrorDefaults {
         cropMode = WearCropMode.NONE,
         cameraMode = WearCameraMode.SCREEN,
         viewOnly = false,
+    )
+
+    /** Little enough for Bluetooth, which carries about a tenth of what Wi-Fi does. */
+    fun overBluetooth(config: WearStreamConfig): WearStreamConfig = config.withBluetoothPreset(config.videoCodec).copy(
+        displayMode = WearDisplayMode.NATIVE,
+        transportMode = WearTransportMode.BT_ONLY,
     )
 
     fun toMirrorSettings(config: WearStreamConfig = WearStreamConfig()): MirrorSettings = MirrorSettings(

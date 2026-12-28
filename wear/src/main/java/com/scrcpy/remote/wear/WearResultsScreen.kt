@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -60,6 +64,7 @@ import com.scrcpy.remote.watch.RemoteResult
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.ShortcutKind
+import com.scrcpy.remote.watch.VideoAction
 import com.scrcpy.remote.watch.VideoPage
 
 /** A black, round-screen list that the crown scrolls. */
@@ -188,9 +193,34 @@ private fun IdleChips(
     }
 }
 
+/** What can be done with the video that plays, then YouTube's other lists. */
+@Composable
+internal fun WearVideoOptionsScreen(
+    onVideo: (VideoAction) -> Unit,
+    onVideos: (VideoPage) -> Unit,
+    onOpen: () -> Unit,
+    onHome: () -> Unit,
+) {
+    RemoteList(onHome) {
+        item { ListTitle(stringResource(R.string.remote_this_video)) }
+        item {
+            ActionChip(stringResource(R.string.remote_keep), WearIcons.Clock, primary = true) {
+                onVideo(VideoAction.WATCH_LATER)
+            }
+        }
+        item { ActionChip(stringResource(R.string.remote_like), Icons.Default.ThumbUp) { onVideo(VideoAction.LIKE) } }
+        item { ActionChip(stringResource(R.string.remote_open), WearIcons.PhoneAndroid, onClick = onOpen) }
+        item { ListTitle(stringResource(R.string.remote_my_lists)) }
+        items(VideoPage.entries - VideoPage.RELATED) { page ->
+            ActionChip(stringResource(labelOf(page)), pictureOf(page)) { onVideos(page) }
+        }
+    }
+}
+
 private fun pictureOf(page: VideoPage): ImageVector = when (page) {
     VideoPage.HOME, VideoPage.RELATED -> WearIcons.Video
-    VideoPage.HISTORY, VideoPage.WATCH_LATER -> WearIcons.QueueMusic
+    VideoPage.HISTORY -> WearIcons.QueueMusic
+    VideoPage.WATCH_LATER -> WearIcons.Clock
     VideoPage.SUBSCRIPTIONS -> WearIcons.Visibility
 }
 
@@ -277,6 +307,8 @@ private fun ActionChip(
 @Composable
 internal fun WearResultsScreen(
     state: RemoteUiState.Results,
+    keeping: Map<String, Keeping>,
+    onKeep: (ResultItem) -> Unit,
     onPick: (ResultItem) -> Unit,
     onHome: () -> Unit,
     onSuggestions: (VideoPage) -> Unit,
@@ -311,7 +343,9 @@ internal fun WearResultsScreen(
         }
         items(state.items) { item ->
             if (item.result.kind.isVideo) {
-                VideoCard(item) { onPick(item) }
+                // The videos of a search are not on the phone's screen, where they could be kept.
+                val keeps = item.result.kind == ResultKind.SUGGESTION && state.videoPage != VideoPage.WATCH_LATER
+                VideoCard(item, keeping[item.result.id], onKeep = { onKeep(item) }.takeIf { keeps }) { onPick(item) }
             } else {
                 ResultChip(item, plays = state.artistPage && item.result.kind == ResultKind.ARTIST) { onPick(item) }
             }
@@ -342,7 +376,7 @@ internal fun WearResultsScreen(
 
 /** As in YouTube, a video is recognised by its picture first. Its title tells it from the others, and is whole. */
 @Composable
-private fun VideoCard(item: ResultItem, onClick: () -> Unit) {
+private fun VideoCard(item: ResultItem, keeping: Keeping?, onKeep: (() -> Unit)?, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -364,14 +398,53 @@ private fun VideoCard(item: ResultItem, onClick: () -> Unit) {
             style = MaterialTheme.typography.caption1,
             color = MaterialTheme.colors.onSurface,
         )
-        Text(
-            item.result.subtitle,
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-            style = MaterialTheme.typography.caption3,
-            color = MaterialTheme.colors.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                item.result.subtitle,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.caption3,
+                color = MaterialTheme.colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (onKeep != null) KeepButton(keeping, onKeep)
+        }
+    }
+}
+
+/** Keeps a video for later without leaving the list, and tells how it went. */
+@Composable
+private fun KeepButton(keeping: Keeping?, onClick: () -> Unit) {
+    val label = stringResource(
+        when (keeping) {
+            null -> R.string.remote_keep
+            Keeping.UNDER_WAY -> R.string.remote_sending
+            Keeping.KEPT -> R.string.remote_kept
+            Keeping.FAILED -> R.string.remote_keep_again
+        },
+    )
+    Button(
+        onClick = onClick,
+        modifier = Modifier.size(34.dp),
+        colors = ButtonDefaults.secondaryButtonColors(backgroundColor = MaterialTheme.colors.background),
+    ) {
+        if (keeping == Keeping.UNDER_WAY) {
+            CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = label }, strokeWidth = 2.dp)
+        } else {
+            Icon(
+                when (keeping) {
+                    Keeping.KEPT -> Icons.Default.Check
+                    Keeping.FAILED -> Icons.Default.Refresh
+                    else -> WearIcons.Clock
+                },
+                contentDescription = label,
+                modifier = Modifier.size(20.dp),
+                tint = if (keeping == Keeping.KEPT) MaterialTheme.colors.primaryVariant else MaterialTheme.colors.onSurface,
+            )
+        }
     }
 }
 

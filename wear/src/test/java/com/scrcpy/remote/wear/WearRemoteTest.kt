@@ -6,11 +6,16 @@ import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.PhoneScreen
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
+import com.scrcpy.remote.watch.Ticket
+import com.scrcpy.remote.watch.TicketCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 class WearRemoteTest {
     private fun messageFor(status: RemoteStatus) =
@@ -29,13 +34,48 @@ class WearRemoteTest {
         assertEquals(RemoteMessage.NO_CHAPTERS, messageFor(RemoteStatus.NO_CHAPTERS))
         assertEquals(RemoteMessage.DEBUGGING_OFF, messageFor(RemoteStatus.DEBUGGING_OFF))
         assertEquals(RemoteMessage.NO_WIFI, messageFor(RemoteStatus.NO_WIFI))
+        assertEquals(RemoteMessage.DONE, messageFor(RemoteStatus.DONE))
+        assertEquals(RemoteMessage.NO_BUTTON, messageFor(RemoteStatus.NO_BUTTON))
         assertEquals(RemoteMessage.FAILED, messageFor(RemoteStatus.ERROR))
         assertEquals(RemoteMessage.UNREACHABLE, RemoteMessage.of(RemoteOutcome.Unreachable))
         assertEquals(RemoteMessage.NO_ANSWER, RemoteMessage.of(RemoteOutcome.NoAnswer))
     }
 
     @Test fun onlySuccessClosesByItself() {
-        assertEquals(listOf(RemoteMessage.OPENED), RemoteMessage.entries.filter { it.done })
+        assertEquals(listOf(RemoteMessage.OPENED, RemoteMessage.DONE), RemoteMessage.entries.filter { it.done })
+    }
+
+    private val now = LocalDateTime.of(2026, 12, 29, 14, 0)
+
+    private fun train(day: LocalDate, time: LocalTime?) =
+        Ticket("0123456789abcdef", "Paris - Lyon", "", day, time, TicketCode.of(10) { _, _ -> true }!!)
+
+    @Test fun theFaceShowsWhatIsMostUseful() {
+        val video = media(true, 0, 0)
+        val paused = media(false, 0, 0)
+        val today = train(now.toLocalDate(), LocalTime.of(14, 32))
+        val soon = 60_000L
+        assertEquals(FaceNews.Playing(video), FaceNews.of(video, soon, listOf(today), now))
+        assertEquals(FaceNews.Train(today), FaceNews.of(paused, soon, listOf(today), now))
+        assertEquals(FaceNews.Playing(paused), FaceNews.of(paused, soon, emptyList(), now))
+        assertEquals(FaceNews.Remote, FaceNews.of(paused, 2 * 3_600_000L, emptyList(), now))
+        assertEquals(FaceNews.Remote, FaceNews.of(null, soon, emptyList(), now))
+        assertEquals("the phone is gone", FaceNews.Remote, FaceNews.of(video, 5 * 3_600_000L, emptyList(), now))
+        assertEquals("tomorrow", FaceNews.Remote, FaceNews.of(null, soon, listOf(train(now.toLocalDate().plusDays(1), null)), now))
+        assertEquals("on board", FaceNews.Train(today), FaceNews.of(null, soon, listOf(today), now.plusHours(2)))
+        assertEquals("arrived", FaceNews.Remote, FaceNews.of(null, soon, listOf(today), now.plusHours(4)))
+    }
+
+    @Test fun aTrainIsKnownByWhereItGoes() {
+        assertEquals("Lyon", FaceNews.destination("Paris \u2192 Lyon"))
+        assertEquals("Lyon", FaceNews.destination("Paris - Lyon"))
+        assertEquals("Concert", FaceNews.destination("Concert"))
+    }
+
+    @Test fun aLongTitleKeepsItsFirstWordsOnTheFace() {
+        assertEquals("Le pain", FaceNews.shortened("Le pain"))
+        assertEquals("Le pain", FaceNews.shortened("Le pain, comment le faire"))
+        assertEquals("Anticonst\u2026", FaceNews.shortened("Anticonstitutionnellement"))
     }
 
     @Test fun monogramsStandForTheApp() {

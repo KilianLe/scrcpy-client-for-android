@@ -73,6 +73,13 @@
                     android:pathPrefix="/scrcpy/remote/tickets"
                     android:scheme="wear" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/scrcpy/remote/playing"
+                    android:scheme="wear" />
+            </intent-filter>
         </service>
 
         <service
@@ -112,10 +119,11 @@
             </intent-filter>
             <meta-data
                 android:name="android.support.wearable.complications.SUPPORTED_TYPES"
-                android:value="SHORT_TEXT,ICON" />
+                android:value="SHORT_TEXT,LONG_TEXT,ICON" />
+            <!-- The phone tells what plays; the time alone takes a train or a pause away. -->
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
-                android:value="0" />
+                android:value="1800" />
         </service>
     </application>
 </manifest>
