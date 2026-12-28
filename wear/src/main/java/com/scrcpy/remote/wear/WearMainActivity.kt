@@ -54,6 +54,8 @@ import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -82,6 +84,7 @@ import androidx.wear.compose.material.TimeText
 import com.scrcpy.remote.adb.AdbServiceKind
 import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.data.SavedDevice
+import com.scrcpy.remote.watch.RemoteStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -166,29 +169,18 @@ class WearMainActivity : ComponentActivity() {
                             viewModel = remoteViewModel,
                             dictateNow = pendingDictation,
                             onDictationStarted = { pendingDictation = false },
-                            onOpenScreen = { view ->
-                                val last = viewModel.loadLastDevice()
-                                if (last == null) {
-                                    // The phone has to be paired and chosen once.
-                                    screen = WearScreen.Home
-                                } else if (openingScreen?.isActive != true) {
-                                    openingScreen = lifecycleScope.launch {
-                                        val crop = remoteViewModel.cropFor(view)
-                                        launchMirror(
-                                            host = last.host,
-                                            port = last.port,
-                                            deviceId = last.deviceId,
-                                            deviceName = last.deviceName,
-                                            streamConfig = streamConfig,
-                                            directCompanion = last.directCompanion,
-                                            wearNodeId = last.wearNodeId,
-                                            view = view,
-                                            crop = crop,
-                                        )
-                                    }
-                                }
-                            },
+                            onOpenScreen = ::openPhoneScreen,
                         )
+                        if (lookingForPhone) {
+                            BackHandler { openingScreen?.cancel() }
+                            Box(
+                                Modifier.fillMaxSize().background(Color.Black),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val loading = stringResource(R.string.remote_loading)
+                                CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
+                            }
+                        }
                     }
 
                     WearScreen.Home -> WearHomeScreen(
@@ -380,7 +372,47 @@ class WearMainActivity : ComponentActivity() {
     private var pendingDeepLink by mutableStateOf<WearConnectRequest?>(null)
     private var pendingDictation by mutableStateOf(false)
     private var openingScreen: Job? = null
+    private var lookingForPhone by mutableStateOf(false)
     private var pendingScreen by mutableStateOf<WearScreen?>(null)
+
+    /** Shows the phone, wherever its Wi-Fi has put it since the last time. */
+    private fun openPhoneScreen(view: MirrorView) {
+        val last = viewModel.loadLastDevice()
+        if (last == null) {
+            // The phone has to be paired and chosen once.
+            pendingScreen = WearScreen.Home
+            return
+        }
+        if (openingScreen?.isActive == true) return
+        lookingForPhone = true
+        openingScreen = lifecycleScope.launch {
+            try {
+                val overDebugging = last.wearNodeId == null && !last.directCompanion
+                val found = if (overDebugging) remoteViewModel.findPhone() else null
+                val stopped = found?.status == RemoteStatus.DEBUGGING_OFF || found?.status == RemoteStatus.NO_WIFI
+                // A fixed port does not depend on wireless debugging.
+                if (found != null && stopped && last.port != WearMirrorDefaults.DEFAULT_ADB_PORT) {
+                    remoteViewModel.onNoScreen(found.status)
+                    return@launch
+                }
+                val crop = remoteViewModel.cropFor(view)
+                launchMirror(
+                    host = found?.link?.host ?: last.host,
+                    port = found?.link?.port ?: last.port,
+                    deviceId = last.deviceId,
+                    deviceName = last.deviceName,
+                    streamConfig = viewModel.streamConfig.value,
+                    directCompanion = last.directCompanion,
+                    wearNodeId = last.wearNodeId,
+                    view = view,
+                    crop = crop,
+                    allowsSwitch = found?.link?.wantsSwitch == true,
+                )
+            } finally {
+                lookingForPhone = false
+            }
+        }
+    }
 
     /** What was tapped on a tile or a complication. */
     private fun handleRemote(intent: Intent) {
@@ -426,6 +458,7 @@ class WearMainActivity : ComponentActivity() {
         phoneHeight: Int = 0,
         view: MirrorView = MirrorView.PHONE,
         crop: String? = null,
+        allowsSwitch: Boolean = false,
     ) {
         viewModel.saveLastDevice(host, port, deviceId, deviceName, directCompanion, wearNodeId)
         startActivity(
@@ -442,6 +475,7 @@ class WearMainActivity : ComponentActivity() {
                 phoneHeight = phoneHeight,
                 view = view,
                 crop = crop,
+                allowsSwitch = allowsSwitch,
             ),
         )
     }

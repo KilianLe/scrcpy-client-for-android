@@ -2298,6 +2298,23 @@ class MirrorViewModel @JvmOverloads constructor(
         return true
     }
 
+    /**
+     * Lets this app's own copy on the device turn wireless debugging back on by itself. Only for
+     * when the user asked for it there; Android gives this right to nobody but a debugging session.
+     */
+    fun allowDebuggingSwitch() {
+        val active = session ?: return
+        val app = getApplication<Application>().packageName
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val said = active.runAppCommand("pm grant $app android.permission.WRITE_SECURE_SETTINGS")
+                if (said.isNotBlank()) Log.w(TAG, "The device kept its debugging switch: $said")
+            } catch (e: java.io.IOException) {
+                Log.w(TAG, "Could not ask for the debugging switch", e)
+            }
+        }
+    }
+
     fun pushClipboard(paste: Boolean = true) = pushClipboard(paste) {
         getApplication<Application>().getSystemService(ClipboardManager::class.java).primaryClip
     }

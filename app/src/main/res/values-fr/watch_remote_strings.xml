@@ -35,4 +35,11 @@
     <string name="watch_remote_failure_title">Suggestions introuvables</string>
     <string name="watch_remote_failure_text">La dernière fois, trop peu de vidéos ont été reconnues dans YouTube. Copiez ce rapport pour faire corriger l\'appli : il décrit la disposition de l\'écran, toutes les lettres et tous les chiffres y sont masqués.</string>
     <string name="watch_remote_failure_copy">Copier le rapport</string>
+    <string name="watch_remote_settings">les réglages</string>
+    <string name="watch_remote_link_section">Écran du téléphone sur la montre</string>
+    <string name="watch_remote_link_title">Se reconnecter tout seul</string>
+    <string name="watch_remote_link_text">Android coupe le débogage sans fil quand le Wi-Fi change et quand le téléphone redémarre. Avec cette option, le téléphone le rallume quand vous demandez à voir son écran depuis la montre. À sa prochaine connexion, la montre donnera à cette appli l\'autorisation Android de modifier les paramètres sécurisés, qui ne sert qu\'à cela. Sur un nouveau Wi-Fi, Android demande une fois s\'il faut lui faire confiance.</string>
+    <string name="watch_remote_link_waiting">Presque fini : ouvrez une fois l\'écran du téléphone depuis la montre.</string>
+    <string name="watch_remote_link_on">Activé</string>
+    <string name="watch_remote_link_stop">Désactiver</string>
 </resources>

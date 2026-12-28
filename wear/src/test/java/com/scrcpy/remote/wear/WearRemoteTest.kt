@@ -27,6 +27,8 @@ class WearRemoteTest {
         assertEquals(RemoteMessage.NO_RESULTS, messageFor(RemoteStatus.NO_RESULTS))
         assertEquals(RemoteMessage.NO_QUEUE, messageFor(RemoteStatus.NO_QUEUE))
         assertEquals(RemoteMessage.NO_CHAPTERS, messageFor(RemoteStatus.NO_CHAPTERS))
+        assertEquals(RemoteMessage.DEBUGGING_OFF, messageFor(RemoteStatus.DEBUGGING_OFF))
+        assertEquals(RemoteMessage.NO_WIFI, messageFor(RemoteStatus.NO_WIFI))
         assertEquals(RemoteMessage.FAILED, messageFor(RemoteStatus.ERROR))
         assertEquals(RemoteMessage.UNREACHABLE, RemoteMessage.of(RemoteOutcome.Unreachable))
         assertEquals(RemoteMessage.NO_ANSWER, RemoteMessage.of(RemoteOutcome.NoAnswer))

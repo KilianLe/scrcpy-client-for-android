@@ -65,4 +65,7 @@
     <string name="remote_controls">Commandes</string>
     <string name="remote_chapters">Chapitres</string>
     <string name="remote_no_chapters">Pas de chapitres trouvés pour cette vidéo</string>
+    <string name="remote_debugging_off">Le débogage sans fil est éteint sur le téléphone</string>
+    <string name="remote_no_wifi">Le téléphone n\'est pas connecté au Wi-Fi</string>
+    <string name="remote_open_settings">Ouvrir ses réglages</string>
 </resources>

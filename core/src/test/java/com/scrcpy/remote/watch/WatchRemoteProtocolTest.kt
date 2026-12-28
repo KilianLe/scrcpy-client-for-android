@@ -42,6 +42,8 @@ class WatchRemoteProtocolTest {
             RemoteCommand.GetSuggestions(related = true),
             RemoteCommand.GetSuggestions(more = true),
             RemoteCommand.GetScreen,
+            RemoteCommand.GetLink,
+            RemoteCommand.OpenDebugging,
             RemoteCommand.OpenResult(ResultKind.SUGGESTION, "0123456789abcdef"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
@@ -79,6 +81,8 @@ class WatchRemoteProtocolTest {
         assertNull("ad of a package", decode("1\n$id\nSKIP_AD\ncom.example.app"))
         assertNull("argument on suggestions", decode("1\n$id\nGET_SUGGESTIONS\nx"))
         assertNull("argument on the screen", decode("1\n$id\nGET_SCREEN\nx"))
+        assertNull("argument on the address", decode("1\n$id\nGET_LINK\nx"))
+        assertNull("argument on debugging", decode("1\n$id\nOPEN_DEBUGGING\nx"))
         assertNull("unknown mood", decode("1\n$id\nOPEN_MOOD\nplaylist/5"))
         assertNull("artist address", decode("1\n$id\nARTIST_PAGE\n5/../6"))
         for (result in listOf("TRACK", "TRACK 0", "TRACK abc", "TRACK 5 6", "VIDEO 5", "VIDEO abc_DEF-12/", "SUGGESTION 5", "URL 5")) {
@@ -113,7 +117,8 @@ class WatchRemoteProtocolTest {
     }
 
     @Test fun repliesSurviveTheTrip() {
-        for (status in RemoteStatus.entries - RemoteStatus.ICON - RemoteStatus.MEDIA - RemoteStatus.SCREEN) {
+        val withRow = setOf(RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.SCREEN, RemoteStatus.LINK)
+        for (status in RemoteStatus.entries - withRow) {
             val reply = RemoteReply(id, status)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
         }
@@ -166,6 +171,17 @@ class WatchRemoteProtocolTest {
     @Test fun theSizeOfTheScreenSurvivesTheTrip() {
         val reply = RemoteReply(id, RemoteStatus.SCREEN, screen = PhoneScreen(1080, 2400))
         assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+    }
+
+    @Test fun theAddressOfThePhoneSurvivesTheTrip() {
+        for (link in listOf(PhoneLink("192.168.1.20", 37_123, true), PhoneLink("10.0.0.255", null))) {
+            val reply = RemoteReply(id, RemoteStatus.LINK, link = link)
+            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+        }
+        for (row in listOf("", "\t5555\t0", "example.com\t5555\t0", "1.2.3\t5555\t0", "1.2.3.4.\t5555\t0",
+            "1.2.3.4.5\t5555\t0", "1.2.3.256\t5555\t0", "1.2.3.4\t65536\t0", "1.2.3.4\t-1\t0", "1.2.3.4\t5555", "1.2.3.4\t5555\t2")) {
+            assertNull(row, WatchRemoteProtocol.decodeReply("1\n$id\nLINK\n$row".toByteArray()))
+        }
     }
 
     @Test fun aFullQueueSurvivesTheTrip() {

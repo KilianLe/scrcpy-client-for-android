@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
+import com.scrcpy.remote.companion.DebugLink
 import com.scrcpy.remote.companion.InstalledApp
 import com.scrcpy.remote.companion.MediaRemote
 import com.scrcpy.remote.companion.RemoteMediaAccessService
@@ -85,6 +86,7 @@ class WatchRemoteActivity : ComponentActivity() {
     private var canNotify by mutableStateOf(false)
     private var canControlMedia by mutableStateOf(false)
     private var canReadYouTube by mutableStateOf(false)
+    private var canSwitchDebugging by mutableStateOf(false)
     private var youTubeFailure by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,6 +99,7 @@ class WatchRemoteActivity : ComponentActivity() {
                     canNotify = canNotify,
                     canControlMedia = canControlMedia,
                     canReadYouTube = canReadYouTube,
+                    canSwitchDebugging = canSwitchDebugging,
                     youTubeFailure = youTubeFailure,
                     onPermissionsChanged = ::readPermissions,
                     onBack = ::finish,
@@ -116,6 +119,7 @@ class WatchRemoteActivity : ComponentActivity() {
         canNotify = NotificationManagerCompat.from(this).areNotificationsEnabled()
         canControlMedia = MediaRemote.hasAccess(this)
         canReadYouTube = YouTubeAccessService.isAllowed(this)
+        canSwitchDebugging = DebugLink.canSwitch(this)
         youTubeFailure = YouTubeScreen.lastFailure
     }
 }
@@ -154,6 +158,7 @@ private fun WatchRemoteScreen(
     canNotify: Boolean,
     canControlMedia: Boolean,
     canReadYouTube: Boolean,
+    canSwitchDebugging: Boolean,
     youTubeFailure: String?,
     onPermissionsChanged: () -> Unit,
     onBack: () -> Unit,
@@ -226,6 +231,8 @@ private fun WatchRemoteScreen(
                     },
                 )
             }
+            item { SectionTitle(stringResource(R.string.watch_remote_link_section)) }
+            item { DebuggingCard(store, granted = canSwitchDebugging) }
             item { SectionTitle("YouTube") }
             item {
                 PermissionCard(
@@ -308,6 +315,32 @@ private fun PermissionCard(title: String, text: String, granted: Boolean, onAllo
                 )
             } else {
                 Button(onClick = onAllow) { Text(stringResource(R.string.watch_remote_allow)) }
+            }
+        }
+    }
+}
+
+/** Turned on here, then finished by the watch the next time it shows the phone's screen. */
+@Composable
+private fun DebuggingCard(store: RemoteShortcutStore, granted: Boolean) {
+    var on by remember(store) { mutableStateOf(store.switchesDebugging) }
+    fun change(value: Boolean) {
+        store.switchesDebugging = value
+        on = value
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.watch_remote_link_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.watch_remote_link_text), style = MaterialTheme.typography.bodyMedium)
+            if (on) {
+                Text(
+                    stringResource(if (granted) R.string.watch_remote_link_on else R.string.watch_remote_link_waiting),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                OutlinedButton(onClick = { change(false) }) { Text(stringResource(R.string.watch_remote_link_stop)) }
+            } else {
+                Button(onClick = { change(true) }) { Text(stringResource(R.string.watch_remote_allow)) }
             }
         }
     }

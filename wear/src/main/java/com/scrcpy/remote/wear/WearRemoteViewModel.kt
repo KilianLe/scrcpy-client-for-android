@@ -50,6 +50,8 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
     NO_RESULTS(R.string.remote_no_results),
     NO_QUEUE(R.string.remote_no_queue),
     NO_CHAPTERS(R.string.remote_no_chapters),
+    DEBUGGING_OFF(R.string.remote_debugging_off),
+    NO_WIFI(R.string.remote_no_wifi),
     ;
 
     companion object {
@@ -67,10 +69,12 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.NO_RESULTS -> NO_RESULTS
                 RemoteStatus.NO_QUEUE -> NO_QUEUE
                 RemoteStatus.NO_CHAPTERS -> NO_CHAPTERS
+                RemoteStatus.DEBUGGING_OFF -> DEBUGGING_OFF
+                RemoteStatus.NO_WIFI -> NO_WIFI
                 RemoteStatus.INVALID, RemoteStatus.ERROR,
                 RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.RESULTS,
                 RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
-                RemoteStatus.QUEUE, RemoteStatus.SCREEN, RemoteStatus.CHAPTERS,
+                RemoteStatus.QUEUE, RemoteStatus.SCREEN, RemoteStatus.CHAPTERS, RemoteStatus.LINK,
                 -> FAILED
             }
         }
@@ -390,6 +394,15 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         showOpened(ShortcutKind.YOUTUBE)
     }
 
+    /** Where the phone's screen can be reached now; null when the phone does not say. */
+    suspend fun findPhone(): RemoteReply? = withTimeoutOrNull(LINK_TIMEOUT_MS) { ask(RemoteCommand.GetLink) }
+
+    /** The phone's screen cannot be shown, and [status] tells why. */
+    fun onNoScreen(status: RemoteStatus) {
+        keepPage()
+        moveTo(RemoteUiState.Result(if (status == RemoteStatus.NO_WIFI) RemoteMessage.NO_WIFI else RemoteMessage.DEBUGGING_OFF))
+    }
+
     /** What to show of the phone for [view], where YouTube is brought first; null is for all of it. */
     suspend fun cropFor(view: MirrorView): String? {
         if (view == MirrorView.PHONE) return null
@@ -609,6 +622,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         const val MEDIA_SOON_MS = 1_000L
 
         const val SCREEN_TIMEOUT_MS = 6_000L
+
+        /** The phone may have to turn debugging on, then to look for its port twice. */
+        const val LINK_TIMEOUT_MS = 10_000L
 
         /** Only there to show which app plays. */
         const val MEDIA_HOME_MS = 10_000L

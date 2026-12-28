@@ -24,6 +24,14 @@
       Nothing is ever drawn over other apps. Granted by the user in the system settings.
     -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!--
+      Voice remote: lets the phone turn wireless debugging back on when the watch asks for its
+      screen. Android never grants it at install. It takes a debugging connection, which the watch
+      uses for that only after the user has turned the option on.
+    -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!--
       libadb-android's AAR manifest declares no targetSdkVersion, so the merger implies the

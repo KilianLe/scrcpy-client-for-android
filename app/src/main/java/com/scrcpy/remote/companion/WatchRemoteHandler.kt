@@ -60,6 +60,7 @@ internal object RemoteIntents {
             )
             is RemoteCommand.OpenMood -> deezer(context, ResultLinks.app(command.mood), ResultLinks.web(command.mood))
             is RemoteCommand.OpenShortcut -> forShortcut(context, command.id)
+            RemoteCommand.OpenDebugging -> listOf(DebugLink.settings())
             else -> emptyList()
         }
         return candidates.filterNotNull().filter { it.resolveActivity(context.packageManager) != null }
@@ -72,6 +73,7 @@ internal object RemoteIntents {
         is RemoteCommand.SearchWeb -> context.getString(R.string.watch_remote_web)
         is RemoteCommand.OpenShortcut ->
             RemoteShortcutStore(context).load().firstOrNull { it.id == command.id }?.label.orEmpty()
+        RemoteCommand.OpenDebugging -> context.getString(R.string.watch_remote_settings)
         else -> ""
     }
 
@@ -157,7 +159,8 @@ internal object WatchRemoteHandler {
                 val screen = screenOf(context) ?: return RemoteReply(request.requestId, RemoteStatus.ERROR)
                 return RemoteReply(request.requestId, RemoteStatus.SCREEN, screen = screen)
             }
-            is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
+            RemoteCommand.GetLink -> return DebugLink.find(context, request.requestId)
+            RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
             is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer, is RemoteCommand.OpenShortcut,
             is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit
         }

@@ -35,4 +35,11 @@
     <string name="watch_remote_failure_title">Suggestions not found</string>
     <string name="watch_remote_failure_text">The last time, too few videos were recognised in YouTube. Copy this report to have it fixed: it describes the layout of the screen, with every letter and digit hidden.</string>
     <string name="watch_remote_failure_copy">Copy the report</string>
+    <string name="watch_remote_settings">the settings</string>
+    <string name="watch_remote_link_section">Phone screen on the watch</string>
+    <string name="watch_remote_link_title">Reconnect by itself</string>
+    <string name="watch_remote_link_text">Android turns wireless debugging off whenever the Wi-Fi changes or the phone restarts. With this option, the phone turns it back on when you ask for its screen from the watch. The next time the watch connects, it gives this app the Android permission to change secure settings, used for nothing else. On a new Wi-Fi, Android asks you once whether to trust it.</string>
+    <string name="watch_remote_link_waiting">Almost done: open the phone\'s screen once from the watch.</string>
+    <string name="watch_remote_link_on">On</string>
+    <string name="watch_remote_link_stop">Turn off</string>
 </resources>

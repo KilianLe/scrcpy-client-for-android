@@ -84,6 +84,7 @@ class WearMirrorActivity : ComponentActivity() {
         val view = MirrorView.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_VIEW) } ?: MirrorView.PHONE
         val suggestions = view == MirrorView.SUGGESTIONS
         val crop = intent.getStringExtra(EXTRA_CROP)
+        val allowsSwitch = intent.getBooleanExtra(EXTRA_ALLOWS_SWITCH, false)
         val savedConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
             ?.let(::parseWearStreamConfig)
             ?: WearStreamConfig()
@@ -142,6 +143,7 @@ class WearMirrorActivity : ComponentActivity() {
                 val pick = remember { VideoPick() }
                 val crown = remember { CrownSteps() }
                 val connectedNow = state is MirrorUiState.Connected
+                if (allowsSwitch) LaunchedEffect(connectedNow) { if (connectedNow) viewModel.allowDebuggingSwitch() }
                 if (suggestions) LaunchedEffect(connectedNow) { if (connectedNow) waitForVideo(pick) }
 
                 val adaptive = streamConfig.adaptiveBitrate
@@ -485,6 +487,7 @@ class WearMirrorActivity : ComponentActivity() {
         private const val EXTRA_PHONE_HEIGHT = "phone_height"
         private const val EXTRA_VIEW = "view"
         private const val EXTRA_CROP = "crop"
+        private const val EXTRA_ALLOWS_SWITCH = "allows_switch"
         private const val PICK_POLL_MS = 1_200L
 
         internal fun createIntent(
@@ -501,6 +504,8 @@ class WearMirrorActivity : ComponentActivity() {
             view: MirrorView = MirrorView.PHONE,
             /** The only part to show, see [WearMirrorDefaults.videoCrop]. */
             crop: String? = null,
+            /** The user wants the phone to turn debugging on by itself from now on. */
+            allowsSwitch: Boolean = false,
         ): Intent = Intent(context, WearMirrorActivity::class.java).apply {
             putExtra(EXTRA_HOST, host)
             putExtra(EXTRA_PORT, port)
@@ -512,6 +517,7 @@ class WearMirrorActivity : ComponentActivity() {
             putExtra(EXTRA_PHONE_HEIGHT, phoneHeight)
             putExtra(EXTRA_VIEW, view.name)
             if (crop != null) putExtra(EXTRA_CROP, crop)
+            putExtra(EXTRA_ALLOWS_SWITCH, allowsSwitch)
             if (wearNodeId != null) putExtra(EXTRA_WEAR_NODE_ID, wearNodeId)
         }
     }

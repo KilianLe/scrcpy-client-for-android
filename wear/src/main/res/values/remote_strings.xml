@@ -65,4 +65,7 @@
     <string name="remote_controls">Controls</string>
     <string name="remote_chapters">Chapters</string>
     <string name="remote_no_chapters">No chapters found for this video</string>
+    <string name="remote_debugging_off">Wireless debugging is off on the phone</string>
+    <string name="remote_no_wifi">The phone is not on Wi-Fi</string>
+    <string name="remote_open_settings">Open its settings</string>
 </resources>

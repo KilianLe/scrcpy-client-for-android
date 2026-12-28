@@ -23,6 +23,16 @@ internal class RemoteShortcutStore(context: Context) {
         get() = prefs.getBoolean(KEY_YOUTUBE_REFUSED, false)
         set(value) = prefs.edit().putBoolean(KEY_YOUTUBE_REFUSED, value).apply()
 
+    /** Whether the phone may turn wireless debugging back on when the watch asks for its screen. */
+    var switchesDebugging: Boolean
+        get() = prefs.getBoolean(KEY_SWITCHES_DEBUGGING, false)
+        set(value) = prefs.edit().putBoolean(KEY_SWITCHES_DEBUGGING, value).apply()
+
+    /** Where wireless debugging was last found, or 0. */
+    var debugPort: Int
+        get() = prefs.getInt(KEY_DEBUG_PORT, 0)
+        set(value) = prefs.edit().putInt(KEY_DEBUG_PORT, value).apply()
+
     /** The saved list, or the default one, without the apps this phone does not have. */
     fun load(): List<StoredShortcut> {
         val stored = prefs.getString(KEY_SHORTCUTS, null)?.let(StoredShortcuts::decode) ?: StoredShortcuts.defaults
@@ -53,6 +63,8 @@ internal class RemoteShortcutStore(context: Context) {
         private const val KEY_SHORTCUTS = "shortcuts"
         private const val KEY_YOUTUBE_KEY = "youtube_key"
         private const val KEY_YOUTUBE_REFUSED = "youtube_key_refused"
+        private const val KEY_SWITCHES_DEBUGGING = "switches_debugging"
+        private const val KEY_DEBUG_PORT = "debug_port"
         private val youTubeKeyPattern = Regex("[A-Za-z0-9._-]{20,200}")
 
         fun isYouTubeKey(text: String): Boolean = youTubeKeyPattern.matches(text)

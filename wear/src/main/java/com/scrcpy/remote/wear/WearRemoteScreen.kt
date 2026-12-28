@@ -191,7 +191,13 @@ private fun RemotePage(
         is RemoteUiState.Result -> ResultMessage(
             state.message,
             onClose = viewModel::closeResult,
-            onPhoneSearch = state.phoneSearch?.let { { viewModel.send(RemoteCommand.OpenYouTubeSearch(it)) } },
+            action = when {
+                state.phoneSearch != null ->
+                    R.string.remote_search_on_phone to { viewModel.send(RemoteCommand.OpenYouTubeSearch(state.phoneSearch)) }
+                state.message == RemoteMessage.DEBUGGING_OFF ->
+                    R.string.remote_open_settings to { viewModel.send(RemoteCommand.OpenDebugging) }
+                else -> null
+            },
         )
     }
 }
@@ -435,7 +441,7 @@ private fun SearchChip(label: String, logo: ImageBitmap?, picture: ImageVector, 
 }
 
 @Composable
-private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit, onPhoneSearch: (() -> Unit)? = null) {
+private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit, action: Pair<Int, () -> Unit>? = null) {
     LaunchedEffect(message) {
         if (message.done) {
             delay(RESULT_DISPLAY_MS)
@@ -455,13 +461,13 @@ private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit, onPhoneSe
         )
         if (!message.done) {
             Spacer(Modifier.height(8.dp))
-            if (onPhoneSearch != null) {
-                CompactChip(onClick = onPhoneSearch, label = { Text(stringResource(R.string.remote_search_on_phone)) })
+            if (action != null) {
+                CompactChip(onClick = action.second, label = { Text(stringResource(action.first)) })
             }
             CompactChip(
                 onClick = onClose,
                 label = { Text(stringResource(R.string.remote_ok)) },
-                colors = if (onPhoneSearch == null) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                colors = if (action == null) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
             )
         }
     }

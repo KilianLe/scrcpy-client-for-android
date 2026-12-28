@@ -57,6 +57,12 @@ sealed interface RemoteCommand {
 
     /** Brings YouTube back to the whole of the phone's screen, and asks for the size of that screen. */
     data object GetScreen : RemoteCommand
+
+    /** Asks where the phone's wireless debugging is now: its address changes with the Wi-Fi. */
+    data object GetLink : RemoteCommand
+
+    /** Opens the phone's own page to turn wireless debugging on. */
+    data object OpenDebugging : RemoteCommand
 }
 
 enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, FORWARD, REWIND }
@@ -89,6 +95,13 @@ data class QueueItem(val id: Long, val title: String, val subtitle: String, val 
 
 /** In pixels, the way the phone is held now. */
 data class PhoneScreen(val width: Int, val height: Int)
+
+/**
+ * Where to connect for the phone's screen. [port] is null when it could not be found out, and
+ * [wantsSwitch] is true when the user wants the phone to turn debugging on by itself but Android
+ * has not allowed it yet, which only a debugging connection can do.
+ */
+data class PhoneLink(val host: String, val port: Int?, val wantsSwitch: Boolean = false)
 
 data class RemoteRequest(val requestId: String, val command: RemoteCommand)
 
@@ -138,6 +151,11 @@ enum class RemoteStatus {
 
     /** Answer to [RemoteCommand.GetScreen]. */
     SCREEN,
+
+    /** Answers to [RemoteCommand.GetLink]. */
+    LINK,
+    DEBUGGING_OFF,
+    NO_WIFI,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -164,6 +182,8 @@ data class RemoteReply(
     val queue: List<QueueItem> = emptyList(),
     /** Only with [RemoteStatus.SCREEN]. */
     val screen: PhoneScreen? = null,
+    /** Only with [RemoteStatus.LINK]. */
+    val link: PhoneLink? = null,
 )
 
 /**
@@ -224,6 +244,8 @@ object WatchRemoteProtocol {
     private const val RELATED = "RELATED"
     private const val MORE = "MORE"
     private const val GET_SCREEN = "GET_SCREEN"
+    private const val GET_LINK = "GET_LINK"
+    private const val OPEN_DEBUGGING = "OPEN_DEBUGGING"
 
     /** The media commands with something to say before the shortcut's id. */
     private val mediaWithValue = setOf(MEDIA, MEDIA_VOLUME, SEEK_TO, PLAY_QUEUE_ITEM)
@@ -234,6 +256,8 @@ object WatchRemoteProtocol {
     private val stepsPattern = Regex("-?[1-9][0-9]?")
     private val numberPattern = Regex("-?[0-9]{1,18}")
     private val pixelsPattern = Regex("[1-9][0-9]{1,4}")
+    private val addressPattern = Regex("(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?!$)|$)){4}")
+    private val portPattern = Regex("[0-9]{1,5}")
 
     fun isValidShortcutId(id: String): Boolean = shortcutIdPattern.matches(id)
 
@@ -271,6 +295,8 @@ object WatchRemoteProtocol {
                 else -> null
             }
             RemoteCommand.GetScreen -> GET_SCREEN to null
+            RemoteCommand.GetLink -> GET_LINK to null
+            RemoteCommand.OpenDebugging -> OPEN_DEBUGGING to null
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
@@ -300,6 +326,8 @@ object WatchRemoteProtocol {
                 else -> null
             }
             GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null
+            GET_LINK -> if (argument == null) RemoteCommand.GetLink else null
+            OPEN_DEBUGGING -> if (argument == null) RemoteCommand.OpenDebugging else null
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
             GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD, GET_CHAPTERS ->
                 parseMediaCommand(name, argument)
@@ -356,6 +384,8 @@ object WatchRemoteProtocol {
                 "${it.id}\t${flag(it.current)}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}"
             }
             RemoteStatus.SCREEN -> listOfNotNull(reply.screen?.let { "${it.width}\t${it.height}" })
+            RemoteStatus.LINK ->
+                listOfNotNull(reply.link?.let { "${it.host}\t${it.port ?: 0}\t${flag(it.wantsSwitch)}" })
             else -> emptyList()
         }
         return (listOf(VERSION, reply.requestId, reply.status.name) + rows)
@@ -401,6 +431,10 @@ object WatchRemoteProtocol {
             RemoteStatus.SCREEN -> {
                 val screen = rows.singleOrNull()?.let(::parseScreen) ?: return null
                 RemoteReply(requestId, status, screen = screen)
+            }
+            RemoteStatus.LINK -> {
+                val link = rows.singleOrNull()?.let(::parseLink) ?: return null
+                RemoteReply(requestId, status, link = link)
             }
             else -> if (rows.isEmpty()) RemoteReply(requestId, status) else null
         }
@@ -459,6 +493,13 @@ object WatchRemoteProtocol {
         val fields = row.split('\t')
         if (fields.size != 2 || !fields.all(pixelsPattern::matches)) return null
         return PhoneScreen(fields[0].toInt(), fields[1].toInt())
+    }
+
+    private fun parseLink(row: String): PhoneLink? {
+        val fields = row.split('\t')
+        if (fields.size != 3 || !addressPattern.matches(fields[0]) || !portPattern.matches(fields[1])) return null
+        val port = fields[1].toInt().takeIf { it <= 65_535 } ?: return null
+        return PhoneLink(fields[0], port.takeIf { it > 0 }, parseFlag(fields[2]) ?: return null)
     }
 
     fun maxPictureLength(kind: ResultKind): Int =
