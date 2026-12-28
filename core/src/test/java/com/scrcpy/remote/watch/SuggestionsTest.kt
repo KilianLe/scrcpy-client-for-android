@@ -45,6 +45,12 @@ class SuggestionsTest {
         assertFalse(Suggestions.read("Un jeu - Sponsoris\u00E9 - 100 M de t\u00E9l\u00E9chargements - Installer")!!.timed)
     }
 
+    @Test fun aVideoWithOnlyItsViewsIsAVideo() {
+        assertTrue(Suggestions.read("Le pain - Cuisine - 1,2 M de vues - il y a 3 jours")!!.timed)
+        assertFalse(Suggestions.read("Le pain, 1,2 M de vues, lire le Short")!!.timed)
+        assertFalse(Suggestions.read("Le pain - 0:30 - Sponsoris\u00E9 - Cuisine - 2 k vues")!!.timed)
+    }
+
     @Test fun buttonsAreNotVideos() {
         for (text in listOf("", "Home", "Search", "Action menu", "Subscriptions - new content")) {
             assertNull(text, Suggestions.read(text))

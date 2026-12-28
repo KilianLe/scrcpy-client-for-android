@@ -2,7 +2,7 @@ package com.scrcpy.remote.watch
 
 import java.security.MessageDigest
 
-/** [timed] is true when the text gives a length and a number of views, as no ad does. */
+/** [timed] is true when the text gives a length or a number of views, and nothing an ad or a Short says. */
 data class Suggestion(val id: String, val title: String, val subtitle: String, val timed: Boolean)
 
 /**
@@ -15,6 +15,13 @@ object Suggestions {
     private val dashes = Regex("[\\s\\u00A0][-\u2013\u2014\u00B7\u2022][\\s\\u00A0]")
     private val commas = Regex(",\\s")
     private val amount = Regex("\\d[\\d.,\\s\\u00A0\\u202F]*\\p{L}.*|\\d+(:\\d\\d)+")
+
+    /** A whole part of the text of an ad, in English and in French. */
+    private val ad = Regex(
+        "(sponsored|sponsoris\u00E9e?s?|ad|annonce|publicit\u00E9|install|installer|download|t\u00E9l\u00E9charger|learn more|en savoir plus)",
+        RegexOption.IGNORE_CASE,
+    )
+    private val short = Regex("\\bshort\\b", RegexOption.IGNORE_CASE)
 
     /** Null for anything that does not look like a video. */
     fun read(description: String): Suggestion? {
@@ -31,7 +38,8 @@ object Suggestions {
         val subtitle = WatchRemoteProtocol.cleanMediaText(
             listOfNotNull(channel, length?.let(parts::get)).joinToString(" \u00B7 "),
         )
-        return Suggestion(idOf(title, channel.orEmpty()), title, subtitle, timed = parts.drop(1).count { amount.matches(it) } >= 2)
+        val timed = length != null && parts.none { ad.matches(it) } && !short.containsMatchIn(parts.last())
+        return Suggestion(idOf(title, channel.orEmpty()), title, subtitle, timed)
     }
 
     private fun split(line: String, separator: Regex): List<String>? =
