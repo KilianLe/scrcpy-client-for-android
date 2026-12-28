@@ -110,7 +110,7 @@ internal fun WearMediaScreen(
         showVolume = false
     }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    if (showLyrics) LyricsInUse(playing = media.playing)
+    if (showLyrics && media.playing) KeepScreenOn()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -357,21 +357,13 @@ private fun currentPosition(view: MediaView.Playing, tickMs: Long): Long {
     return positionAt(view.media, now - view.receivedAt)
 }
 
-/**
- * Lyrics are read without touching the watch, which would otherwise turn its screen off, and with
- * the arm anywhere.
- */
+/** Lyrics are read without touching the watch, which would otherwise turn its screen off. */
 @Composable
-private fun LyricsInUse(playing: Boolean) {
+private fun KeepScreenOn() {
     val view = LocalView.current
-    val guard = LocalWristGuard.current
-    DisposableEffect(view, playing) {
-        view.keepScreenOn = playing
+    DisposableEffect(view) {
+        view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
-    }
-    DisposableEffect(guard) {
-        guard?.paused = true
-        onDispose { guard?.paused = false }
     }
 }
 

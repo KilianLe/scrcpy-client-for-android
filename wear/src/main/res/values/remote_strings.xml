@@ -30,6 +30,7 @@
     <string name="remote_rewind">Rewind</string>
     <string name="remote_search">Search</string>
     <string name="remote_no_results">Nothing found</string>
+    <string name="remote_search_on_phone">Search on the phone</string>
     <string name="remote_artist">Artist</string>
     <string name="remote_track">Track</string>
     <string name="remote_album">Album</string>

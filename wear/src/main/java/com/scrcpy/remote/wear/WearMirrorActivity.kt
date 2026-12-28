@@ -94,18 +94,9 @@ class WearMirrorActivity : ComponentActivity() {
             return
         }
 
-        // To choose a video, YouTube gets a display of its own, made for the watch, without touching the phone's screen.
-        val settings = WearMirrorDefaults.toMirrorSettings(streamConfig).let {
-            if (suggestions) {
-                it.copy(virtualDisplay = WearMirrorDefaults.APP_DISPLAY, startApp = StoredShortcuts.YOUTUBE_PACKAGE)
-            } else {
-                it
-            }
-        }
-        val options = WearMirrorDefaults.toScrcpyOptions(streamConfig, phoneWidth, phoneHeight).copy(
-            newDisplay = settings.virtualDisplay,
-            keepDisplayContent = suggestions,
-        ).let { if (crop == null) it else it.copy(crop = crop) }
+        val settings = WearMirrorDefaults.toMirrorSettings(streamConfig)
+        val options = WearMirrorDefaults.toScrcpyOptions(streamConfig, phoneWidth, phoneHeight)
+            .let { if (crop == null) it else it.copy(crop = crop) }
         val wmSize = streamConfig.displayMode.physicalResize
         var transportLabel by mutableStateOf(
             when {
@@ -134,8 +125,6 @@ class WearMirrorActivity : ComponentActivity() {
             wmSize = wmSize,
             videoBitRateKbps = streamConfig.bitRateKbps,
             videoCodecOptions = streamConfig.videoCodecOptions,
-            // A video started here goes on playing on the phone once this screen is closed.
-            keepDisplayContent = suggestions,
             crop = crop,
             customTransport = customTransport,
         )
@@ -364,8 +353,8 @@ class WearMirrorActivity : ComponentActivity() {
                                     precisionCursor = precisionCursor,
                                     onBackKey = { viewModel.sendKey(KeyEvent.KEYCODE_BACK) },
                                     onHomeKey = {
-                                        // YouTube's display has no launcher to open it again from.
-                                        if (suggestions) {
+                                        // Leaving YouTube would shrink its video to a small window.
+                                        if (view != MirrorView.PHONE) {
                                             viewModel.launchApp(StoredShortcuts.YOUTUBE_PACKAGE)
                                             showControls = false
                                         } else {
@@ -412,7 +401,7 @@ class WearMirrorActivity : ComponentActivity() {
         }
     }
 
-    /** Hands the video over to the remote, which has the phone show it on its own screen. */
+    /** Leaves the video to the phone, and goes to its controls. */
     private fun finishWithVideo() {
         startActivity(
             Intent(this, WearMainActivity::class.java)

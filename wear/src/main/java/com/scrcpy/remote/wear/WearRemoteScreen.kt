@@ -161,6 +161,7 @@ private fun RemotePage(
                 onHome = viewModel::goHome,
                 onYouTubeHome = { viewModel.openSuggestions(related = false) },
                 onScreen = { onOpenScreen(MirrorView.SUGGESTIONS) },
+                onPhoneSearch = { viewModel.send(RemoteCommand.OpenYouTubeSearch(it)) },
             )
         }
         is RemoteUiState.Moods ->
@@ -187,7 +188,11 @@ private fun RemotePage(
             val sending = stringResource(R.string.remote_sending)
             CircularProgressIndicator(Modifier.semantics { contentDescription = sending })
         }
-        is RemoteUiState.Result -> ResultMessage(state.message, onClose = viewModel::closeResult)
+        is RemoteUiState.Result -> ResultMessage(
+            state.message,
+            onClose = viewModel::closeResult,
+            onPhoneSearch = state.phoneSearch?.let { { viewModel.send(RemoteCommand.OpenYouTubeSearch(it)) } },
+        )
     }
 }
 
@@ -430,7 +435,7 @@ private fun SearchChip(label: String, logo: ImageBitmap?, picture: ImageVector, 
 }
 
 @Composable
-private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit) {
+private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit, onPhoneSearch: (() -> Unit)? = null) {
     LaunchedEffect(message) {
         if (message.done) {
             delay(RESULT_DISPLAY_MS)
@@ -450,7 +455,14 @@ private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit) {
         )
         if (!message.done) {
             Spacer(Modifier.height(8.dp))
-            CompactChip(onClick = onClose, label = { Text(stringResource(R.string.remote_ok)) })
+            if (onPhoneSearch != null) {
+                CompactChip(onClick = onPhoneSearch, label = { Text(stringResource(R.string.remote_search_on_phone)) })
+            }
+            CompactChip(
+                onClick = onClose,
+                label = { Text(stringResource(R.string.remote_ok)) },
+                colors = if (onPhoneSearch == null) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+            )
         }
     }
 }

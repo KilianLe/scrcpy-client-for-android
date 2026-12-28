@@ -12,6 +12,9 @@ import java.util.Locale
  */
 sealed interface RemoteCommand {
     data class SearchYouTube(val query: String) : RemoteCommand
+
+    /** Shows the search in YouTube's app on the phone, instead of its results on the watch. */
+    data class OpenYouTubeSearch(val query: String) : RemoteCommand
     data class SearchWeb(val query: String) : RemoteCommand
     data class SearchDeezer(val query: String) : RemoteCommand
     data class OpenShortcut(val id: String) : RemoteCommand
@@ -52,7 +55,7 @@ sealed interface RemoteCommand {
      */
     data class GetSuggestions(val related: Boolean = false, val more: Boolean = false) : RemoteCommand
 
-    /** Asks for the size of the phone's screen. */
+    /** Brings YouTube back to the whole of the phone's screen, and asks for the size of that screen. */
     data object GetScreen : RemoteCommand
 }
 
@@ -174,7 +177,7 @@ object WatchRemoteProtocol {
 
     const val MAX_QUERY_LENGTH = 200
     const val MAX_LABEL_LENGTH = 30
-    const val MAX_MEDIA_TEXT_LENGTH = 80
+    const val MAX_MEDIA_TEXT_LENGTH = 100
     const val MAX_VOLUME_STEPS = 15
     const val MAX_RESULTS = 12
     const val MAX_QUEUE_ITEMS = 30
@@ -199,6 +202,7 @@ object WatchRemoteProtocol {
     private const val MAX_REQUEST_BYTES = 4096
     private const val MAX_REPLY_BYTES = 64 * 1024
     private const val SEARCH_YOUTUBE = "SEARCH_YOUTUBE"
+    private const val OPEN_YOUTUBE_SEARCH = "OPEN_YOUTUBE_SEARCH"
     private const val SEARCH_WEB = "SEARCH_WEB"
     private const val SEARCH_DEEZER = "SEARCH_DEEZER"
     private const val OPEN_SHORTCUT = "OPEN_SHORTCUT"
@@ -246,6 +250,7 @@ object WatchRemoteProtocol {
     fun encodeRequest(request: RemoteRequest): ByteArray {
         val (name, argument) = when (val command = request.command) {
             is RemoteCommand.SearchYouTube -> SEARCH_YOUTUBE to command.query
+            is RemoteCommand.OpenYouTubeSearch -> OPEN_YOUTUBE_SEARCH to command.query
             is RemoteCommand.SearchWeb -> SEARCH_WEB to command.query
             is RemoteCommand.SearchDeezer -> SEARCH_DEEZER to command.query
             is RemoteCommand.OpenShortcut -> OPEN_SHORTCUT to command.id
@@ -283,6 +288,7 @@ object WatchRemoteProtocol {
         if (lines.size > 4) return null
         val command = when (name) {
             SEARCH_YOUTUBE -> validQuery(argument)?.let(RemoteCommand::SearchYouTube)
+            OPEN_YOUTUBE_SEARCH -> validQuery(argument)?.let(RemoteCommand::OpenYouTubeSearch)
             SEARCH_WEB -> validQuery(argument)?.let(RemoteCommand::SearchWeb)
             SEARCH_DEEZER -> validQuery(argument)?.let(RemoteCommand::SearchDeezer)
             OPEN_SHORTCUT -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::OpenShortcut)

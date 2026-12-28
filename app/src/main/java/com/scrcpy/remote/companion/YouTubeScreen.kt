@@ -66,6 +66,9 @@ internal object YouTubeScreen {
 
     val isReadable: Boolean get() = YouTubeAccessService.current != null
 
+    /** On the whole screen. Unknown, and so false, without the accessibility service. */
+    val isInFront: Boolean get() = YouTubeAccessService.current?.youTubeWindow() != null
+
     fun ad(): AdState {
         val window = YouTubeAccessService.current?.youTubeWindow() ?: return AdState.NONE
         return when {

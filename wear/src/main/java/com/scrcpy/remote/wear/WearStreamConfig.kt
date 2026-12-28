@@ -187,22 +187,22 @@ object WearMirrorDefaults {
     const val DEFAULT_ADB_PORT = 5555
 
     /**
-     * As wide as a usual phone. Its bottom, with YouTube's bar and its small player, is left out by
-     * [APP_CROP]. What remains is higher than wide: black bands on both sides keep the round edge
-     * from cutting the pictures and the titles.
+     * The top of the phone's screen, without YouTube's bar and its small player at the bottom. It is
+     * higher than wide: black bands on both sides keep the round edge from cutting the pictures and
+     * the titles.
      */
-    const val APP_DISPLAY = "720x1240/280"
-    const val APP_CROP = "720:960:0:0"
+    fun pageCrop(screen: PhoneScreen): String? = topOf(screen, screen.width * 4 / 3)
 
     /**
-     * The top of a phone's screen, with the video of YouTube's page in its middle: it is 16:9 and
-     * comes under the status bar, about an eighth as high as the screen is wide. Null for a phone
-     * held sideways, whose video fills the screen.
+     * The top of the phone's screen, with the video of YouTube's page in its middle: it is 16:9 and
+     * comes under the status bar, about an eighth as high as the screen is wide.
      */
-    fun videoCrop(screen: PhoneScreen): String? {
+    fun videoCrop(screen: PhoneScreen): String? = topOf(screen, screen.width * 4 / 5)
+
+    /** Null for a phone held sideways, whose video fills the screen. */
+    private fun topOf(screen: PhoneScreen, height: Int): String? {
         if (screen.width >= screen.height) return null
-        val height = minOf(screen.width * 4 / 5, screen.height) / 2 * 2
-        return "${screen.width}:$height:0:0"
+        return "${screen.width}:${minOf(height, screen.height) / 2 * 2}:0:0"
     }
 
     /** Leaves out the choices that would show something else than what is framed for YouTube. */

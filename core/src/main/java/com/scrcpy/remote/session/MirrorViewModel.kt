@@ -690,7 +690,6 @@ class MirrorViewModel @JvmOverloads constructor(
         wmSize: String? = null,
         videoBitRateKbps: Int? = null,
         videoCodecOptions: String? = null,
-        keepDisplayContent: Boolean = false,
         crop: String? = null,
         customTransport: ((StartupResources, (String) -> Unit) -> com.scrcpy.remote.scrcpy.ScrcpyByteStreams)? = null,
         settingsProvider: () -> MirrorSettings = { settings },
@@ -713,7 +712,6 @@ class MirrorViewModel @JvmOverloads constructor(
             wmSize = wmSize,
             videoBitRateKbps = videoBitRateKbps,
             videoCodecOptions = videoCodecOptions,
-            keepDisplayContent = keepDisplayContent,
             crop = crop,
             customTransport = customTransport,
             settingsProvider = settingsProvider,
@@ -788,7 +786,6 @@ class MirrorViewModel @JvmOverloads constructor(
                         val options = baseOptions.copy(
                             videoBitRate = connection.videoBitRateKbps?.let { it * 1_000 } ?: baseOptions.videoBitRate,
                             videoCodecOptions = connection.videoCodecOptions ?: baseOptions.videoCodecOptions,
-                            keepDisplayContent = connection.keepDisplayContent,
                             crop = connection.crop,
                         )
                         val transport = connection.customTransport

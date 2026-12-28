@@ -125,5 +125,7 @@ class RemoteLaunchActivity : Activity() {
             Intent(context, RemoteLaunchActivity::class.java)
                 .putExtra(EXTRA_REQUEST, WatchRemoteProtocol.encodeRequest(request))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                // Otherwise YouTube takes this for the user leaving, and shrinks its video to a small window.
+                .addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
     }
 }

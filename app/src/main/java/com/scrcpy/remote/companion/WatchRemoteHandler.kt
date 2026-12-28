@@ -38,10 +38,9 @@ internal object RemoteIntents {
 
     fun forCommand(context: Context, command: RemoteCommand): List<Intent> {
         val candidates: List<Intent?> = when (command) {
-            is RemoteCommand.SearchYouTube -> {
-                val url = WatchSearchUrls.youTube(command.query)
-                listOf(view(url, StoredShortcuts.YOUTUBE_PACKAGE), view(url, null))
-            }
+            is RemoteCommand.SearchYouTube -> youTubeSearch(command.query)
+            is RemoteCommand.OpenYouTubeSearch -> youTubeSearch(command.query)
+            RemoteCommand.GetScreen -> listOf(launcher(context, StoredShortcuts.YOUTUBE_PACKAGE))
             is RemoteCommand.SearchWeb -> listOf(view(WatchSearchUrls.web(command.query), null))
             // Deezer's app has no link for a search: this is only for when its catalogue is out of reach.
             is RemoteCommand.SearchDeezer -> listOf(launcher(context, StoredShortcuts.DEEZER_PACKAGE))
@@ -67,7 +66,7 @@ internal object RemoteIntents {
     }
 
     fun label(context: Context, command: RemoteCommand): String = when (command) {
-        is RemoteCommand.SearchYouTube, is RemoteCommand.GetSuggestions -> "YouTube"
+        is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch, is RemoteCommand.GetSuggestions -> "YouTube"
         is RemoteCommand.SearchDeezer, is RemoteCommand.OpenMood -> "Deezer"
         is RemoteCommand.OpenResult -> if (command.kind.isVideo) "YouTube" else "Deezer"
         is RemoteCommand.SearchWeb -> context.getString(R.string.watch_remote_web)
@@ -79,6 +78,11 @@ internal object RemoteIntents {
     /** Null when the user has not chosen one: Android then answers with its own list of browsers. */
     fun browserPackage(context: Context): String? =
         view(WEB_HOME_URL, null).resolveActivity(context.packageManager)?.packageName?.takeIf { it != "android" }
+
+    private fun youTubeSearch(query: String): List<Intent> {
+        val url = WatchSearchUrls.youTube(query)
+        return listOf(view(url, StoredShortcuts.YOUTUBE_PACKAGE), view(url, null))
+    }
 
     private fun deezer(context: Context, appUrl: String, webUrl: String): List<Intent?> = listOf(
         view(appUrl, StoredShortcuts.DEEZER_PACKAGE),
@@ -148,11 +152,14 @@ internal object WatchRemoteHandler {
                 return resultsReply(request, results)
             }
             RemoteCommand.GetScreen -> {
+                // In a small window, YouTube is not where the watch is going to look.
+                if (!YouTubeScreen.isInFront && Settings.canDrawOverlays(context)) open(context, request)
                 val screen = screenOf(context) ?: return RemoteReply(request.requestId, RemoteStatus.ERROR)
                 return RemoteReply(request.requestId, RemoteStatus.SCREEN, screen = screen)
             }
-            is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer,
-            is RemoteCommand.OpenShortcut, is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit
+            is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
+            is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer, is RemoteCommand.OpenShortcut,
+            is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit
         }
         if (RemoteIntents.forCommand(context, request.command).isEmpty()) {
             return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)

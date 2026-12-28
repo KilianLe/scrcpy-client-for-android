@@ -109,7 +109,7 @@ object CatalogueAnswers {
             id = row.child("id")?.text("videoId"),
             title = snippet.text("title")?.let(::unescape),
             subtitle = snippet.text("channelTitle")?.let(::unescape).orEmpty(),
-            pictureUrl = snippet.child("thumbnails")?.child("default")?.text("url"),
+            pictureUrl = snippet.child("thumbnails")?.let { it.child("medium") ?: it.child("default") }?.text("url"),
         )
     }
 

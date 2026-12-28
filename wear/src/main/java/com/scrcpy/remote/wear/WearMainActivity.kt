@@ -5,7 +5,6 @@ import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.ScrcpyDeepLinks
 import android.content.Intent
 import android.os.Bundle
-import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -75,6 +74,7 @@ import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.InlineSlider
 import androidx.wear.compose.material.InlineSliderDefaults
 import androidx.wear.compose.material.ListHeader
+import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
@@ -101,7 +101,6 @@ internal sealed interface WearScreen {
 class WearMainActivity : ComponentActivity() {
     private val viewModel: WearMainViewModel by viewModels()
     private val remoteViewModel: WearRemoteViewModel by viewModels()
-    private val wristGuard by lazy { WristGuard(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         LastCrash.watch(this)
@@ -112,7 +111,7 @@ class WearMainActivity : ComponentActivity() {
         if (savedInstanceState == null && !fromRecents) handleRemote(intent)
 
         setContent {
-            WristGuarded(wristGuard) {
+            MaterialTheme {
                 var screen by remember { mutableStateOf<WearScreen>(WearScreen.Remote) }
                 LaunchedEffect(pendingScreen) {
                     screen = pendingScreen ?: return@LaunchedEffect
@@ -174,11 +173,7 @@ class WearMainActivity : ComponentActivity() {
                                     screen = WearScreen.Home
                                 } else if (openingScreen?.isActive != true) {
                                     openingScreen = lifecycleScope.launch {
-                                        val crop = when (view) {
-                                            MirrorView.PHONE -> null
-                                            MirrorView.SUGGESTIONS -> WearMirrorDefaults.APP_CROP
-                                            MirrorView.VIDEO -> remoteViewModel.videoCrop()
-                                        }
+                                        val crop = remoteViewModel.cropFor(view)
                                         launchMirror(
                                             host = last.host,
                                             port = last.port,
@@ -368,23 +363,6 @@ class WearMainActivity : ComponentActivity() {
         setIntent(intent)
         handleIntent(intent)
         handleRemote(intent)
-    }
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        wristGuard.ignores(event) || super.dispatchTouchEvent(event)
-
-    /** The crown. */
-    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        wristGuard.lowered || super.dispatchGenericMotionEvent(event)
-
-    override fun onResume() {
-        super.onResume()
-        wristGuard.start()
-    }
-
-    override fun onPause() {
-        wristGuard.stop()
-        super.onPause()
     }
 
     override fun onStart() {

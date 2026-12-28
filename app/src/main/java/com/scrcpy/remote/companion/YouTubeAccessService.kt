@@ -33,10 +33,10 @@ class YouTubeAccessService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** YouTube's window as it is now, or null when it is not on the screen. */
+    /** YouTube's window as it is now, or null when it is not on the screen or only in a small window. */
     internal fun youTubeWindow(): AccessibilityNodeInfo? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
-        return windows.firstNotNullOfOrNull { window ->
+        return windows.filterNot { it.isInPictureInPictureMode }.firstNotNullOfOrNull { window ->
             window.root?.takeIf { it.packageName?.toString() == StoredShortcuts.YOUTUBE_PACKAGE }
         }
     }

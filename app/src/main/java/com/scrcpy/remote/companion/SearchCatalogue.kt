@@ -68,6 +68,9 @@ internal object RemoteHttp {
 internal object SearchCatalogue {
     private const val TAG = "SearchCatalogue"
     private const val PICTURE_TIMEOUT_MS = 1_500
+
+    /** They fill the width of the watch, but twelve of them have to fit in one message. */
+    private const val VIDEO_WIDTH = 160
     private const val MAX_PICTURE_BYTES = 64 * 1024
 
     suspend fun deezer(query: String): List<RemoteResult>? = coroutineScope {
@@ -167,10 +170,17 @@ internal object SearchCatalogue {
             RemoteHttp.get(address, maxBytes = MAX_PICTURE_BYTES, timeoutMs = PICTURE_TIMEOUT_MS)
         }?.takeIf { it.ok } ?: return null
         val full = BitmapFactory.decodeByteArray(answer.body, 0, answer.body.size) ?: return null
-        // YouTube's small pictures are 4:3, with black bands above and below the 16:9 video.
+        // YouTube's smallest pictures are 4:3, with black bands above and below the 16:9 video.
         val height = if (kind == ResultKind.VIDEO) minOf(full.height, full.width * 9 / 16) else full.height
         val cropped = Bitmap.createBitmap(full, 0, (full.height - height) / 2, full.width, height)
-        val jpeg = ByteArrayOutputStream().also { cropped.compress(Bitmap.CompressFormat.JPEG, 65, it) }.toByteArray()
-        return Base64.encodeToString(jpeg, Base64.NO_WRAP).takeIf { it.length <= WatchRemoteProtocol.MAX_PICTURE_LENGTH }
+        val small = if (kind == ResultKind.VIDEO && cropped.width > VIDEO_WIDTH) {
+            Bitmap.createScaledBitmap(cropped, VIDEO_WIDTH, VIDEO_WIDTH * 9 / 16, true)
+        } else {
+            cropped
+        }
+        return listOf(65, 50, 35, 20).firstNotNullOfOrNull { quality ->
+            val jpeg = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+            Base64.encodeToString(jpeg, Base64.NO_WRAP).takeIf { it.length <= WatchRemoteProtocol.MAX_PICTURE_LENGTH }
+        }
     }
 }

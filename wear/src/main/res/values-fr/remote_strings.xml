@@ -30,6 +30,7 @@
     <string name="remote_rewind">Reculer</string>
     <string name="remote_search">Rechercher</string>
     <string name="remote_no_results">Aucun résultat</string>
+    <string name="remote_search_on_phone">Voir sur le téléphone</string>
     <string name="remote_artist">Artiste</string>
     <string name="remote_track">Titre</string>
     <string name="remote_album">Album</string>

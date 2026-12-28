@@ -17,7 +17,6 @@ class ConnectionRequest(
     val wmSize: String? = null,
     val videoBitRateKbps: Int? = null,
     val videoCodecOptions: String? = null,
-    val keepDisplayContent: Boolean = false,
     /** The only part of the display to show, as "width:height:x:y" in its natural orientation. */
     val crop: String? = null,
     val customTransport: ((StartupResources, (String) -> Unit) -> ScrcpyByteStreams)? = null,

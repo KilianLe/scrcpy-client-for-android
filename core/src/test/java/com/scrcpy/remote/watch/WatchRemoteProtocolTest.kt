@@ -14,6 +14,7 @@ class WatchRemoteProtocolTest {
     @Test fun everyCommandSurvivesTheTrip() {
         val commands = listOf(
             RemoteCommand.SearchYouTube("recette de crêpes"),
+            RemoteCommand.OpenYouTubeSearch("recette de crêpes"),
             RemoteCommand.SearchWeb("météo à Lyon & \"demain\" ?"),
             RemoteCommand.SearchDeezer("Édith Piaf 🎵"),
             RemoteCommand.OpenShortcut("app_12ab"),

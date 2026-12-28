@@ -248,13 +248,14 @@ internal fun WearResultsScreen(
     onHome: () -> Unit,
     onYouTubeHome: () -> Unit,
     onScreen: () -> Unit,
+    onPhoneSearch: (String) -> Unit,
 ) {
     val suggested = state.items.any { it.result.kind == ResultKind.SUGGESTION }
     RemoteList(onHome) {
         item { ListTitle(state.title) }
         items(state.items) { item ->
-            if (item.result.kind == ResultKind.SUGGESTION) {
-                SuggestionCard(item) { onPick(item) }
+            if (item.result.kind.isVideo) {
+                VideoCard(item) { onPick(item) }
             } else {
                 ResultChip(item, plays = state.artistPage && item.result.kind == ResultKind.ARTIST) { onPick(item) }
             }
@@ -263,6 +264,13 @@ internal fun WearResultsScreen(
             item {
                 val loading = stringResource(R.string.remote_loading)
                 CircularProgressIndicator(Modifier.size(28.dp).semantics { contentDescription = loading })
+            }
+        }
+        if (state.phoneSearch != null) {
+            item {
+                ActionChip(stringResource(R.string.remote_search_on_phone), WearIcons.PhoneAndroid) {
+                    onPhoneSearch(state.phoneSearch)
+                }
             }
         }
         if (suggested) {
@@ -276,9 +284,9 @@ internal fun WearResultsScreen(
     }
 }
 
-/** As in YouTube, a video is recognised by its picture first. */
+/** As in YouTube, a video is recognised by its picture first. Its title tells it from the others, and is whole. */
 @Composable
-private fun SuggestionCard(item: ResultItem, onClick: () -> Unit) {
+private fun VideoCard(item: ResultItem, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -299,8 +307,6 @@ private fun SuggestionCard(item: ResultItem, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp),
             style = MaterialTheme.typography.caption1,
             color = MaterialTheme.colors.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         Text(
             item.result.subtitle,
@@ -332,18 +338,12 @@ private fun ResultChip(item: ResultItem, plays: Boolean, onClick: () -> Unit) {
                 Image(
                     item.picture,
                     contentDescription = null,
-                    modifier = when (result.kind) {
-                        ResultKind.ARTIST -> Modifier.size(32.dp).clip(CircleShape)
-                        ResultKind.VIDEO -> Modifier.size(width = 44.dp, height = 25.dp).clip(RoundedCornerShape(4.dp))
-                        else -> Modifier.size(32.dp).clip(RoundedCornerShape(4.dp))
-                    },
+                    modifier = Modifier.size(32.dp)
+                        .clip(if (result.kind == ResultKind.ARTIST) CircleShape else RoundedCornerShape(4.dp)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                Icon(
-                    if (result.kind == ResultKind.VIDEO) Icons.Default.PlayArrow else WearIcons.MusicNote,
-                    contentDescription = null,
-                )
+                Icon(WearIcons.MusicNote, contentDescription = null)
             }
         },
         colors = ChipDefaults.secondaryChipColors(),

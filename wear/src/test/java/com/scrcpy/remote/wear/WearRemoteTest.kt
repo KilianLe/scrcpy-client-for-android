@@ -94,6 +94,11 @@ class WearRemoteTest {
         assertEquals("1:02:07", clock(3_727_000))
     }
 
+    @Test fun thePageLeavesOutTheBottomOfTheScreen() {
+        assertEquals("1080:1440:0:0", WearMirrorDefaults.pageCrop(PhoneScreen(1080, 2400)))
+        assertNull("held sideways", WearMirrorDefaults.pageCrop(PhoneScreen(2400, 1080)))
+    }
+
     @Test fun theVideoIsInTheMiddleOfTheTopOfTheScreen() {
         assertEquals("1080:864:0:0", WearMirrorDefaults.videoCrop(PhoneScreen(1080, 2400)))
         assertNull("held sideways", WearMirrorDefaults.videoCrop(PhoneScreen(2400, 1080)))
@@ -124,16 +129,6 @@ class WearRemoteTest {
         pick.tap(20_000)
         assertFalse(pick.isPicked(video("Aper\u00E7u"), 20_500))
         assertTrue(pick.isPicked(video("Choisie"), 22_000))
-    }
-
-    @Test fun aShortSwingOfTheArmBlocksNothing() {
-        val hanging = Lasting(600)
-        assertFalse(hanging.update(true, 0))
-        assertFalse(hanging.update(true, 500))
-        assertFalse(hanging.update(false, 550))
-        assertFalse(hanging.update(true, 700))
-        assertTrue(hanging.update(true, 1_300))
-        assertFalse(hanging.update(false, 1_301))
     }
 
     @Test fun theClockAlwaysHasFourDigits() {
