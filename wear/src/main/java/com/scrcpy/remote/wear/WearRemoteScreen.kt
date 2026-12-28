@@ -62,7 +62,9 @@ import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.ShortcutKind
+import com.scrcpy.remote.watch.Tickets
 import kotlinx.coroutines.delay
+import java.time.LocalDateTime
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -143,15 +145,19 @@ private fun RemotePage(
     onOpenScreen: (MirrorView) -> Unit,
 ) {
     when (state) {
-        RemoteUiState.Home -> RemoteRing(
-            shortcuts = shortcuts,
-            icons = icons,
-            playing = (media as? MediaView.Playing)?.media?.takeIf { it.playing },
-            onDictate = dictate,
-            onShortcut = { viewModel.openShortcut(it) },
-            onOpenMedia = { viewModel.openMedia() },
-            onOpenScreen = { onOpenScreen(MirrorView.PHONE) },
-        )
+        RemoteUiState.Home -> {
+            val tickets by viewModel.tickets.collectAsState()
+            RemoteRing(
+                shortcuts = shortcuts,
+                icons = icons,
+                playing = (media as? MediaView.Playing)?.media?.takeIf { it.playing },
+                hasTicket = LocalDateTime.now().let { now -> tickets.any { Tickets.isToday(it, now) } },
+                onDictate = dictate,
+                onShortcut = { viewModel.openShortcut(it) },
+                onOpenMedia = { viewModel.openMedia() },
+                onOpenScreen = { onOpenScreen(MirrorView.PHONE) },
+            )
+        }
         is RemoteUiState.App -> AppPage(viewModel, state.shortcut, media, dictate, onOpenScreen)
         // Each list starts from its own top.
         is RemoteUiState.Results -> key(state.page) {
@@ -174,6 +180,16 @@ private fun RemotePage(
         )
         is RemoteUiState.Chapters ->
             WearChaptersScreen(state, onPick = viewModel::playChapter, onHome = viewModel::goHome)
+        RemoteUiState.TicketList -> {
+            val tickets by viewModel.tickets.collectAsState()
+            WearTicketsScreen(
+                tickets,
+                onPick = viewModel::showTicket,
+                onOpenApp = shortcuts.firstOrNull { it.kind == ShortcutKind.SNCF }?.let { { viewModel.openApp(it) } },
+                onHome = viewModel::goHome,
+            )
+        }
+        is RemoteUiState.TicketShown -> WearTicketCodeScreen(state.ticket)
         is RemoteUiState.Confirm -> ConfirmSearch(
             query = state.query,
             logoOf = { kind -> shortcuts.firstOrNull { it.kind == kind }?.let { icons[it.id] } },
@@ -278,6 +294,8 @@ private fun RemoteRing(
     shortcuts: List<RemoteShortcut>,
     icons: Map<String, ImageBitmap>,
     playing: MediaState?,
+    /** For today. */
+    hasTicket: Boolean,
     onDictate: () -> Unit,
     onShortcut: (RemoteShortcut) -> Unit,
     onOpenMedia: () -> Unit,
@@ -297,7 +315,11 @@ private fun RemoteRing(
                 logo = icons[shortcut.id],
                 picture = pictureFor(shortcut.kind),
                 modifier = ringOffset(index, count, radius),
-                halo = if (shortcut.id == playing?.shortcut) RemoteAccent.of(shortcut.kind).text else null,
+                halo = when {
+                    shortcut.id == playing?.shortcut -> RemoteAccent.of(shortcut.kind).text
+                    hasTicket && shortcut.kind == ShortcutKind.SNCF -> RemoteAccent.REMOTE.text
+                    else -> null
+                },
                 onClick = { onShortcut(shortcut) },
             )
         }
@@ -347,7 +369,7 @@ private fun RingButton(
     logo: ImageBitmap?,
     picture: ImageVector?,
     modifier: Modifier,
-    /** Drawn around the app that is playing. */
+    /** Drawn around the app that is playing, and around the one with a ticket for today. */
     halo: Color? = null,
     onClick: () -> Unit,
 ) {

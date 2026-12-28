@@ -126,6 +126,21 @@
             android:label="@string/watch_remote_title"
             android:theme="@style/Theme.ScrcpyRemote" />
 
+        <!-- Puts the code of a ticket on the watch, from a file shared by any app. -->
+        <activity
+            android:name=".ui.TicketActivity"
+            android:exported="true"
+            android:label="@string/ticket_share"
+            android:theme="@style/Theme.ScrcpyRemote">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
+
         <!-- Opens what the watch asked for; invisible, and in a task of its own. -->
         <activity
             android:name=".companion.RemoteLaunchActivity"

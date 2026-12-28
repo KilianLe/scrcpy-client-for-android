@@ -23,6 +23,9 @@ import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.ShortcutKind
+import com.scrcpy.remote.watch.Ticket
+import com.scrcpy.remote.watch.TicketStore
+import com.scrcpy.remote.watch.Tickets
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDateTime
 
 /** What the watch says about a command; [done] ones close by themselves. */
 internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Boolean = false) {
@@ -75,6 +79,7 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.RESULTS,
                 RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
                 RemoteStatus.QUEUE, RemoteStatus.SCREEN, RemoteStatus.CHAPTERS, RemoteStatus.LINK,
+                RemoteStatus.TICKETS,
                 -> FAILED
             }
         }
@@ -110,6 +115,9 @@ internal sealed interface RemoteUiState {
     /** [current]: the one that was playing when the list was asked for, or -1. */
     data class Chapters(val items: List<LyricLine>, val current: Int) : RemoteUiState
 
+    data object TicketList : RemoteUiState
+    data class TicketShown(val ticket: Ticket) : RemoteUiState
+
     /** [phoneSearch]: what was searched, when the phone can show the search itself. */
     data class Result(val message: RemoteMessage, val phoneSearch: String? = null) : RemoteUiState
 }
@@ -127,6 +135,7 @@ internal sealed interface MediaView {
 
 internal class WearRemoteViewModel(application: Application) : AndroidViewModel(application) {
     private val store = WearRemoteStore(application)
+    private val ticketStore = TicketStore(application)
 
     private val _state = MutableStateFlow<RemoteUiState>(RemoteUiState.Home)
     val state: StateFlow<RemoteUiState> = _state.asStateFlow()
@@ -146,6 +155,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     /** Off until asked for, each time the player is opened from the home page. */
     private val _lyricsOn = MutableStateFlow(false)
     val lyricsOn: StateFlow<Boolean> = _lyricsOn.asStateFlow()
+
+    /** Today's and the next ones. */
+    private val _tickets = MutableStateFlow<List<Ticket>>(emptyList())
+    val tickets: StateFlow<List<Ticket>> = _tickets.asStateFlow()
 
     private val _crash = MutableStateFlow(LastCrash.take(application))
 
@@ -182,6 +195,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     fun onVisible() {
         visible = true
+        viewModelScope.launch { loadTickets() }
         refreshShortcuts()
         if (followsMedia(_state.value)) followMedia()
     }
@@ -196,6 +210,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private fun refreshShortcuts() {
         if (refreshJob?.isActive == true) return
         refreshJob = viewModelScope.launch {
+            refreshTickets()
             val shortcutsBefore = store.shortcuts()
             val iconsBefore = store.iconsVersion()
             val reply = ask(RemoteCommand.ListShortcuts) ?: return@launch
@@ -212,6 +227,17 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                 TileService.getUpdater(getApplication<Application>()).requestUpdate(RemoteTileService::class.java)
             }
         }
+    }
+
+    private suspend fun loadTickets() {
+        _tickets.value = Tickets.toCome(withContext(Dispatchers.IO) { ticketStore.load() }, LocalDateTime.now())
+    }
+
+    /** The phone sends them when they change, but the watch may have been out of its reach. */
+    private suspend fun refreshTickets() {
+        val reply = ask(RemoteCommand.ListTickets)?.takeIf { it.status == RemoteStatus.TICKETS } ?: return
+        withContext(Dispatchers.IO) { ticketStore.save(reply.tickets) }
+        loadTickets()
     }
 
     private suspend fun ask(command: RemoteCommand): RemoteReply? =
@@ -293,6 +319,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     /** Apps with something to offer here, or that are playing, have a page; the others open on the phone at once. */
     fun openShortcut(shortcut: RemoteShortcut) {
+        if (shortcut.kind == ShortcutKind.SNCF) {
+            openTickets()
+            return
+        }
         val playing = (_media.value as? MediaView.Playing)?.media?.shortcut == shortcut.id
         if (playing || shortcut.kind in kindsWithPage) {
             openMedia(shortcut)
@@ -309,6 +339,24 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         keepPage()
         openingUntil = 0L
         moveTo(RemoteUiState.App(shortcut))
+    }
+
+    /** On the platform there is no time to choose: the only ticket of the day opens at once. */
+    private fun openTickets() {
+        keepPage()
+        val now = LocalDateTime.now()
+        val today = _tickets.value.filter { Tickets.isToday(it, now) }
+        if (today.size == 1) {
+            pages.addLast(RemoteUiState.TicketList)
+            moveTo(RemoteUiState.TicketShown(today.single()))
+        } else {
+            moveTo(RemoteUiState.TicketList)
+        }
+    }
+
+    fun showTicket(ticket: Ticket) {
+        keepPage()
+        moveTo(RemoteUiState.TicketShown(ticket))
     }
 
     fun openMoods() {

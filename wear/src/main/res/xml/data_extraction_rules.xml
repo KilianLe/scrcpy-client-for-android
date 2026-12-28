@@ -2,11 +2,13 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="adb/" />
+        <exclude domain="file" path="tickets/" />
         <exclude domain="sharedpref" path="scrcpy_remote.xml" />
         <exclude domain="sharedpref" path="wear_mirror_prefs.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="adb/" />
+        <exclude domain="file" path="tickets/" />
         <exclude domain="sharedpref" path="scrcpy_remote.xml" />
         <exclude domain="sharedpref" path="wear_mirror_prefs.xml" />
     </device-transfer>

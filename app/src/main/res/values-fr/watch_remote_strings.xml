@@ -42,4 +42,25 @@
     <string name="watch_remote_link_waiting">Presque fini : ouvrez une fois l\'écran du téléphone depuis la montre.</string>
     <string name="watch_remote_link_on">Activé</string>
     <string name="watch_remote_link_stop">Désactiver</string>
+    <string name="ticket_section">Billets</string>
+    <string name="ticket_card_text">Gardez les codes de vos billets de train sur la montre, même sans le téléphone.</string>
+    <string name="ticket_open">Mes billets</string>
+    <string name="ticket_share">Billet sur la montre</string>
+    <string name="ticket_title">Billets sur la montre</string>
+    <string name="ticket_how">Dans SNCF Connect ou dans vos e-mails, ouvrez le billet, partagez son PDF ou une capture d\'écran où l\'on voit tout le code, puis choisissez « Billet sur la montre ». Vous pouvez aussi choisir un fichier ici. Tout est lu sur ce téléphone.</string>
+    <string name="ticket_choose">Choisir un PDF ou une image</string>
+    <string name="ticket_reading">Recherche du code</string>
+    <string name="ticket_unreadable">Ce fichier est illisible.</string>
+    <string name="ticket_no_code">Aucun code trouvé. Réessayez avec le PDF, ou avec une capture d\'écran où le code est entier et bien grand.</string>
+    <string name="ticket_name">Trajet</string>
+    <string name="ticket_detail">Voiture, place, train</string>
+    <string name="ticket_day">Jour</string>
+    <string name="ticket_time">Heure</string>
+    <string name="ticket_save">Mettre sur la montre</string>
+    <string name="ticket_sent">Le billet est sur la montre.</string>
+    <string name="ticket_sent_later">Enregistré. La montre recevra le changement à la prochaine ouverture de son appli.</string>
+    <string name="ticket_keep_original">Gardez le billet d\'origine à portée de main : un billet échangé a un autre code, et seul l\'original est sûrement accepté au contrôle.</string>
+    <string name="ticket_place">Voiture %1$s, place %2$s</string>
+    <string name="ticket_train">Train %1$s</string>
+    <string name="ticket_class">Classe %1$s</string>
 </resources>

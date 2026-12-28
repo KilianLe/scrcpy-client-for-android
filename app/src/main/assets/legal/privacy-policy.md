@@ -1,6 +1,6 @@
 # Privacy policy for {{APP}}
 
-Last updated: 9 October 2026
+Last updated: 28 December 2026
 
 {{APP}} is published by {{DEVELOPER}}. It shows the screen of another Android device that you own or are allowed to use, lets you control it, and moves files and text between the two. This policy explains what the app handles, where that information goes, and how to contact the developer: {{CONTACT}}.
 
@@ -28,6 +28,8 @@ Connections made through wireless debugging on Android 11 and newer are encrypte
 - **The app's ADB identity.** The first time you connect, the app creates a key pair that identifies this phone to your devices. The private key never leaves the app's storage and is never included in a backup. Devices you approve keep the public key until you revoke the approval in their Developer options.
 - **Pairing codes.** A wireless debugging pairing code is used once, to pair, and is not kept.
 - **Finding devices.** To find a device's wireless debugging port, the app can look for ADB services advertised on your local network. It does not scan the internet.
+- **Voice remote (optional).** When you use the voice remote, what you dictate goes from the watch to this phone over Wear OS, and this phone sends it to the service you chose: YouTube, Deezer or your web browser. Lyrics, when you turn them on, are looked up on lrclib.net by title and artist. The YouTube key you may enter stays on this phone.
+- **Tickets (optional).** A file you share to put a ticket on the watch is read on this phone and not kept. Only the code, the journey, the day, the time and the seat are, on this phone and on the watch, until you remove them or a week after the journey. They are never sent anywhere else and never included in a backup.
 - **Profile backups.** If you export your saved devices, the app writes a file to a place you choose. The file includes device names and addresses but no keys, and it is not encrypted, so keep it somewhere private.
 
 ## What the app does not do

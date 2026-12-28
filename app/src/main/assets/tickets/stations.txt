@@ -1,0 +1,4627 @@
+BEABCAntwerpen-Centraal
+BEANCAntwerpen
+BEBMIBruxelles-Midi
+BEBRUBruxelles
+BEFAALiège
+BELGGLiège-Guillemins
+CHAANLa-Chaux-de-Fonds
+CHACERenens VD
+CHAEPLeuk
+CHAGAMartigny
+CHAGLVallorbe
+CHAJDZürich HB
+CHAJFLausanne
+CHAJPBasel SBB
+CHAMPGenève-Champel
+CHAMQGenève Eaux-Vives
+CHBRNBern Hbf
+CHGVAGenève
+CHIKWInterlaken West
+CHQNCNeuchâtel
+CHSIRSion
+CHZAABrig
+CHZDCAigle
+CHZDKBiel/Bienne
+CHZDWDelémont
+CHZJPMontreux
+CHZJUOlten
+CHZLBVisp
+CHZRHZürich
+CHZTGInterlaken Ost
+DEAAHAachen
+DEAGBAugsburg Hbf
+DEANLLahr (Schwarzw)
+DEAPPAppenweier
+DEAQEMüllheim (Baden)
+DEAQHKehl
+DEBDUEmmendingen
+DEBDYAachen Hbf
+DEBECDüsseldorf Hbf
+DEBEFMannheim
+DEBEGMünchen Hbf
+DECGNKöln
+DEDTMDortmund Hbf
+DEDUFDüsseldorf Flughafen
+DEDUIDuisburg Hbf
+DEERFErfurt Hbf
+DEESSEssen Hbf
+DEFFFFrankfurt (M) Flughafen Fernbf
+DEFGBFreiburg (Breisgau) Hbf
+DEFRAFrankfurt (Main)
+DEFRHFrankfurt (Main) Hbf
+DEFRSFrankfurt (Main) Süd
+DEHBFBerlin Hbf
+DEKLSKarlsruhe
+DEKLTKaiserslautern Hbf
+DEKOHKöln Hbf
+DEKOKKork
+DELEGLegelshurst
+DEMHGMannheim Hbf
+DEPRLPerl
+DEQKAKarlsruhe Hbf
+DEQULUlm Hbf
+DERSHRingsheim/Europa-Park
+DESBKSaarbrücken Hbf
+DESGTStuttgart Hbf
+DEZCCBaden-Baden
+DEZHZHalle (Saale) Hbf
+DEZPAOffenburg
+DEZQFTrier Hbf
+ESAAEAlbacete-Los Llanos
+ESAEHIrún
+ESAGKCanfranc
+ESAGMPortbou
+ESAGNSevilla Santa Justa
+ESAGPMálaga-María Zambrano
+ESAIASegovia Guiomar
+ESAJBElche
+ESALCAlacant-Terminal
+ESBAAValencia Joaquín Sorolla
+ESBADCuenca Fernando Zobel
+ESBCNBarcelona
+ESBSTBarcelona Sants
+ESBTOBarcelona Estació de França
+ESFIGFigueras (Figueres)
+ESFIRFigueres – Vilafant
+ESFRSFigueres
+ESGROGirona
+ESMADMadrid
+ESMATMadrid Atocha
+ESMCHMadrid-Chamartín-Clara Campoamor
+ESMJVMurcia
+ESODBCordoba
+ESTAACamp Tarragona
+ESTRATarragona
+ESVLDValladolid
+ESZAAZaragoza Delicias
+FRAAAChâteau-Arnoux – St-Auban
+FRAABDigne-les-Bains
+FRAACLa Crau
+FRAADAire-sur-l’Adour
+FRAAECagnes-sur-Mer
+FRAAJMandelieu-la-Napoule
+FRAAQDecazeville
+FRAASSt-Sever Calvados
+FRAATVire
+FRAAWUzerche
+FRABADijon Ville
+FRABDPontrieux
+FRABEAuboué
+FRABFPérigueux
+FRABGBesançon Viotte
+FRABJConcarneau
+FRABMAboncourt
+FRABNAiton – Bourgneuf
+FRABPColomiers
+FRABQLabège
+FRABRAzay-le-Rideau Mairie
+FRABSAlbas
+FRABTAbancourt
+FRABVLunel
+FRABZMoirans
+FRACAArc-et-Senans
+FRACCAccolay
+FRACEDole Ville
+FRACGDax
+FRACJRezé
+FRACKCherbourg
+FRACLAngers St-Laud
+FRACNSaumur
+FRACQReims
+FRACRLaval
+FRACSAccous
+FRACTAchiet
+FRACULouverné
+FRACWMayenne
+FRADAArnage
+FRADBCarnac
+FRADCSt-Pierre-Quiberon
+FRADEMetz
+FRADGSarreguemines
+FRADIDunkerque
+FRADJLille-Flandres
+FRADKHaubourdin
+FRADMTourcoing
+FRADNNomain
+FRADOCroix
+FRADPRoubaix
+FRADSBellegarde-sur-Valserine
+FRADVBriouze
+FRAEACalais Ville
+FRAEBBoulogne-sur-Mer Ville
+FRAECAllenc
+FRAEEPau
+FRAEFHendaye
+FRAEGStrasbourg
+FRAEHMertzwiller
+FRAEJColmar
+FRAEKMulhouse
+FRAELSt-Louis (Haut Rhin)
+FRAEMThann
+FRAEOGivors Canal
+FRAESAvignon Centre
+FRAETLe Mans
+FRAEVJoué-lès-Tours Berthelot
+FRAEXEu
+FRAEYAlleyras
+FRAEZLe Havre
+FRAFAHarfleur
+FRAFBMontivilliers
+FRAFDDieppe
+FRAFEFontainebleau – Avon
+FRAFHBellegarde-sur-Valserine Lycée Musinens
+FRAFIPéronne
+FRAFJAlbi Ville
+FRAFKOrléans Centre
+FRAFMVendôme
+FRAFNFréjus
+FRAFQFontenay-le-Comte
+FRAFRAcheux-Franleu
+FRAFSSt-Hilaire-de-Riez
+FRAFTLa Clayette – Baudemont
+FRAFWTours
+FRAFXCambrai
+FRAGBAiguebelle
+FRAGFAgen
+FRAGJErvy-le-Châtel Halles
+FRAGKFays-la-Chapelle
+FRAGOAgonac
+FRAGQLimoges Bénédictins
+FRAGRModane
+FRAGSAgos
+FRAGTArgenton-sur-Creuse
+FRAGURoye
+FRAGYAgay
+FRAHBVersailles
+FRAHCVilleneuve-au-Chemin
+FRAHYSalvagnac
+FRAICMaussac
+FRAIEAix-en-Provence TGV
+FRAIGMoustéru
+FRAILAillevillers
+FRAINAilly-sur-Noye
+FRAISAilly-sur-Somme
+FRAIYAiserey
+FRAJSVicq-sur-Breuilh
+FRAJUSt-Hilaire-Bonneval
+FRAJYAzay-sur-Indre
+FRALBAlet-les-Bains
+FRALCAllassac
+FRALEAlbens
+FRALMAix la Marsalouse
+FRALVMerten
+FRALXLa Ferté-Milon
+FRALYNeuilly-St-Front
+FRALZOulchy-Breny
+FRAMAAlbi Madeleine
+FRAMBAmbérieu
+FRAMHAuxon Église
+FRAMNMagnac Bourg
+FRAMOAigues-Mortes
+FRAMPMeuzac
+FRAMVOrville
+FRANCVernois-sur-Mance
+FRANDAndelot
+FRANEAngers
+FRANFBlondefontaine
+FRANGAngoulême
+FRANHRaincourt
+FRANIGévigney
+FRANJBaulay
+FRANKAmoncourt
+FRANLChaux-les-Port
+FRANMCharmoille
+FRANNPusey
+FRANOMartigny-les-Gerbonvaux
+FRANPAutreville
+FRANSHestroff
+FRANTVaudreching
+FRANUAlzing
+FRAOAMontigny-sur-Chiers
+FRAOBLexy
+FRAOHHertzing
+FRAOIBébing
+FRAONAiguillon
+FRAOPBouilly
+FRAOQChamoy
+FRAORJeugny
+FRAOSMontigny-les-Monts
+FRAOUSt-Jean-de-Bonneval
+FRAOVSt-Phal Monument aux morts
+FRAOWVillery
+FRAOXNeuvy-Sautour RN
+FRAPASt-Lyé
+FRAPBPayns
+FRAPCSavières
+FRAPDSt-Mesmin
+FRAPEVallant-St-Georges
+FRAPGChâtres
+FRAPHMaizières-La Grande-Paroisse
+FRAPIRomilly-sur-Seine
+FRAPLMarnay-sur-Seine
+FRAPMNogent-sur-Seine
+FRAPSAigueperse
+FRAPUVendeuvre
+FRAPXBar-sur-Aube
+FRAQVSt-Florentin Hôtel de Ville
+FRAQWLaroche-Migennes Hôtel Terminus
+FRARBFoug
+FRARCFontenoy-sur-Moselle
+FRARDLiverdun
+FRAREChampigneulles
+FRARFLaneuveville-devant-Nancy
+FRARGArgèles-Gazost
+FRARHArches
+FRARIVarangéville – St-Nicolas
+FRARJDombasle-sur-Meurthe
+FRARKRosières-aux-Salines
+FRARMArgelès-sur-Mer
+FRARREinvaux
+FRARSBayon
+FRARTArgentan
+FRARVArvant
+FRARYSoulosse
+FRASCAscq
+FRASGAuxerre-St-Gervais
+FRASHAspres-sur-Buëch
+FRASISt-Clément-Laronxe
+FRASJChenevières
+FRASKMénil-Flin
+FRASLAzerailles
+FRASMBaccarat
+FRASNBertrichamps
+FRASOThiaville
+FRASQHoudemont
+FRASRLudres
+FRASSMessein
+FRASTNeuves-Maisons
+FRASUPont-St-Vincent
+FRASVAixe-sur-Vienne
+FRASXBainville
+FRATAPierreville
+FRATBPulligny – Autrey
+FRATCCeintrey
+FRATETantonville
+FRATFVézelise
+FRATHPraye-sous-Vaudémont
+FRATJDiarville
+FRATPBlenod-les-Toul
+FRATQBulligny – Crézilles
+FRATRBarisey-la-Côte
+FRATSPompey
+FRATTMarbache
+FRATUBelleville
+FRATVDieulouard
+FRATWPont-à-Mousson
+FRAUHAuch
+FRAUJVitrey – Vernois
+FRAUKBarges
+FRAUPBologne
+FRAUQVignory
+FRAURAurillac
+FRAUSFroncles
+FRAUTGudmont
+FRAUUDonjeux
+FRAVGAvignon TGV
+FRAVIAvail
+FRAVMChâtillon-sur-Seine
+FRAVNAvignon
+FRAVRAguilcourt – Variscourt
+FRAVUVaux-sous-Aubigny
+FRAVWSelongey
+FRAWANeuvelle-lès-Champlitte
+FRAWCChargey-les-Gray
+FRAWETil-Châtel
+FRAWIVraincourt-Viéville
+FRAWPLeffond
+FRAWVLe Martoulet
+FRAXBÉcuelle
+FRAXHBeausoleil
+FRAXMDocelles – Cheniménil
+FRAXNLépanges
+FRAXOCharmes
+FRAXPVincey
+FRAXQChâtel – Nomexy
+FRAXRIgney
+FRAXSThaon
+FRAXUXertigny
+FRAXWBains-les-Bains
+FRAXXLaveline-devant-Bruyères
+FRAXZBiffontaine
+FRAYACorcieux – Vanémont
+FRAYCMirecourt
+FRAYGContrexéville
+FRAYHMartigny-les-Bains
+FRAYILamarche
+FRAYJRozières-sur-Mouzon
+FRAYLProvenchères-sur-Fave
+FRAYPColroy – Lubine
+FRAYRPouxeux
+FRAYSÉloyes
+FRAYUVecoux
+FRAYVSt-Léonard
+FRAYXRupt-sur-Moselle
+FRAYYFerdrupt
+FRAYZRamonchamp
+FRAZALe Thillot
+FRAZBFresse
+FRAZCSt-Maurice-sur-Moselle
+FRAZHRaon-l’Étape
+FRAZIVagney
+FRAZJÉtival-Clairefontaine
+FRAZKZainvillers
+FRAZLThiéfosse
+FRAZMSaulxures-sur-Moselotte
+FRAZNSt-Michel-sur-Meurthe
+FRAZOCornimont
+FRBANBagnoles-de-l’Orne Office de Tourisme
+FRBAWSt-Nabord
+FRBAXHielle – Rupt
+FRBAYMaxonchamp
+FRBAZDommartin
+FRBBVMontbré
+FRBBWTrois-Puits
+FRBBXReims Maison Blanche
+FRBBYMuizon
+FRBBZJonchery-sur-Vesle
+FRBCABreuil-Romain
+FRBCBFismes
+FRBCCBazoches
+FRBCDMont-Notre-Dame
+FRBCEFère-en-Tardenois
+FRBCGDormans
+FRBCHBrassac-les-Mines – Ste-Florine Lycée Rabelais
+FRBCJAÿ
+FRBCKAvenay
+FRBCLGermaine
+FRBCMRilly-la-Montagne
+FRBCNSte-Florine Lycée Claude Favard
+FRBCOVal-de-Vesle
+FRBCPPrunay
+FRBCQSillery
+FRBCRSept-Saulx
+FRBCTCourcy-Brimont
+FRBCULoivre
+FRBCVGuignicourt
+FRBCWAmifontaine
+FRBCXSt-Erme
+FRBCYCoucy-lès-Eppes
+FRBCZNouzonville
+FRBDAJoigny-sur-Meuse
+FRBDBBogny-sur-Meuse
+FRBDCMonthermé
+FRBDDDeville
+FRBDELaifour
+FRBDFRevin
+FRBDGFumay
+FRBDHHaybes
+FRBDIVireux-Molhain
+FRBDJAubrives
+FRBDKGivet
+FRBDOLumes
+FRBDPNouvion-sur-Meuse
+FRBDQVrigne-Meuse
+FRBDRDonchery
+FRBDSAmagne – Lucquy
+FRBDTRethel
+FRBDUPont-Maugis
+FRBDVBazeilles
+FRBDWDouzy
+FRBDXPouru-St-Rémy
+FRBDYSachy
+FRBDZCarignan
+FRBEBBlagny
+FRBECLinay
+FRBEDMargut Fromy
+FRBELBeauchastel
+FRBEMRemilly-Aillicourt
+FRBENBénestroff
+FRBEOBagnoles-de-l’Orne
+FRBEPAnchamps
+FRBEQFépin
+FRBESBrest
+FRBFBWadelincourt
+FRBFCLa Ferté-sur-Chiers
+FRBFOVitry-le-François
+FRBFVMourmelon-le-Petit
+FRBFXBouy
+FRBGASt-Âme
+FRBGBSt-Âme – Le Syndicat
+FRBGJSt-Dizier
+FRBGKRevigny
+FRBGLNançois-Tronville
+FRBGMFronville
+FRBGNJoinville
+FRBGPCurel
+FRBGQChevillon
+FRBGRBayard
+FRBGSEurville
+FRBGVBantzenheim
+FRBGWVilliers-en-Lieu
+FRBGZBussang
+FRBHACommercy
+FRBHNBerthelming
+FRBHTBouin
+FRBHXClermont-en-Argonne
+FRBHYÉtain
+FRBIHSt-Louis La-Chaussée
+FRBIKFlaxlanden
+FRBILBeillant
+FRBINTagolsheim
+FRBIOWalheim
+FRBIQBiarritz
+FRBISGraffenwald
+FRBIUColmar Mésanges
+FRBIVColmar St-Joseph
+FRBIWSt-Gilles
+FRBJAMulhouse – Dornach
+FRBJBRixheim
+FRBJCHabsheim
+FRBJESierentz
+FRBJFBartenheim
+FRBJGZillisheim
+FRBJHIllfurth
+FRBJIAltkirch
+FRBJJDannemarie
+FRBJPHerrlisheim-près-Colmar
+FRBJQRouffach
+FRBJRLogelbach
+FRBJSTurckheim
+FRBJTWalbach
+FRBJUWihr-au-Val – Soultzbach
+FRBJVGunsbach – Griesbach
+FRBJWRanspach
+FRBJXCernay
+FRBKKLuttenbach-près-Munster
+FRBKLVieux-Thann
+FRBKMThann
+FRBKNBitschwiller
+FRBKOWiller-sur-Thur
+FRBKPMoosch
+FRBKQSt-Amarin
+FRBKRWesserling
+FRBKSFellering
+FRBKTOderen
+FRBKUKruth
+FRBKVBreitenbach
+FRBKYStaffelfelden
+FRBKZBollwiller
+FRBLARaedersheim
+FRBLBMerxheim
+FRBLCMuhlbach-sur-Munster
+FRBLFMetzéral
+FRBLIThann – St-Jacques
+FRBLLBas-Evette
+FRBLOBort-les-Orgues
+FRBLPTrois-Chênes
+FRBLRPetit-Croix
+FRBLSMontreux-Vieux
+FRBLVBlainville – Damelevières
+FRBLYHéricourt
+FRBLZVoujeaucourt
+FRBMABourg-Madame
+FRBMBColombier-Fontaine
+FRBMDL’Isle-sur-le-Doubs
+FRBMGClerval
+FRBMIBienville
+FRBMKPort-sur-Saône
+FRBMNLa-Croix-St-Bonnet
+FRBMOGrattery
+FRBMPNoidans-lès-Vesoul
+FRBMTMontureux-lès-Baulay
+FRBMURonchamp
+FRBMVChampagney
+FRBMWJussey
+FRBMXMasseret Ville
+FRBMYBarberey Route de Méry
+FRBNGBéning
+FRBNJLuxeuil-les-Bains
+FRBNNLoupershouse
+FRBNOWalygator Parc
+FRBNPMaizières-lès-Metz
+FRBNRUckange
+FRBNTHayange
+FRBNUAubusson Gare Routière
+FRBNVMetzeresche
+FRBNWYutz
+FRBNXKuntzig
+FRBNYDistroff
+FRBNZMetzervisse
+FRBOAKédange
+FRBOBHombourg-Budange
+FRBOEBoé
+FRBOGAnzeling
+FRBOHFreistroff
+FRBOIRemelfang
+FRBOJBordeaux St-Jean
+FRBOLBasse-Ham
+FRBOMKoenigsmacker
+FRBONMalling
+FRBOOSierck-les-Bains
+FRBOPApach
+FRBOQHomécourt
+FRBORBelfort-Ville
+FRBOSJœuf
+FRBOTMoyeuvre-Grande
+FRBOUBourges
+FRBOVBoves
+FRBOWRombas – Clouange
+FRBOXGandrange – Amnéville
+FRBPABettembourg Frontière
+FRBPDWoippy
+FRBPGLucy
+FRBPHChenois
+FRBPIHolacourt
+FRBPJArraincourt
+FRBPLRacrange
+FRBPMBermering
+FRBPNMarimont-lès-Bénestroff
+FRBPOPeltre
+FRBPPCourcelles-sur-Nied
+FRBPQSanry-sur-Nied
+FRBPRBaudrecourt
+FRBPSLesse
+FRBPTBrulange
+FRBPVMorhange
+FRBPYArs-sur-Moselle
+FRBPZAncy-sur-Moselle
+FRBQAPagny-sur-Moselle
+FRBQBVandières
+FRBQGBaud
+FRBQJBaroncourt
+FRBQLHatrize
+FRBQMValleroy – Moineville
+FRBQSBreteuil RN
+FRBQTForbach
+FRBQYBeaupuy
+FRBQZBourges Gare Routière
+FRBRABaronville
+FRBRBVahl-les-Bénestroff
+FRBRCHargarten – Falck
+FRBRDTeterchen
+FRBREBrettnach
+FRBRFBouzonville
+FRBRIHombourg-Haut
+FRBRJSt-Avold
+FRBRKTeting
+FRBRLFaulquemont
+FRBRNHerny
+FRBRRBreil-sur-Roya
+FRBRSBressuire
+FRBRVTheding
+FRBRWFarébersviller
+FRBRXFarschviller
+FRBRYDiebling
+FRBRZHundling
+FRBSABar-sur-Aube Hôtel de Ville
+FRBSBMetzing
+FRBSCIppling
+FRBSFWelferding
+FRBSGRémelfing
+FRBSHSarreinsming
+FRBSIZetting
+FRBSJWittring
+FRBSKHerbitzheim
+FRBSSBoussens
+FRBSTAbrest – Les Dollots
+FRBSVWoelfling-lès-Sarreguemines
+FRBSWRohrbach-lès-Bitche
+FRBSXPetit-Réderching
+FRBSYBusigny
+FRBTBBréauté – Beuzeville
+FRBTCBitche
+FRBTDBitche Camp
+FRBTHEbring
+FRBTIMontmédy
+FRBTLAudun-le-Roman
+FRBTNRéhon
+FRBTOCons-la-Grandville
+FRBTPLa Roche-sous-Montigny
+FRBTQViviers-sur-Chiers
+FRBTUGros-Rederching
+FRBTVDestry
+FRBUBMundolsheim
+FRBUCBusseau-sur-Creuse
+FRBUDStephansfeld
+FRBUEBueil
+FRBUFBrumath
+FRBUGSchwindratzheim
+FRBUHHochfelden
+FRBUIWilwisheim
+FRBUJDettwiller
+FRBUKStrasbourg Roethig
+FRBUNGraffenstaden
+FRBUOGeispolsheim
+FRBUPFegersheim – Lipsheim
+FRBUQLimersheim
+FRBURBischheim
+FRBUSBeuvrages
+FRBUTLa Wantzenau
+FRBUUKilstett
+FRBUVGambsheim
+FRBUWHerrlisheim
+FRBUXDrusenheim
+FRBUYBruyères
+FRBUZBuzy-en-Béarn
+FRBVABeauvais
+FRBVBSessenheim
+FRBVCRountzenheim
+FRBVDRoeschwoog
+FRBVEBrive-la-Gaillarde
+FRBVFRoppenheim
+FRBVHSeltz
+FRBVIMunchhausen
+FRBVJMothern
+FRBVKLauterbourg
+FRBVYMertzwiller
+FRBWAGundershoffen
+FRBWCReichshoffen Ville
+FRBWDNiederbronn
+FRBWFBannstein
+FRBWHWalbourg
+FRBWIHoelschloch
+FRBWJSoultz-sous-Forêts
+FRBWKHoffen
+FRBWLHunspach
+FRBWMRiedseltz
+FRBWNWissembourg
+FRBWPMarienthal
+FRBWQBischwiller
+FRBWRKurtzenhouse
+FRBWSWeyersheim
+FRBWTHoerdt
+FRBWUBretenoux – Biars
+FRBWWBourges Aéroport
+FRBWXSt-Lactensin – Tesseau
+FRBWYWimmenau
+FRBWZIngwiller
+FRBXBBretenoux – Biars
+FRBXCEttendorf
+FRBXETauxigny
+FRBXHNiedermodern
+FRBXIEbersheim
+FRBXJKogenheim
+FRBXKBenfeld
+FRBXLMatzenheim
+FRBXMErstein
+FRBXNScherwiller
+FRBXODambach-la-Ville
+FRBXPEpfig
+FRBXQEichhoffen
+FRBXRBarr
+FRBXSGertwiller
+FRBXTGoxwiller
+FRBXUObernai
+FRBXVBischoffsheim
+FRBXXRosheim
+FRBXYDorlisheim
+FRBYKLingolsheim
+FRBYMEntzheim Aéroport
+FRBYNDuppigheim
+FRBYODuttlenheim
+FRBYPDachstein
+FRBYQMutzig
+FRBYRGresswiller
+FRBYSHeiligenberg – Mollkirch
+FRBYTUrmatt
+FRBYUMullerhof
+FRBYVLutzelhouse
+FRBYWWisches
+FRBYXBayeux
+FRBYYRuss – Hersbach
+FRBYZSchirmeck – La Broque
+FRBZARothau
+FRBZBFouday
+FRBZCSt-Blaise-la-Roche – Poutay
+FRBZDSaulxures
+FRBZEBourg-Bruche
+FRBZFSaales
+FRBZMRéding
+FRBZNLe Breuil-sur-Couze Salle des Fêtes
+FRBZOIgney – Avricourt
+FRBZPNouvel-Avricourt
+FRBZQRechicourt-le-Château
+FRBZRBéziers
+FRBZSGondrexange
+FRBZTHeming
+FRBZVLutzelbourg
+FRBZXBalazuc RD
+FRCAAChâteau-Arnoux – St-Auban
+FRCAFCutting
+FRCAGDomnon-les-Dieuze
+FRCAHBassing
+FRCAINebing
+FRCAJLoudrefing
+FRCAKMittersheim
+FRCAZSarre-Union
+FRCBASchopperten
+FRCBBKeskastel
+FRCBCOermingen
+FRCBFDiemeringen
+FRCBGTieffenbach – Struth
+FRCBMChambourg Chopin
+FRCBOEycheil
+FRCBTErce
+FRCBUAulus-les-Bains
+FRCBVLatrape
+FRCBYAlaï
+FRCBZCravant-Bazarnes
+FRCCBLamure-sur-Azergues
+FRCCCSorèze
+FRCCFCarcassonne
+FRCCGBalsièges
+FRCCYCulmont-Chalindrey
+FRCDCCapdenac
+FRCDGAéroport Paris Roissy Charles de Gaulle CDG
+FRCDKCoudekerque-Branche
+FRCDLChâteau-du-Loir
+FRCDSDammartin – Juilly – St-Mard
+FRCDTLe Plessis-Belleville
+FRCDUNanteuil-le-Haudouin
+FRCDVOrmoy-Villers
+FRCDWCrépy-en-Valois
+FRCDXVaumoise
+FRCDZVillers-Cotterêts
+FRCEALongpont
+FRCEBVierzy
+FRCEDCrouy
+FRCEEMargival
+FRCEFJaux
+FRCEMEsches
+FRCEQCannes
+FRCESSt-Jean-le-Centenier
+FRCETCholet
+FRCEVLongueil-Annel
+FRCEYCorcy
+FRCFEClermont-Ferrand
+FRCFJConflans – Jarny
+FRCFQLaigneville
+FRCFRCaen
+FRCFSLiancourt-Rantigny
+FRCFYOrry-la-Ville – Coye
+FRCGALongueil-Ste-Marie
+FRCGBChevrières
+FRCGCPont-Ste-Maxence
+FRCGERieux-Angicourt
+FRCGGVillers-St-Paul
+FRCGYChagny
+FRCHCMontataire
+FRCHKBornel – Belle-Église
+FRCHLChaulnes
+FRCHMChambly
+FRCHNLe Meux-la-Croix-St-Ouen
+FRCHOThourotte
+FRCHQRibécourt
+FRCHRChâteauroux
+FRCHSOurscamps
+FRCHTNoyon
+FRCHXAvilly – St-Léonard
+FRCHYPlainval
+FRCHZDomfront Domélien
+FRCIDCroix-l’Allumette
+FRCIEBergues
+FRCIFEsquelbecq
+FRCIGArnèke
+FRCIHCassel
+FRCIJGravelines
+FRCIKBourbourg
+FRCILGrande-Synthe
+FRCIOPont-d’Ardres
+FRCIPAudruicq
+FRCIQWatten-Éperlecques
+FRCIRRenescure
+FRCISEbblinghem
+FRCJAHellemmes
+FRCJBLoos-les-Lille
+FRCJCSteenwerck
+FRCJDBailleul
+FRCJEStrazeele
+FRCJFWambrechies
+FRCJGQuesnoy-sur-Deûle
+FRCJHComines
+FRCJIPérenchies
+FRCJQSantes
+FRCJRWavrin
+FRCJSLa Fontaine
+FRCJWPhalempin
+FRCJXWattignies
+FRCJYRonchin
+FRCJZRosult
+FRCKALandas
+FRCKBChomérac
+FRCKCNomain
+FRCKETempleuve
+FRCKFFretin
+FRCKHCroix – Wasquehal
+FRCKITressin
+FRCKKCysoing
+FRCKLGenech
+FRCKMNomain-Ouvignies
+FRCKNPont-de-Bois
+FRCKOLesquin
+FRCKPAnnappes
+FRCKQBaisieux
+FRCKYLezennes
+FRCLAMont-de-Terre
+FRCLCChambourg
+FRCLDNieppe
+FRCLEMarquette
+FRCLGDeûlémont
+FRCLHSte-Marguerite
+FRCLIClisson
+FRCLKAnstaing
+FRCLMBouvines
+FRCLNCobrieux
+FRCLOLille Porte de Douai
+FRCLQEnnevelin
+FRCLRCormery
+FRCLSChallans
+FRCLTNortkerque
+FRCLURuminghem
+FRCLVCasino – Lacroix-Laval
+FRCMAJeumont
+FRCMBRecquignies
+FRCMDAnor
+FRCMECharmes-sur-Rhône
+FRCMFChambéry Challes-les-Eaux
+FRCMGLe Cateau
+FRCMILouvroil
+FRCMJHautmont
+FRCMKLandrecies
+FRCMLSains-du-Nord
+FRCMNAvesnelles
+FRCMOAvesnes
+FRCMPDompierre (Hauts-de-France)
+FRCMQVelle-le-Châtel
+FRCMRColmar
+FRCMSLeval
+FRCMTBerlaimont
+FRCMULe Quesnoy
+FRCMYCormery Place du Croissant
+FRCNAMarle-sur-Serre
+FRCNCVervins
+FRCNDOrigny-en-Thiérache
+FRCNECrépy-Couvron
+FRCNGCognac
+FRCNHClacy-Mons
+FRCNKBohain
+FRCNLFresnoy-le-Grand
+FRCNMAthiès-sous-Laon
+FRCNOSamoussy
+FRCNQBucy-Les-Pierrepont
+FRCNRClermont-lès-Fermes
+FRCNSMontcornet
+FRCNTRozoy-sur-Serre Place Neuville
+FRCNVMontescourt
+FRCNWAppilly
+FRCNYAnizy-Pinon
+FRCNZVersigny
+FRCOAChauny
+FRCOCLa Fère
+FRCODFlavy-le-Martel
+FRCOFCollonges – Fontaines
+FRCOHCormenon les Charmilles
+FRCOIViry-Noureuil
+FRCOKLa Bouteille
+FRCOMLa Neuville-sous-Laon
+FRCONVerneuil-sur-Serre
+FRCOQDercy-Froidmont
+FRCOSVoyenne
+FRCOUCoutras
+FRCOVGizy
+FRCOWChivres-en-Laonnois
+FRCOXChaourse
+FRCOYMagny
+FRCOZChéry-les-Rozoy Place de l’Église
+FRCPEVauxaillon
+FRCPFBarenton-Bugny
+FRCPJLes Bons-Pères
+FRCPKHachette
+FRCPLSt-Hilaire
+FRCPVChaulnes Centre
+FRCPWMiannay
+FRCPYBrunvillers-La-Motte
+FRCPZCrèvecœur-le-Petit
+FRCQDSte-Geneviève
+FRCQFCalais
+FRCQGVillers-Carbonnel
+FRCQIGuer – Coëtquidan
+FRCQLLongueau
+FRCQMCorbie
+FRCQNMéricourt-Ribemont
+FRCQOAlbert
+FRCQPPicquigny
+FRCQQHangest
+FRCQRLongpré-les-Corps-Saints
+FRCQSPont-Remy
+FRCQULa Faloise
+FRCQVBreteuil Embranchement
+FRCQWGannes
+FRCQXSt-Rémy-en-l’Eau
+FRCQYAvrechy
+FRCQZClermont-de-l’Oise
+FRCRAMoreuil
+FRCRBHargicourt-Pierrepont
+FRCRCTricot
+FRCRDSt-Georges-les-Bains – Châteaurouge
+FRCRECrest
+FRCRFNamps-Quevauvillers
+FRCRGEstrées-St-Denis
+FRCRHPoix-de-Picardie
+FRCRIRemy
+FRCRJPéronne Centre
+FRCRKRoisel la Poste
+FRCRLVillers-Bretonneux
+FRCRMMarcelcave
+FRCRORosières (Somme)
+FRCRPNesle
+FRCRQHam
+FRCRRChaponost
+FRCRSCramoisy
+FRCRTCires-lès-Mello
+FRCRUBalagny-St-Epin
+FRCRVMouy-Bury
+FRCRWHermes-Berthecourt
+FRCRXVillers-St-Sépulcre
+FRCRYRochy-Condé
+FRCSAMéru
+FRCSBLaboissière-le-Déluge
+FRCSCSt-Sulpice-Auteuil
+FRCSDHerchies
+FRCSEMilly-sur-Thérain
+FRCSFCreil
+FRCSGSt-Omer-en-Chaussée
+FRCSHMarseille-en-Beauvaisis
+FRCSIGrandvilliers
+FRCSJFeuquières-Broquiers
+FRCSKAumale
+FRCSMCrasville-la-Mallet
+FRCSNLachapelle-sous-Aubenas
+FRCSOBlangy-sur-Bresle
+FRCSPLongroy – Gamaches
+FRCSRChasse-sur-Rhône
+FRCSSFormerie
+FRCSTFouilloy
+FRCSUPéronne la Chapelette
+FRCSVDaours
+FRCSWMaignelay Centre
+FRCSXDompierre Monument aux Morts (Hauts-de-France)
+FRCSYMarchelepot
+FRCTACartigny
+FRCTBChâteaubriant
+FRCTDLaboissière-Fescamps
+FRCTELe Château-d’Oléron
+FRCTGChartres Gare Routière
+FRCTJLamotte-Brebières
+FRCTKHeilly
+FRCTLBuire-sur-l’Ancre
+FRCTMDreuil-lès-Amiens
+FRCTPDommartin-Remiencourt
+FRCTRThézy-Glimont
+FRCTTLe Castelet
+FRCTXChâteauroux
+FRCTYCastelnaudary
+FRCTZFamechon
+FRCUAWacquemoulin
+FRCUCEterpigny
+FRCUDDoingt
+FRCUETincourt-Boucly
+FRCUFMarquaix
+FRCUJHallu
+FRCUKFresnoy-les-Roye
+FRCULLaucourt
+FRCUMDancourt
+FRCUNChâteaudun
+FRCUPFaverolles
+FRCUQHeilles-Mouchy
+FRCURMontreuil-sur-Thérain
+FRCUSVillers-sur-Thère
+FRCUYCluny
+FRCUZCuloz
+FRCVESte-Segrée
+FRCVGAubin-St-Vaast
+FRCVKPihen
+FRCVLLe Haut-Banc
+FRCVQFeuquerolles
+FRCVREu-la-Mouillette
+FRCVSBoulogne-sur-Mer Tintelleries
+FRCVURang-du-Fliers – Verton
+FRCVVDannes-Camiers
+FRCVWNeufchâtel-Hardelot
+FRCVXPont-de-Briques
+FRCVYWimille – Wimereux
+FRCWBMontreuil-sur-Mer
+FRCWCBrimeux
+FRCWDBeaurainville
+FRCWEMaresquel
+FRCWFHesdin
+FRCWGAuchy-lès-Hesdin
+FRCWHBlangy-sur-Ternoise
+FRCWIAnvin
+FRCWKCaffiers
+FRCWLMarquise-Rinxent
+FRCWNNoyelles-sur-Mer
+FRCWPClermont-Ferrand
+FRCWQClermont-Ferrand
+FRCWRQuesnoy-le-Montant
+FRCWSChepy-Valines
+FRCWTFeuquières-Fressenneville
+FRCWUWoincourt
+FRCWVLe Tréport - Mers-les-Bains
+FRCWYBeau-Marais
+FRCXCCoux
+FRCXEMiraumont
+FRCXFCourcelles-le-Comte
+FRCXGBoisleux
+FRCXHRœux
+FRCXIBiache-St-Vaast
+FRCXJBully-Grenay
+FRCXKVitry-en-Artois
+FRCXLMazingarbe
+FRCXMNœux-les-Mines
+FRCXQMarœuil
+FRCXSFrévin-Capelle
+FRCXTChocques
+FRCXULillers
+FRCXVAubigny-en-Artois
+FRCXWSavy-Berlette
+FRCXXHam-en-Artois
+FRCXYIsbergues
+FRCXZThiennes
+FRCYASteenbecque
+FRCYBTincques
+FRCYEChéry Centre
+FRCYFBeuvry
+FRCYGCuinchy
+FRCYILa Bassée
+FRCYJSalomé
+FRCYKMarquillies
+FRCYNFarbus
+FRCYOVis-à-Marles
+FRCYPCalonne-Ricouart
+FRCYQPernes-Camblain
+FRCYSVimy
+FRCYTAvion
+FRCYUBailleul-Sir-Berthoult
+FRCYXSt-Amand-les-Eaux
+FRCYZLe Poirier Université
+FRCZBWallers
+FRCZCRaismes
+FRCZDTrith-St-Léger
+FRCZEProuvy-Thiant
+FRCZGDenain
+FRCZLLoos-en-Gohelle
+FRCZMLiévin
+FRCZOBrebières-Sud
+FRCZPCorbehem
+FRCZQPont-de-Sallaumines
+FRCZRCoron-de-Méricourt
+FRCZSBilly-Montigny
+FRCZTHénin-Beaumont
+FRCZVPont-de-la-Deule
+FRCZWSallaumines
+FRCZXLeforest
+FRCZYLoison-sous-Lens
+FRCZZPont-à-Vendin
+FRDAAMeurchin
+FRDABBauvin-Provin
+FRDACMontigny-en-Ostrevent
+FRDADFrancheville
+FRDAGSain-Bel
+FRDAHDax Hôpital
+FRDAIBouchain
+FRDAJIwuy
+FRDAKSin-le-Noble
+FRDALCantin
+FRDAMArleux
+FRDANBrunémont
+FRDAOAubigny-au-Bac
+FRDARDarsac
+FRDAUEscaudœuvres
+FRDAXMaurois
+FRDAYBertry
+FRDAZCaudry
+FRDBBCattenières
+FRDBCWambaix
+FRDBDCerans-Foulletourte
+FRDBEDroué Centre
+FRDBFSarge-sur-Braye Centre
+FRDBGClermont-Créans Centre
+FRDBHEchevannes
+FRDBIOize Centre
+FRDBJLa Fontaine-St-Martin
+FRDBKSavigny-sur-Braye Centre
+FRDBLSt-Jean-de-la-Motte
+FRDBMArnage Centre
+FRDBPGuécélard
+FRDBQParigné-le-Pôlin la Chenaie
+FRDCMLiancourt-St-Pierre
+FRDCPGisors
+FRDCRSérifontaine
+FRDCSAmécourt-Talmontier
+FRDCTNeuf-Marché
+FRDCUGournay – Ferrières
+FRDDMBréval
+FRDDNDourdan
+FRDEYUzel
+FRDGOLa Bonneville-sur-Iton
+FRDGPConches
+FRDGQRomilly-la-Puthenaye
+FRDGRBeaumont-le-Roger
+FRDGZCérences Centre
+FRDHCCouesmes Centre
+FRDHDSt-Aubin-le-Dépeint
+FRDHFChâteau-du-Loir Hôtel de Ville
+FRDHGMarcilly-sur-Tille
+FRDHIRaze
+FRDHKMarans Centre
+FRDHNSt-Hilaire-de-Riez Centre
+FRDHTVersailles-Chantiers
+FRDIEDie
+FRDIJDijon
+FRDINDinan
+FRDISGazeran
+FRDJGSt-Germain – St-Rémy
+FRDJJNonancourt
+FRDJLTillières
+FRDJMVerneuil-sur-Avre
+FRDJNBourth
+FRDJOLongjumeau
+FRDJSPetit-Vaux
+FRDJUMassy TGV
+FRDKAÉpernon
+FRDKBMaintenon
+FRDKCSt-Piat
+FRDKDJouy
+FRDKELa Villette – St-Prest
+FRDKFAmilly – Ouerray
+FRDKGSt-Aubin – St-Luperce
+FRDKHCourville-sur-Eure
+FRDKIPontgouin
+FRDKJLa Loupe
+FRDKKBretoncelles
+FRDKLCondé-sur-Huisne
+FRDKMNogent-le-Rotrou
+FRDKNLa Taye
+FRDKOBailleau-le-Pin
+FRDKPMagny-Blandainville
+FRDKQIlliers-Combray
+FRDKSBrou
+FRDKUArrou
+FRDKVCourtalain – St-Pellerin
+FRDLCNeuville-sur-Sarthe
+FRDLDLa Guierche
+FRDLEDole
+FRDLFMontbizot
+FRDLGTeillé
+FRDLHVivoin – Beaumont
+FRDLJLa Hutte – Coulombiers
+FRDLNDomfront
+FRDLOConlie
+FRDLPCrissé
+FRDLQSillé-le-Guillaume
+FRDLRRouessé-Vassé
+FRDLSDeols
+FRDLTChampagné
+FRDLUSt-Mars-la-Brière
+FRDLVMontfort-le-Gesnois
+FRDLWConnerre – Beillé
+FRDLXSceaux – Boëssé
+FRDLYLa Ferté-Bernard
+FRDLZLe Theil – La Rouge
+FRDMBVoivres
+FRDMCLa Suze
+FRDMDNoyen
+FRDMGNeufchâteau Lycée Professionnel
+FRDMHBuzy-Darmont
+FRDMILa Flèche
+FRDMKArnage
+FRDMLLaigné – St-Gervais
+FRDMMÉcommoy
+FRDMNAubigné-Racan
+FRDMOMayet
+FRDMPVaas
+FRDMQChâteau-la-Vallière
+FRDMVÉtain Centre
+FRDNDElbeuf – St-Aubin
+FRDNETourville
+FRDNFSt-Étienne-du-Rouvray
+FRDNGSotteville
+FRDNIMaromme
+FRDNJBarentin
+FRDNKPavilly
+FRDNOForges-les-Eaux
+FRDNPSt-Martin-du-Vivier
+FRDNQMorgny
+FRDNSLonguerue – Vieux-Manoir
+FRDNTMonterolier – Buchy
+FRDNUSommery
+FRDNVGrémonville
+FRDNWDoudeville
+FRDNXVerdun-la-Tour-du-Champ
+FRDNYOcqueville
+FRDOASt-Valéry-en-Caux
+FRDOBDolus-d’Oléron
+FRDOCMontville
+FRDODClères
+FRDOEHarfleur
+FRDOFSt-Laurent – Gainneville
+FRDOGEtainhus – St-Romain
+FRDOHVirville – Manneville
+FRDOIBolbec – Nointot
+FRDOKFoucart – Alvimare
+FRDOLDol-de-Bretagne
+FRDONDon-Sainghin
+FRDOODommerville
+FRDOQFécamp
+FRDORHarfleur-Halte
+FRDOSJacques-Monod-la-Demi-Lieue
+FRDOTMontivilliers
+FRDOUDourges
+FRDOVÉpouville
+FRDOWRolleville
+FRDPBAgen Dot
+FRDPDAgen Cimetière
+FRDPEDieppe
+FRDPGAgen Magnolias
+FRDPHArques-la-Bataille
+FRDPJSt-Vaast-d’Équiqueville
+FRDPMNeufchâtel-en-Bray
+FRDPNNesle – St-Saire
+FRDPPSt-Aubin-sur-Scie
+FRDPRLongueville-sur-Scie
+FRDPSAuffay
+FRDPTSt-Victor
+FRDPUOsmoy Carrefour
+FRDPVBourgtheroulde-Thuit-Hébert
+FRDPXGlos-Montfort
+FRDPYViviez la Boudie
+FRDPZBrionne
+FRDQCVernon – Giverny
+FRDQDDecazeville Cité Combettes
+FRDQEGaillon – Aubevoye
+FRDQGSt-Pierre-du-Vauvray
+FRDQHPont-de-l’Arche
+FRDQJDecazeville Cité la Vitarelle
+FRDQKLouviers
+FRDQLRosny-sur-Seine
+FRDQMBonnières
+FRDQNDecazeville Place Wilson
+FRDQPBures-en-Bray Carrefour
+FRDQRDampierre-St-Nicolas Carrefour
+FRDQTEragny – Bazincourt
+FRDQUMesnières-en-Bray Centre
+FRDQVSt-Sever Centre
+FRDRCDracy-St-Loup
+FRDRGDreux Gare Routière
+FRDRJBretteville – Norrey
+FRDRKAudrieu
+FRDRMLe Molay-Littry
+FRDROFrénouville – Cagny
+FRDRPMoult – Argences
+FRDRQSt-Pierre-sur-Dives
+FRDRSCoulibœuf
+FRDRUSt-Martin-Valmeroux
+FRDRXLe Grand-Jardin
+FRDSBBlonville-sur-Mer – Benerville
+FRDSCVillers-sur-Mer
+FRDSDHoulgate
+FRDSEÉcouché Centre
+FRDSIÉcouché
+FRDSJÉcouché
+FRDSLNonant-le-Pin
+FRDSMLe Merlerault
+FRDSOSte-Gauburge
+FRDSPRai – Aube
+FRDSQL’Aigle
+FRDSRLe Merlerault
+FRDSTSées
+FRDTBDaubech
+FRDTCCoutances
+FRDTECarantilly – Marigny
+FRDTIPont-Hébert
+FRDTKCarentan
+FRDTNDurdat-Larequille
+FRDTOValognes
+FRDUJOrval – Hyenville
+FRDUKQuettreville-sur-Sienne
+FRDUNSt-Planchers
+FRDUOVilledieu-les-Poêles
+FRDUPSt-Aubin-des-Bois
+FRDUQSt-Sever Calvados
+FRDURMesnil-Clinchamps
+FRDUSFromentel
+FRDUTBellou-en-Houlme Centre
+FRDUUMessei Centre
+FRDUXVire
+FRDUYVire Centre
+FRDVCMassy
+FRDVELa Ferté-Macé
+FRDVGAvranches
+FRDVLLa Ferté-Macé
+FRDVMBagnoles-de-l’Orne Église
+FRDVNIncarville
+FRDVOLonlay-le-Tesson
+FRDVPLa Ferté-Macé Place Neustadt
+FRDVUAgen Université
+FRDWBVern-sur-Seiche
+FRDWCBruz
+FRDWDBetton
+FRDWESt-Jacques-de-la-Lande
+FRDWFL’Hermitage – Mordelles
+FRDWGMontfort-sur-Meu
+FRDWHMontauban-de-Bretagne
+FRDWILa Brohinière
+FRDWJBreteil
+FRDWMLaillé
+FRDWNGuichen – Bourg-des-Comptes
+FRDWOSt-Senoux – Pléchâtel
+FRDWPPléchâtel
+FRDWQMessac – Guipry
+FRDWRFougeray – Langon
+FRDWSBeslé
+FRDWTMassérac
+FRDXCSt-Armel
+FRDXDCorps-Nuds
+FRDXEJanzé
+FRDXFLe Theil-de-Bretagne
+FRDXGRetiers
+FRDXHMartigné-Ferchaud
+FRDXKPontchaillou
+FRDXLChevaigné
+FRDXMLes Lacs
+FRDXNChâteaubourg
+FRDXOServon
+FRDXPNoyal – Acigné
+FRDXUQuédillac
+FRDXVCaulnes
+FRDXWBroons
+FRDXXPlénée-Jugon
+FRDXYPlestan
+FRDXZYffiniac
+FRDYALa Méaugon
+FRDYBPlouvara – Plerneuf
+FRDYCChâtelaudren – Plouagat
+FRDYEBelle-Isle – Bégard
+FRDYFFresne-St-Mamès
+FRDYGPlounérin
+FRDYJLandébia
+FRDYKPlancoët
+FRDYLSt-Julien
+FRDYMPlaintel
+FRDYNQuintin
+FRDYODyo
+FRDYPLe Pas
+FRDYQPlœuc – L’Hermitage
+FRDYRUzel
+FRDYSLa Motte
+FRDYTLoudéac Centre
+FRDYYGourin
+FRDYZCarhaix
+FRDZBPont-Melvez
+FRDZCPlougonver
+FRDZDCallac
+FRDZELe Pénity
+FRDZFCarnoët – Locarn
+FRDZGCoat-Guégan
+FRDZHLes Mais
+FRDZYGourland
+FRDZZTrégonneau – Squiffiec
+FREAABrélidy – Plouëc
+FREABPontrieux Halte
+FREACPontrieux
+FREADLancerf
+FREAEPaimpol
+FREAFFrynaudour
+FREAGDirinon
+FREAHChampagne-Ardenne TGV
+FREAJMeuse TGV
+FREAKPont-de-Buis
+FREALChâteaulin
+FREAMLorraine TGV
+FREAQBannalec
+FREASKerhuon
+FREATLa Forest
+FREAULa Roche-Maurice
+FREAVLandivisiau
+FREAWGuimiliau
+FREAXSt-Thégonnec
+FREAYPleyber-Christ
+FREBCConcarneau
+FREBFPlouigneau
+FREBHErnée
+FREBNRoscoff Port de Bloscon
+FREBQSt-Pol-de-Léon
+FREBRRoscoff
+FREBUSt-Étienne
+FREBXRoscoff
+FREBZArgol
+FRECATelgruc
+FRECCCrozon – Morgat
+FRECDCamaret-sur-Mer
+FRECEEchirolles
+FRECHLandaul – Mendon
+FRECILandevant
+FRECJBrandérion
+FRECKHennebont
+FRECLLes Sables-Blancs
+FRECML’Isthme
+FRECNGestel
+FRECOQuimperlé
+FRECQBelz – Ploemel
+FRECRPlouharnel – Carnac
+FRECSPenthièvre
+FRECTKerhostin
+FRECUSt-Pierre-Quiberon
+FRECVQuiberon
+FREDAPontivy
+FREDCSte-Anne-d’Auray
+FREDFQuestembert
+FREDGMalansac
+FREDHSéverac
+FREDISt-Gildas-des-Bois
+FREDJDréfféac
+FREDKSt-Germain-sur-Ille
+FREDLSt-Médard-sur-Ille
+FREDMMontreuil-sur-Ille
+FREDNDingé
+FREDOCombourg
+FREDPBonnemain
+FREDQLa Fresnais
+FREDRLa Gouesnière – Cancale
+FREDSPlerguer
+FREDTMiniac
+FREDUPleudihen
+FREDVLa Hisse
+FREDWCorseul – Languenan
+FREDZLaval Centre
+FREEBLouverné
+FREECMontsurs
+FREEDNeau
+FREEEÉvron
+FREEFVoutré
+FREEGMartigné-sur-mayenne Centre
+FREEHCommer Centre
+FREEIMayenne
+FREEJMayenne Centre
+FREEKSt-Fraimbault-de-Prières Centre
+FREELAmbrières
+FREENLe Genest
+FREEOPort-Brillet
+FREEPSt-Pierre-la-Cour
+FREEUConcarneau Port
+FREEVDouarnenez Office de Tourisme
+FREEWLouverné Centre
+FREFBBourgneuf-en-Retz Ecole
+FREFCRezé – Pont-Rousseau
+FREFDChantenay
+FREFEBasse-Indre – St-Herblain
+FREFIThouaré
+FREFJMauves-sur-Loire
+FREFKLe Cellier
+FREFLBoussay-la-Bruffière
+FREFMOudon
+FREFNAncenis
+FREFOBouaye
+FREFPPort-St-Père St-Mars
+FREFQBourgneuf-en-Retz
+FREFTPornic
+FREFUBourgneuf-en-Retz
+FREFWMachecoul
+FREFYVertou
+FREFZLa Haie-Fouassière
+FREGALe Pallet
+FREGBGorges
+FREGCBergerac
+FREGDCugand
+FREGEMontaigu
+FREGMSt-Florent-sur-Cher Bus
+FREGOLa Croix-de-Méan
+FREGPDonges
+FREGRPornichet
+FREGSLe Pouliguen
+FREGTBatz-sur-Mer
+FREGULe Croisic
+FREGVCouëron
+FREGWSt-Étienne-de-Montluc
+FREGXCordemais
+FREGYBesné – Pont-Château
+FREHAAngers Maître École
+FREHBÉcouflant
+FREHCLe Vieux-Briollay
+FREHDTiercé
+FREHEEtriché – Châteauneuf
+FREHGMorannes
+FREHHChalonnes
+FREHKChemillé
+FREHMSavennières-Béhuard
+FREHOChamptoce-sur-Loire
+FREHPIngrandes-sur-Loire
+FREHRVarades – St-Florent-le-Vieil
+FREHZSegré
+FREIFLa Chapelle Centre
+FREIIMarans
+FREIJL’Île-d’Elle
+FREIKChâtel-Guyon Office de Tourisme
+FREILChâtelaillon
+FREIOTonnay
+FREIPSurgères
+FREIQMauzé
+FREIRPrin-Deyrançon
+FREIVFors
+FREIWMarigny (Deux-Sèvres)
+FREIXBeauvoir-sur-Niort
+FREIYPrissé-la-Charrière
+FREJALa Crèche
+FREJCSt-Maixent
+FREJDLa Mothe-St-Héray
+FREJEPamproux
+FREJFRouillé
+FREJGLusignan
+FREJJBenet – Riche-Bonne
+FREJKSt-Martin-de-Fraigneau
+FREJSL’Herbergement – Les-Brouzils
+FREJUBelleville-sur-Vie
+FREJVVersonnex
+FREJWPrévessin Mairie
+FREKANalliers Centre
+FREKCLa Chaize-le-Vicomte
+FREKDFougeré
+FREKEBournezeau
+FREKFChantonnay
+FREKGLes Clouzeaux
+FREKILa Mothe-Achard
+FREKJOlonne-sur-Mer
+FREKOSt-Hilaire-de-Riez
+FREKQTorfou
+FREKVNoirterre
+FREKXCerizay
+FREKYSt-Mesmin-le-Vieux
+FREKZPouzauges
+FRELBChavagnes-les-Redoux
+FRELIBrion-près-Thouet
+FRELJMontreuil-Bellay
+FRELMEurville Mairie
+FRELOVivy Centre
+FRELTLongue Centre
+FRELUBauge
+FRELVLa Bohalle
+FRELWLes Rosiers-sur-Loire
+FRELXLa Ménitré
+FRELYSt-Mathurin
+FREMCMouzeuil-St-Martin
+FREMJBords
+FREMLSt-Savinien-sur-Charente
+FREMOPons
+FREMRJonzac
+FREMTMontendre
+FREMUBussac-Forêt
+FREMVSt-Mariens – St-Yzan
+FREMWCavignac
+FREMXGauriaguet
+FREMYAubie – St-Antoine
+FREMZSt-André-de-Cubzac
+FRENAVilleneuve-la-Comtesse
+FRENBCubzac-les-Ponts
+FRENCNancy
+FRENDLa Grave-d’Ambarès
+FRENESte-Eulalie – Carbon-Blanc
+FRENFLoulay
+FRENHSt-Hilaire – Brizambourg
+FRENJSt-Jean-d’Angély
+FRENPJarnac-Charente
+FRENRChâteauneuf-sur-Charente
+FRENWBarbézieux
+FRENXSaujon
+FREOFL’Habitarelle
+FREOKLarroque
+FREOLAsasp
+FREONBidos
+FREOOSt-Pierre-du-Mont
+FREOPGrenoble – Europole
+FREORBaladou
+FREOSSomport
+FREPBAyron
+FREPHCercottes
+FREPIChevilly
+FREPJArtenay
+FREPKChâteau-Gaillard
+FREPLÉpinal
+FREPMToury
+FREPNBoisseaux
+FREPOAngerville
+FREPPLa Ferté-St-Aubin
+FREPQLamotte-Beuvron
+FREPRNouan-le-Fuzelier
+FREPTTheillay
+FREPYEpuisay
+FREQIMonnerville
+FREQJGuillerval
+FRERIAuneau
+FRERMVoves
+FREROBonneval
+FRERQPont de Rungis – Aéroport d’Orly
+FRERRErr
+FRESLVendôme – Villiers-sur-Loir
+FRESOMontbazon
+FRESPVeigné
+FRESQEsvres-sur-Indre
+FRESRCormery
+FRESSCourçay – Tauxigny
+FRESTReignac
+FRESUChambourg
+FRESVLoches
+FRESWPerrusson
+FRETAEtaples – Le Touquet
+FRETBSt-Antoine-du-Rocher
+FRETCNeuillé-Pont-Pierre
+FRETDSt-Paterne
+FRETFBallan
+FRETGÉtang
+FRETHDruye
+FRETJAzay-le-Rideau
+FRETLRivarennes
+FRETNChinon
+FRETOLa Roche-Clermault
+FRETPÉtampes
+FRETQBeuxes
+FRETRBasses – Sammarçolles
+FRETTPort-Boulet
+FRETULa Chapelle-sur-Loire
+FRETVSt-Patrice
+FRETWLangeais
+FRETXCinq-Mars
+FRETYSavonnières
+FRETZSt-Genouph
+FREUAChaingy-Fourneaux-Plage
+FREUBSt-Ay
+FREUCMeung-sur-Loire
+FREUDBaule
+FREUEBeaugency
+FREUGMer (Loir-et-Cher)
+FREUHSuèvres
+FREUIMenars
+FREUJLa Chaussée-St-Victor
+FREUKChouzy
+FREULOnzain – Chaumont-sur-Loire
+FREUMVeuves – Monteaux
+FREUNLimeray
+FREUONoizay
+FREUQVeretz – Montlouis
+FREURAzay-sur-Cher
+FREUSSt-Martin-le-Beau
+FREUTBléré-la-Croix
+FREUVChenonceaux
+FREUWCloyes
+FREUXEu
+FREVAFréteval – Morée
+FREVBPezou
+FREVCSt-Amand-de-Vendôme
+FREVEChâteau-Renault
+FREVFMonnaie
+FREVGNotre-Dame-d’Oé
+FREVIChissay-en-Touraine
+FREVJMontrichard
+FREVMSt-Aignan – Noyers
+FREVNSainte-Eugénie-de-Villeneuve
+FREVOMonts
+FREVPVilleperdue
+FREVQSte-Maure – Noyant
+FREVRMaillé
+FREVSPort-de-Piles
+FREVTLoudun
+FREVVLes Ormes-sur-Vienne
+FREVWDangé-St-Romain
+FREVXÉvreux
+FREVYIngrandes-sur-Vienne
+FREVZNerpuy
+FREWANaintré – Les Barres
+FREWBLa Tricherie
+FREWCDissay
+FREWDPas-de-Jeu
+FREWEJaunay-Clan
+FREWFChasseneuil-du-Poitou
+FREWILigugé
+FREWKVivonne
+FREWLAnché – Voulon
+FREWNÉpanvilliers
+FREWOSt-Saviol
+FREWRMontmorillon
+FREWSLathus
+FREWTPrivas Hôpital Ste Marie
+FREWXPrivas
+FREWYChalandray
+FREWZLa Ferrière-en-Parthenay
+FREXBNyons - Office de Tourisme
+FREXDMignaloux – Nouaillé
+FREXJLussac-les-Châteaux
+FREXKRomorantin – Blanc-Argent
+FREXLLa Ferté-Imbault
+FREXMVierzon Forges
+FREXNFoëcy
+FREXOMehun-sur-Yèvre
+FREXPMarmagne
+FREXQSelles-St-Denis
+FREXRLoreux
+FREXSVilleherviers
+FREXTFaubourg-d’Orléans
+FREXULes Quatre-Roues
+FREXVPruniers
+FREXWValençay
+FREXXChabris
+FREXYVarennes-sur-Fouzon
+FREYASt-Florent-sur-Cher
+FREYBLunery
+FREYCChâteauneuf-sur-Cher
+FREYDBigny
+FREYESt-Florent-sur-Cher Mairie
+FREYFSt-Amand-Montrond – Orval
+FREYGEygurande – Merlines
+FREYHUrçay
+FREYILa Gauterie
+FREYJLuçay-le-Mâle
+FREYKSt-Germain-du-Puy
+FREYNAvord
+FREYOBengy
+FREYPNérondes
+FREYRLa Guerche-sur-l’Aubois
+FREYSAubigny-sur-Nère
+FREYTThenioux
+FREYUChâtres-sur-Cher
+FREYVMennetou-sur-Cher
+FREYWLangon (Loir-et-Cher)
+FREYXSelles-sur-Cher
+FREYYVillefranche-sur-Cher
+FREZEÈze
+FREZHIteuil
+FREZRLudon
+FREZSMacau
+FREZUMargaux
+FREZWMoulis – Listrac
+FREZYPauillac
+FRFACFacture – Biganos
+FRFADLesparre
+FRFAEGaillan
+FRFAFQueyrac
+FRFAISoulac-sur-Mer
+FRFAJLe Verdon
+FRFAKPointe-de-Grave
+FRFAMCaudéran – Mérignac
+FRFAOParempuyre
+FRFAPBlanquefort
+FRFAQBruges
+FRFARPessac
+FRFASAlouette France
+FRFATBègles
+FRFAUVillenave-d’Ornon
+FRFAVBassens
+FRFBCBordères-et-Lamensans
+FRFBDBretagne-de-Marsan
+FRFBVSte-Mère
+FRFBWGazinet – Cestas
+FRFBZCroix-d’Hins
+FRFCAMarcheprime
+FRFCDYchoux
+FRFCELabouheyre
+FRFCGLe Teich
+FRFCHGujan-Mestras
+FRFCILa Hume
+FRFCJLa Teste
+FRFCKCadaujac
+FRFCLSt-Médard-d’Eyrans
+FRFCMBeautiran
+FRFCNPortets
+FRFCOArbanats
+FRFCPPodensac
+FRFCQCérons
+FRFCRBarsac
+FRFCSPreignac
+FRFCTLangon (Gironde)
+FRFCUSt-Macaire
+FRFCVSt-Pierre-d’Aurillac
+FRFCWCaudrot
+FRFCXGironde-sur-Dropt
+FRFCYLa Réole
+FRFCZLamothe-Landerron
+FRFDBRuelle
+FRFDDLa Rochefoucauld
+FRFDEChasseneuil-sur-Bonnieure
+FRFDFRoumazières-Loubert
+FRFDKMontmoreau
+FRFDLChalais
+FRFDMClermont-Ferrand la Pardieu
+FRFDQLuxé
+FRFDSRuffec (Charente)
+FRFDTSt-Émilion
+FRFDVAssier Ville
+FRFDWCastillon
+FRFDXLamothe-Montravel
+FRFDZVélines
+FRFEASte-Foy-la-Grande
+FRFEBSt-Antoine-de-Breuilh
+FRFECGardonne
+FRFEDLamonzie-St-Martin
+FRFEILalinde
+FRFEKMauzac
+FRFELTrémolat
+FRFEMSt-Denis-de-Pile
+FRFENLes Églisottes
+FRFEOSt-Aigulin – La Roche-Chalais
+FRFEPSt-Médard-de-Guizières
+FRFEQSt-Seurin-sur-l’Isle
+FRFERVayres
+FRFESSt-Sulpice – Izon
+FRFETSt-Loubès
+FRFEVLa Gorp
+FRFEWPort-Ste-Marie
+FRFEXCambes Village
+FRFEZFigeac Lycée Champollion
+FRFFACeint-d’Eau Village
+FRFFBSt-Nicolas – St-Romain
+FRFFCLectoure
+FRFFDLe Ramier
+FRFFELayrac
+FRFFFGoulens
+FRFFGAstaffort
+FRFFHFleurance Vignette
+FRFFIMontestruc-sur-Gers
+FRFFKRambert – Preignan
+FRFFLPont-du-Casse
+FRFFMLaroque
+FRFFOPenne
+FRFFPTrentels – Ladignac
+FRFFRSte-Bazeille
+FRFFSGramat Ville
+FRFFTSauveterre-la-Lémance
+FRFFUL’Hôpital Village
+FRFFVFumel
+FRFFWCondat Bonaguil
+FRFFXVilleneuve-sur-Lot
+FRFFYLe Bourg
+FRFFZTonneins
+FRFGAVilleneuve-de-Berg Pommiers
+FRFGCSte-Christie – Casteljaloux
+FRFGERagegat
+FRFGHLimoges Montjovis
+FRFGILes Bardys
+FRFGJSt-Priest-Taurion
+FRFGKBrignac
+FRFGLSt-Léonard-de-Noblat
+FRFGMVilleneuve-de-Berg Centre
+FRFGNSt-Denis-des-Murs
+FRFGOChâteauneuf – Bujaleuf
+FRFGPEymoutiers – Vassiviere
+FRFGQLa Celle
+FRFGSBugeat
+FRFGTPérols
+FRFGWSolignac – Le Vigen
+FRFGXPierre-Buffière
+FRFGZMagnac – Vicq
+FRFHASt-Germain-les-Belles
+FRFHBLa Porcherie
+FRFHCAmbazac
+FRFHDLa Jonchère
+FRFHEBersac
+FRFHFFromental
+FRFHINieul
+FRFHJPeyrilhac – St-Jouvent
+FRFHKLivernon Gendarmerie
+FRFHLNantiat
+FRFHMVaulry
+FRFHNRudelle Mairie
+FRFHOBellac
+FRFHPSt-Sébastien
+FRFHQLa Coquille
+FRFHRThémines
+FRFHSLe Dorat
+FRFHTAssier
+FRFHUL’Aiguille
+FRFHVFigeac
+FRFHWVerneuil-sur-Vienne
+FRFHXSt-Victurnien
+FRFHYSt-Brice-sur-Vienne
+FRFHZSt-Junien
+FRFIASaillat – Chassenon
+FRFIBLafarge
+FRFICBussière-Galant
+FRFIELa Meyze
+FRFIGFigeac
+FRFIHSt-Yrieix
+FRFIICoussac-Bonneval
+FRFIKChabanais
+FRFILExideuil-sur-Vienne
+FRFIMUzerche Ville
+FRFINJassonneix
+FRFIPCorrèze
+FRFIRMontaignac-St-Hippolyte
+FRFIUÉgletons
+FRFIXFix
+FRFIYVigeois
+FRFJBSavoyeux
+FRFJCAutet
+FRFJDDampierre-sur-Salon
+FRFJEVereux
+FRFJFGignac – Cressensac
+FRFJHAlbas Rivière Basse
+FRFJJAlbas
+FRFJKCondat-le-Lardin
+FRFJLLa Rivière-de-Mansac
+FRFJNDouelle les Bories
+FRFJOAubazine – St-Hilaire
+FRFJPDouelle Cessac
+FRFJQCornil
+FRFJRDouelle
+FRFJTTurenne
+FRFJULes Quatre-Routes-du-Lot
+FRFJVEspère
+FRFJWLuzech Institut Boissor
+FRFJXVaretz
+FRFJYLe Burg
+FRFJZSt-Aulaire
+FRFKAObjat
+FRFKBLuzech Place de la Mairie
+FRFKCVignols – St-Solve
+FRFKDPompadour
+FRFKELubersac
+FRFKFLignareix
+FRFKGPetit-Laval
+FRFKHLe Pigeon
+FRFKIMartel
+FRFKJVayrac
+FRFKKBétaille
+FRFKLPuybrun
+FRFKNLaval-de-Cère
+FRFKOPrayssac Hospice
+FRFKPMasseret
+FRFKQPuy-l’Évêque Place Platane
+FRFKRPuy-l’Évêque Place Rampeau
+FRFKSSt-Rémy
+FRFKTSt-Pardoux-le-Vieux
+FRFKUMontureux
+FRFKWLe Mas-d’Artige
+FRFKXThiviers
+FRFKYNégrondes
+FRFKZBlazac
+FRFLAChâteau-l’Évêque
+FRFLBMarsac (Dordogne)
+FRFLDLa Cave
+FRFLERazac
+FRFLFSt-Astier
+FRFLGSt-Léon-sur-l’Isle
+FRFLHNeuvic
+FRFLIDouzillac
+FRFLJMussidan
+FRFLKEspère
+FRFLLMontpon-Ménestérol
+FRFLNSt-Étienne-de-Fontbellon
+FRFLOPérigueux St-Georges
+FRFLPSt-Pierre-de-Chignac
+FRFLQMilhac-d’Auberoche
+FRFLRFlère-la-Rivière
+FRFLSFlers
+FRFLTLimeyrat
+FRFLUThenon
+FRFLVFlaviac
+FRFLWLa Bachellerie
+FRFLXLes Versannes
+FRFLZMauzens-Miremont
+FRFMALes Eyzies
+FRFMBLe Bugue
+FRFMCSt-Cyprien-en-Dordogne
+FRFMEVezac
+FRFMFBelves
+FRFMGIssoudun Place de la Gare
+FRFMHVillefranche-du-Périgord
+FRFMIFourmies
+FRFMKReuilly
+FRFMLDiou (Indre)
+FRFMMSte-Lizaigne
+FRFMNIssoudun
+FRFMONeuvy-Pailloux
+FRFMQLuant
+FRFMRLothiers
+FRFMSChabenet
+FRFMTArgenton-sur-Creuse
+FRFMUArc-les-Gray
+FRFMVÉguzon
+FRFMWIssoudun
+FRFMYMontierchaume
+FRFNBVilledieu-sur-Indre
+FRFNDBuzançais
+FRFNFClion-sur-Indre
+FRFNINîmes Centre
+FRFNOMarsac (Creuse)
+FRFNPVieilleville
+FRFNQBourganeuf
+FRFNRMontaigut
+FRFNVParsac – Gouzon
+FRFNXLavaufranche
+FRFNYFirminy
+FRFOALavaveix-les-Mines
+FRFODFelletin École Métiers
+FRFOEAubusson
+FRFOGFelletin
+FRFOHCroze
+FRFOIFranois
+FRFOJClairavaux
+FRFOLFolligny
+FRFOUFougères
+FRFOVLimoux Flassian
+FRFOYSt-Palais
+FRFOZMuret
+FRFPALe Fauga
+FRFPBCarbonne
+FRFPCCazères-sur-Garonne
+FRFPDMartres-Tolosane
+FRFPESt-Martory
+FRFPFLestelle
+FRFPGLabarthe-Inard
+FRFPHSt-Gaudens
+FRFPJLabroquère – St-Bertrand-de-Comminges
+FRFPKLoures – Barbazan
+FRFPMMarignac – St-Béat
+FRFPNAnos
+FRFPOLège
+FRFPPCier-de-Luchon
+FRFPRVarilhes
+FRFPTVernet-d’Ariège
+FRFPUSaverdun
+FRFPVCintegabelle
+FRFPWAuterive (Haute Garonne)
+FRFPXVénerque – Le-Vernet
+FRFPYPinsaguel
+FRFPZLacourtensourt
+FRFQALavilledieu (Tarn-et-Garonne)
+FRFQBColomiers
+FRFQCLarrazet
+FRFQDPorta
+FRFQEFouquereuil
+FRFQFPorté-Puymorens
+FRFQGL’Hospitalet-près-l’Andorre
+FRFQHMérens-les-Vals
+FRFQILuzenac – Garanou
+FRFQJVèbre la Remise
+FRFQKLes Cabannes
+FRFQLUssat-les-Bains
+FRFQMTarascon-sur-Ariège
+FRFQNSt-Paul – St-Antoine
+FRFQOSt-Jean-de-Verges
+FRFQPBeaumont-de-Lomagne
+FRFQQSt-Jory
+FRFQRCastelnau-d’Estrétefonds
+FRFQSGrisolles
+FRFQTDieupentale
+FRFQUMontbartier
+FRFQVEscalquens
+FRFQWAntignac (Haute Garonne)
+FRFQXBaziège
+FRFQYMarsan
+FRFQZAubiet
+FRFRAFrasne
+FRFRBGimont – Cahuzac
+FRFRDL’Isle-Jourdain
+FRFREMérenvielle
+FRFRFBrax – Leguevin
+FRFRGPibrac
+FRFRHMontrabé
+FRFRILamagistère
+FRFRKValence-d’Agen
+FRFRLMalause
+FRFRMMoissac
+FRFRNCastelsarrasin
+FRFROFrouard
+FRFRPColomiers Lycée International
+FRFRQLardenne
+FRFRRLalande Église
+FRFRSRoute-de-Launaguet
+FRFRTFenouillet – St-Alban
+FRFRUPont-de-Guran
+FRFRVLabège Innopole
+FRFRWMontaudran
+FRFRXLabège Village
+FRFRYCapens
+FRFRZFloirac
+FRFSARocamadour – Padirac
+FRFSBGramat
+FRFSDAssier
+FRFSESoulac-sur-Mer Église
+FRFSIGourdon
+FRFSLDégagnac
+FRFSOSoulac-sur-Mer
+FRFSPEspère – Caillac
+FRFSQAubin
+FRFSRCransac
+FRFSTSt-Christophe
+FRFSXLalbenque – Fontanes
+FRFSYMontpezat-de-Quercy
+FRFSZCivray le Grand Entrevin
+FRFTACaussade (Tarn-et-Garonne)
+FRFTCRéalville
+FRFTDAlbias
+FRFTGNajac
+FRFTHLaguépie
+FRFTILexos
+FRFTKVers
+FRFTLSt-Géry
+FRFTMConduche
+FRFTNSt-Cirq-Lapopie
+FRFTOSt-Martin-Labouval
+FRFTQCajarc
+FRFTRMontbrun
+FRFTSBagnac
+FRFTVPenchot
+FRFTWDecazeville Centre
+FRFTXDecazeville Fontvergne
+FRFTYMercues
+FRFTZDouelle
+FRFUAParnac
+FRFUBLuzech
+FRFUCPont-de-Castelfranc
+FRFUEPrayssac
+FRFUFPuy-l’Évêque
+FRFUGCordes-Vindrac
+FRFUJDuravel
+FRFUKSoturac
+FRFUMSalles-Courbatiès
+FRFUNVilleneuve-d’Aveyron
+FRFUOVillefranche-de-Rouergue
+FRFUPVillefranche-de-Lauragais
+FRFUTBram
+FRFUXLézignan-Corbières
+FRFUYCouffoulens – Leuc
+FRFUZVerzeille
+FRFVAPomas
+FRFVBLimoux
+FRFVCCouiza – Montazels
+FRFVDEspéraza
+FRFVECampagne-sur-Aude
+FRFVFGaillac
+FRFVGQuillan
+FRFVILisle-sur-Tarn
+FRFVJRabastens – Couffouleux
+FRFVLRoquesérière
+FRFVMMontastruc-la-Conseillère
+FRFVNGragnague
+FRFVQMarssac-sur-Tarn
+FRFVRLavaur
+FRFVSDamiatte – St-Paul
+FRFVTVielmur-sur-Agout
+FRFVUSemalens
+FRFVVLabruguière
+FRFVWSt-Amans-Soult
+FRFVXAlbine
+FRFVYLabastide-Rouairoux
+FRFWACarmaux
+FRFWBMirepoix
+FRFWCLacabarède
+FRFWDTanus
+FRFWELavelanet Centre
+FRFWFNaucelle
+FRFWGLaroque-d’Olmes
+FRFWHBaraqueville – Carcenac-Peyralès
+FRFWILuc-la-Primaube
+FRFWKAvignonet
+FRFWLCourniou
+FRFWOAureilhan
+FRFWPRabastens-de-Bigorre
+FRFWQVillecomtal-sur-Arros
+FRFWRMiélan
+FRFWTLaas
+FRFWVPommevic
+FRFWWGolfech
+FRFWXMontlaur
+FRFWYVillenouvelle
+FRFXALe Trois-et-Demi
+FRFXBSt-Vaury
+FRFXDIzaux
+FRFXELabastide
+FRFXHFréchet-Aure
+FRFXJGalié
+FRFXKSaléchan – Siradan
+FRFXOMazères-sur-Salat
+FRFXPSalies-du-Salat
+FRFXQMane
+FRFXRCastagnède-du-Salat
+FRFXSLacave
+FRFXUCaumont
+FRFXWSt-Lizier
+FRFXXLorp
+FRFXYVielle-Aure
+FRFXZPrechac
+FRFYALaroque-des-Arcs
+FRFYBLa Magdelaine
+FRFYCBouziès-Bas
+FRFYELarnagol Village
+FRFYFCadrieu
+FRFYGCaillac
+FRFYHFrontenac
+FRFYITouzac
+FRFYKAnglars-Juillac
+FRFYLPescadoires
+FRFYMRoquefort-sur-Garonne
+FRFYOAyzac
+FRFYPSt-Savin la Plaine
+FRFYQPlaisance
+FRFYRSt-Pierre-Toirac
+FRFYSBernac-Dessus
+FRFYTHiis
+FRFYUAntist
+FRFYVCauterets
+FRFYXSt-Sulpice-sur-Lèze
+FRFZBLapeyrouse
+FRFZCLouroux-de-Bouble
+FRFZDBellenaves
+FRFZESt-Bonnet-de-Rochefort
+FRFZGSt-Eloy-les-Mines
+FRFZHLa Bouble
+FRFZKSt-Gervais – Châteauneuf
+FRFZMCahors Regourd
+FRFZNLes Ancizes – St-Georges
+FRFZOMiélan Ville
+FRFZPManzat
+FRFZQLa Ville-Gozet
+FRFZSHuriel
+FRFZZPontgibaud
+FRGABVallon-en-Sully
+FRGACMagnette
+FRGADLes Trillers
+FRGAELe Vauriat
+FRGAFChamblet
+FRGAGCommentry
+FRGAIDurtol – Nohanent
+FRGAJSt-Sauves-d’Auvergne
+FRGAKLa Bourboule
+FRGALLe Mont-Dore
+FRGAMMauriac Lycée Cortat
+FRGANGannat
+FRGATGap
+FRGAWBudelière – Chambon
+FRGAXEvaux-les-Bains
+FRGAZAuzances
+FRGBBAnos PN
+FRGBCLétrade
+FRGBDGiat
+FRGBFYtrac
+FRGBGLaroquebrou
+FRGBILacapelle-Viescamp
+FRGBJMaurs
+FRGBKPers
+FRGBLBoisset
+FRGBMLe Rouget
+FRGBPBagiry
+FRGBQBertren Abri
+FRGBTMauriac
+FRGBVVendes
+FRGBXBertren Nord
+FRGCCVic-sur-Cère
+FRGCFLe Lioran
+FRGCGMurat
+FRGCJBertren Sud
+FRGCKCazaux-Layrisse
+FRGCOGrenade-sur-l’Adour
+FRGCPCazères-sur-l’Adour
+FRGCQBarcelonne-du-Gers
+FRGCRSt-Germe
+FRGCSRiscle
+FRGCTCastelnau-Rivière-Basse
+FRGCUCahuzac-sur-Adour
+FRGCVSt-Laurent – St-Paul
+FRGCWCantaous – Tuzaguet
+FRGCXChaum Pont
+FRGCYCapvern
+FRGCZOzon – Lanespède
+FRGDATournay
+FRGDBBordes – Lhez
+FRGDFSéméac – Marcadieu
+FRGDGOssun
+FRGDHSoublecause
+FRGDIVillefranque (Hautes Pyrénées)
+FRGDJSt-Pé-de-Bigorre
+FRGDLLau-Balagnas
+FRGDMLa Barthe-de-Neste – Avezac-Prat-Lahitte
+FRGDNLortet
+FRGDOHèches
+FRGDPRebouc
+FRGDQSarrancolin
+FRGDSArengosse
+FRGDTYgos
+FRGDUSt-Martin-d’Oney
+FRGDVSoues
+FRGDWSalles-Adour
+FRGDXBernac-Debat
+FRGDYVielle-Adour
+FRGDZMontgaillard (Hautes Pyrénées)
+FRGEAOrdizan
+FRGEBPouzac
+FRGECBagnères-de-Bigorre
+FRGEDBazet
+FRGEEAndrest
+FRGEFPujo
+FRGEGVic-en-Bigorre
+FRGEHNouilhan
+FRGEIMaubourguet Centre
+FRGEJCaussade (Hautes Pyrénées)
+FRGEKHères
+FRGEXGex Centre
+FRGEZMontaut – Bétharram
+FRGFBCoarraze – Nay
+FRGFCAssat
+FRGFFArtix
+FRGFIOrthez
+FRGFLPeyrehorade
+FRGFRGranville
+FRGFVEspès-Undurein
+FRGFXMauléon
+FRGFYCierp Place Viviès
+FRGGAGuilherand – Granges
+FRGGGOgeu-les-Bains
+FRGGHOloron-Ste-Marie
+FRGGIGurmençon
+FRGGKEscot
+FRGGLSarrance
+FRGGMBedous
+FRGGNLescun
+FRGGOEtsaut
+FRGGPGuingamp
+FRGGQUrdos
+FRGGRForges-d’Abel
+FRGGTBoucau
+FRGGYSaubusse-les-Bains
+FRGGZSt-Geours
+FRGHASt-Vincent-de-Tyrosse
+FRGHBBénesse-Maremne
+FRGHCLabenne
+FRGHDOndres
+FRGHFGaud
+FRGHGGuéthary
+FRGHIVillefranque (Pyrénées Atlantiques)
+FRGHJUstaritz
+FRGHLHalsou-Larressore
+FRGHMCambo-les-Bains
+FRGHNItxassou
+FRGHPBidarray – Pont-Noblia
+FRGHRSt-Jean-Pied-de-Port
+FRGHSEsténos
+FRGHVGouaux-de-Luchon
+FRGHWLoures-Barousse
+FRGHXSaléchan Embranchement
+FRGICGivors
+FRGINFerrières
+FRGIOLe Loreur
+FRGIVPratviel la Ferme
+FRGIWSiradan
+FRGIXLa Pomarède
+FRGIYPeyrens
+FRGIZRevel LEP
+FRGJAPont-Crouzet
+FRGJCMirande
+FRGJKOulmes Centre
+FRGJMGray Gare Routière
+FRGJRPont-de-Lugagnan
+FRGJTCahors Terre Rouge
+FRGJUHendaye-Plage – Les Deux Jumeaux
+FRGJYMauvezin
+FRGJZSolomiac
+FRGKAMontech
+FRGKBArreau
+FRGKCCadéac-les-Bains
+FRGKDAncizan
+FRGKEGuchen
+FRGKFBazus
+FRGKGGuchan
+FRGKHBourisp
+FRGKJCampan
+FRGKKSte-Marie-de-Campan
+FRGKLArtigues (Hautes Pyrénées)
+FRGKNLa Mongie
+FRGLFBoutigny
+FRGLYBois-le-Roi
+FRGMASt-Mammès
+FRGMNVilleneuve-la-Guyard
+FRGMOChampigny-sur-Yonne
+FRGMPPont-sur-Yonne
+FRGMQÉtigny-Véron
+FRGMRVilleneuve-sur-Yonne
+FRGMSSt-Julien-du-Sault
+FRGMUJoigny
+FRGMXNeuvy-Sautour
+FRGNAChemilly-Appoigny
+FRGNBGrenoble
+FRGNDMonéteau-Gurgy
+FRGNFAugy-Vaux
+FRGNGChamps-St-Bris
+FRGNHVincelles
+FRGNIVermenton
+FRGNJLucy-sur-Cure-Bessy
+FRGNKArcy-sur-Cure
+FRGNLGrenoble
+FRGNMVoutenay
+FRGNNSermizelles-Vézelay
+FRGNSAvallon
+FRGNTArgent-sur-Sauldre
+FRGNVMailly-la-Ville
+FRGNXMontargis
+FRGOANemours-St-Pierre
+FRGOCSouppes – Château-Landon
+FRGOGNogent-sur-Vernisson
+FRGOHGien
+FRGPAPontaix
+FRGPNVillechaud
+FRGPPLa Marche
+FRGPQGarchizy
+FRGPRVauzelles
+FRGPSNevers les Perrières
+FRGPUSt-Léger-des-Vignes
+FRGPVVerneuil
+FRGPWAvrée
+FRGPXLe Creusot
+FRGPYSt-Didier-sur-Arroux
+FRGPZMesvres
+FRGQABroye
+FRGQBSt-Symphorien-de-Marmagne
+FRGQCMarmagne-sous-Creusot
+FRGQJSaint-Amancet
+FRGQKSt-Léger-sur-Dheune
+FRGQLViviers-lès-Montagnes la Pierre Plantée
+FRGQNCheilly-lès-Maranges
+FRGQRSincey-lès-Rouvray
+FRGQSLa Roche-en-Brenil
+FRGQTMolphey
+FRGQUSt-Didier
+FRGQVSaulieu
+FRGQWSt-Martin-de-la-Mer
+FRGQXLiernais
+FRGQYBrazey-en-Morvan
+FRGQZManlay
+FRGRABarnay
+FRGRBCordesse – Igornay
+FRGRCL’Orme – St-Pantaléon
+FRGRDAutun
+FRGREBrion – Laizy
+FRGRGBlanzy
+FRGRHMontceau-les-Mines
+FRGRIGaluzot
+FRGRJCiry-le-Noble
+FRGRKGénelard
+FRGRNDigoin
+FRGRPSt-Julien – Changy
+FRGRQDardilly le Jubin
+FRGRRChauffailles
+FRGRUMarcigny – St-Martin-du-Lac
+FRGRVSt-Agnan
+FRGRWGilly-sur-Loire
+FRGRXCharolles
+FRGRYGray
+FRGSCBriare
+FRGSHCosne-sur-Loire
+FRGSITracy – Sancerre
+FRGSJPouilly-sur-Loire
+FRGSKMesves – Bulcy
+FRGSLLa Charité-sur-Loire
+FRGSMTronsanges
+FRGSNPougues-les-Eaux
+FRGSOFourchambault
+FRGSPDardilly les Mouilles
+FRGSRSt-Pierre-le-Moutier
+FRGSSChantenay-St-Imbert
+FRGSTVilleneuve-sur-Allier
+FRGSUBessay
+FRGSWVarennes-sur-Allier
+FRGTAMontbeugny
+FRGTBThiel-sur-Acolin
+FRGTCDompierre – Sept-Fons (Auvergne-Rhône-Alpes)
+FRGTDDiou (Allier)
+FRGTEImphy
+FRGTFBéard
+FRGTGSougy
+FRGTHDecize
+FRGTICercy-la-Tour
+FRGTJFours
+FRGTKRémilly – St-Honoré-les-Bains
+FRGTLLuzy
+FRGTPCorbigny
+FRGTQDirol
+FRGTRFlez-Cuzy – Tannay
+FRGTSAsnois
+FRGTXClamecy
+FRGTZCoulanges-sur-Yonne
+FRGUBChâtel-Censoir
+FRGUCLa Chapelle-sous-Dun
+FRGUDMalbuisson
+FRGUPRully
+FRGUQParis-L’Hôpital
+FRGUSNeuilly-lès-Dijon
+FRGUTSully le Château
+FRGUUSt-Léger-du-Bois – Sully
+FRGUVBrétigny – Norges
+FRGUWLantenay
+FRGUXVelars
+FRGVDOloron-Ste-Marie Impôts
+FRGVHOloron-Ste-Marie Station
+FRGVJOuges
+FRGVKLongecourt
+FRGVMChaugey
+FRGVNArros
+FRGVOSarrance Pont
+FRGVPBedous Parking
+FRGVQBedous Suberlache
+FRGVRPont-d’Esquit
+FRGVSGièvres
+FRGVUPont-de-Lescun
+FRGVVEygun
+FRGVWDijon Porte Neuve
+FRGVXMalain
+FRGVYBlaisy-Bas
+FRGVZVerrey
+FRGWAThenissey
+FRGWBUrdos Douane
+FRGWCLes Laumes Alésia
+FRGWDSansanet
+FRGWEMontbard
+FRGWFNuits-sous-Ravières
+FRGWJTonnerre
+FRGWLPeyranère
+FRGWMSomport Station
+FRGWNSemur-en-Auxois
+FRGWPGenlis
+FRGWQCollonges (Côte d’Or)
+FRGWRVillers-les-Pots
+FRGWSAuxonne
+FRGXAGevrey-Chambertin
+FRGXBVougeot
+FRGXCNuits-St-Georges
+FRGXDCorgoloin
+FRGXEMeursault
+FRGXFFontaines – Mercurey
+FRGXGNolay
+FRGXISaulon
+FRGXJBrazey-en-Plaine
+FRGXKPagny
+FRGXLSeurre
+FRGXOMervans
+FRGXRLouhans
+FRGXYRuffey
+FRGXZSt-Julien – Clénay
+FRGYAGemeaux
+FRGYBIs-sur-Tille
+FRGYGChange
+FRGYJDezize
+FRGYMLa Rivière
+FRGYNSte-Colombe
+FRGYOLes Granges-Narboz
+FRGYPBonnevaux
+FRGYQVaux-et-Chantegrue
+FRGYRLabergement-Ste-Marie
+FRGYTLes Granges – Ste-Marie
+FRGYVSt-Antoine
+FRGYWMétabief
+FRGYXChampagnole Paul-Émile Victor
+FRGYZChampagnole
+FRGZCLa Chaux-des-Crotenay
+FRGZDLa Chaumusse Fort du Plasne
+FRGZESt-Laurent-en-Grandvaux
+FRGZFMorbier
+FRGZGMorez
+FRGZHLes Hôpitaux-Neufs
+FRGZIJougne
+FRGZMBesançon Mouillère
+FRGZNMontferrand – Thoraise
+FRGZOTorpes – Boussières
+FRGZPByans
+FRGZQLiesle
+FRGZRArbois
+FRGZTPoligny
+FRGZUSt-Lothain
+FRGZWDomblans – Voiteur
+FRGZZCousance
+FRHABDannemarie – Velesmes
+FRHACSt-Vit
+FRHADRanchot
+FRHAFOrchamps
+FRHAGHaguenau
+FRHAJRoche-lez-Beaupré
+FRHAKNovillars
+FRHALDeluz
+FRHAMLaissey
+FRHANHan-sur-Nied
+FRHAQBaume-les-Dames
+FRHASSaône
+FRHATMamirolle
+FRHAUL’Hôpital-du-Gros-Bois
+FRHAVÉtalans
+FRHAWLe Valdahon
+FRHAXAvoudrey
+FRHAYHymont – Mattaincourt
+FRHBAGilley
+FRHBFAmbert Ville
+FRHBGHombourg-Budange
+FRHBMLe Breuil-sur-Couze Lycée
+FRHBNLe Valdahon Camp Militaire
+FRHBOVitrolles Aéroport Marseille-Provence TER
+FRHBQMontbarrey
+FRHBTSalins-les-Bains
+FRHBVAmpilly-le-Sec
+FRHBWCoulmier-le-Sec
+FRHBXEtais
+FRHBYPuits
+FRHCDLyon Vaise
+FRHCEAmplepuis
+FRHCFSt-Victor – Thizy
+FRHCGRégny
+FRHCICouzon-au-Mont-d’Or
+FRHCJAlbigny – Neuville
+FRHCKQuincieux
+FRHCLClermont-Ferrand la Rotonde
+FRHCMAnse
+FRHCNSt-Georges-de-Reneins
+FRHCOBelleville-sur-Saône
+FRHCQChazay – Marcilly
+FRHCRSt-Romain-de-Popey
+FRHCSPontcharra – St-Forgeux
+FRHCTTarare
+FRHCUÉcully – La Demi-Lune
+FRHCVLe Méridien
+FRHCWCharbonnières-les-Bains
+FRHCXLa Tour-de-Salvagny
+FRHCYLentilly
+FRHCZFleurieux-sur-l’Arbresle
+FRHDBLes Flachères
+FRHDEDommartin – Lissieu
+FRHDFCivrieux-d’Azergues
+FRHDGChâtillon-d’Azergues
+FRHDHChessy
+FRHDILe Breuil
+FRHDJBois-d’Oingt – Légny
+FRHDLTernand
+FRHDMChamelet
+FRHDOChambost-Allières
+FRHDRSt-Nizier-d’Azergues
+FRHDTPoule
+FRHDUBois-d’Oingt Centre
+FRHDVOullins
+FRHDWPierre-Bénite
+FRHDXIrigny-Yvours
+FRHDYVernaison
+FRHEBGrigny le Sablon
+FRHEEGivors Ville
+FRHEGFeyzin
+FRHEHSérézin
+FRHEITernay
+FRHEJEstressin
+FRHELSt-Clair les Roches
+FRHENLe Péage-de-Roussillon
+FRHEPBrignais
+FRHERVénissieux
+FRHESHesdigneul
+FRHETSt-Priest
+FRHEWSt-Quentin-Fallavier
+FRHEXLa Verpillière
+FRHEYBourgoin-Jallieu
+FRHFACessieu
+FRHFBLa Tour-du-Pin
+FRHFCCrépieux-la-Pape
+FRHFEMiribel
+FRHFFSt-Maurice-de-Beynost
+FRHFGBeynost
+FRHFIMontluel
+FRHFJMeximieux – Pérouges
+FRHFLSathonay – Rillieux
+FRHFMLes Échets
+FRHFNMionnay
+FRHFOSt-André-de-Corcy
+FRHFPSt-Marcel-en-Dombes
+FRHFQVillars-les-Dombes
+FRHFRMarlieux – Châtillon
+FRHFSSt-Paul-de-Varax
+FRHFTServas – Lent
+FRHFWGivry
+FRHFXSt-Désert
+FRHFYBuxy
+FRHFZJully-les-Buxy
+FRHGALes Filletières
+FRHGBSt-Boil
+FRHGDHagondange
+FRHGESt-Gengoux
+FRHGFMalay
+FRHGGCormatin
+FRHGHTaizé Gare
+FRHGIMassilly
+FRHGJLa Croix-Blanche – Sologny
+FRHGKLa Roche-Vineuse – Milly
+FRHGLPrisse
+FRHGMCharnay – Condemine
+FRHGPSennecey-le-Grand
+FRHGQTournus
+FRHGSFleurville – Pont-de-Vaux
+FRHGTSenozan
+FRHGUMâcon Ville
+FRHGVCrêches-sur-Saône
+FRHGWPontanevaux
+FRHGXRomanèche-Thorins
+FRHGYPont-de-Veyle
+FRHGZSt-Jean-sur-Veyle
+FRHHAVonnas
+FRHHBMézériat
+FRHHCPolliat
+FRHHDSt-Étienne Châteaucreux
+FRHHEPouilly-sous-Charlieu
+FRHHGSt-Étienne la Terrasse
+FRHHHSt-Étienne le Clapier
+FRHHISt-Étienne Bellevue
+FRHHJVeauche – St-Galmier
+FRHHKBouthéon
+FRHHLLa Fouillouse
+FRHHOSt-Chamond
+FRHHQRive-de-Gier
+FRHHSAndrézieux
+FRHHTBonson
+FRHHUSury-le-Comtal
+FRHHVSt-Romain-le-Puy
+FRHHWMontbrison
+FRHHXBoën
+FRHICSt-Hilaire-de-Chaléons
+FRHIDTarsac
+FRHIFMaubourguet Marmajou
+FRHIGTarbes Boulevard Martinet
+FRHIJSoumoulou les Glycines
+FRHILLa Ricamarie
+FRHIMLe Chambon-Feugerolles
+FRHINFraisse – Unieux
+FRHIOHirson Écoles
+FRHIPBlagnac Mairie
+FRHIQAurec
+FRHIRHirson
+FRHISHis
+FRHITBas-Monistrol
+FRHIUPont-de-Lignon
+FRHIWSt-Jean-de-Monts Avenue de la Forêt
+FRHIXSt-Hilaire-de-Chaléons Centre
+FRHIZSt-Jodard
+FRHJABalbigny
+FRHJBFeurs
+FRHJCMontrond-les-Bains
+FRHJDSt-Étienne Carnot
+FRHJESt-Fons
+FRHJMSte-Pazanne Rue du Vigneau
+FRHJNNéronde-sur-Dore
+FRHJQNantes Pirmil
+FRHJUSt-Georges-d’Aurac Bourg
+FRHJWLachaud – Curmilhac
+FRHKBPontchâteau Église
+FRHKCPuy-Guillaume
+FRHKFPuy-Guillaume
+FRHKHPuy-Guillaume Ville
+FRHKKLapalisse – St-Prix
+FRHKORoyat – Chamalières
+FRHKPGerzat
+FRHKQDréfféac Église
+FRHKRPont-du-Château
+FRHKTPontmort
+FRHKUAubiat
+FRHKVSt-Gildas-des-Bois Rue de la Gare
+FRHKWSarliève – Cournon
+FRHKXLe Cendre – Orcet
+FRHKYLes Martres-de-Veyre
+FRHKZVic-le-Comte
+FRHLAParent – Coudes – Champeix
+FRHLBIssoire
+FRHLCLe Breuil-sur-Couze
+FRHLEBrassac-les-Mines – Ste-Florine
+FRHLFBrioude
+FRHLHPaulhaguet
+FRHLILangeac
+FRHLKMonistrol-d’Allier
+FRHLLChapeauroux
+FRHLMLangogne
+FRHLNLuc
+FRHLOSéverac Rue de la Gare
+FRHLQVertaizon
+FRHLSLezoux
+FRHLVChabreloche
+FRHLXFontenay-le-Comte Pôle Santé
+FRHLYCourpière
+FRHLZGiroux
+FRHMAOlliergues
+FRHMCVertolaye
+FRHMDAmbert
+FRHMEMarsac-en-Livradois
+FRHMFArlanc
+FRHMGLa Roche-sur-Yon Place de Vendée
+FRHMHLuçon Centre
+FRHMILa Flèche Lycée Bouchevreau
+FRHMNBorne
+FRHMOLavoûte-sur-Loire
+FRHMPSt-Vincent-le-Château
+FRHMQVorey
+FRHMRChamalières-sur-Loire
+FRHMSRetournac
+FRHMTLa Chomette
+FRHMWRiom-es-Montagnes
+FRHMXCerans Église
+FRHMYMassiac-Blesle
+FRHMZGuécélard Belle Étoile
+FRHNALe Mans Pontlieue
+FRHNBAmazy
+FRHNDMonceaux-le-Comte
+FRHNESt-Loup Place de l’Église
+FRHNGLe Mans Viaduc
+FRHNILa Place (Malay)
+FRHNJLes Marguerons
+FRHNKMuse
+FRHNLPont-de-Cotte
+FRHNMRemigny
+FRHNPLe Mans Boulevard Lefaucheux
+FRHNQSt-Symphorien-des-Bois
+FRHNWVions – Chanaz
+FRHNXChindrieux
+FRHNZViviers-du-Lac
+FRHOAHœnheim-Tram
+FRHOBCholet les Halles
+FRHOFChamousset
+FRHOGArgentine
+FRHOHÉpierre – St-Léger
+FRHOILes Chavannes – St-Rémy
+FRHOJSt-Avre – La Chambre
+FRHOLAiguebelette-le-Lac
+FRHOMLépin-le-Lac – La Bauche
+FRHONLa Bridoire
+FRHOOSt-Béron – La Bridoire
+FRHOPDomessin – Le-Bonnard
+FRHOQPont-de-Beauvoisin
+FRHOSLes Abrets – Fitilieu
+FRHOTVirieu-le-Grand – Belley
+FRHOVGrésy-sur-Isère
+FRHOWFrontenex
+FRHOXDiebling Maison Forestière
+FRHOZLa Bathie
+FRHPACevins
+FRHPBNotre-Dame-de-Briançon
+FRHPCPetit-Cœur – La Léchère
+FRHPDAigueblanche
+FRHPFRomelfing Église
+FRHPGLandry
+FRHPNSt-Jean-de-Maurienne – Arvan
+FRHPPRomelfing Route Départementale
+FRHPSCollonges (Ain)
+FRHPTLongeray
+FRHPVVal-Thoiry
+FRHQBLa Vavrette – Tossiat
+FRHQCSt-Martin-du-Mont
+FRHQDPont-d’Ain
+FRHQEAmbronay – Priay
+FRHQFSt-Étienne-du-Bois
+FRHQGLe Moulin-des-Ponts
+FRHQHColigny
+FRHQICeyzériat
+FRHQJRemiremont Pont
+FRHQKVillereversure
+FRHQLSimandre-sur-Suran
+FRHQMCize – Bolozon
+FRHQNNurieux
+FRHQONantua
+FRHQPLes Neyrolles
+FRHQQMontréal
+FRHQRMartignat
+FRHQSBellignat
+FRHQWMolinges
+FRHRCVatimont – Mairie
+FRHRESt-Rambert-en-Bugey
+FRHRFTenay – Hauteville
+FRHRLFarges
+FRHRMGreny
+FRHRNSous-Peron
+FRHROSt-Jean-de-Gonville
+FRHRQYutz St-Vitus
+FRHRTChevry
+FRHRVEchenevex
+FRHRWGrilly
+FRHRYDivonne-les-Bains
+FRHRZPougny – Chancy
+FRHSBValleiry
+FRHSCMerten République
+FRHSDSt-Julien-en-Genevois
+FRHSGAngers Université
+FRHSKMachilly
+FRHSLBons-en-Chablais
+FRHSNPerrignier
+FRHSSChâtillon-en-Michaille
+FRHSTSt-Germain-de-Joux
+FRHSUCharix – Lalleyriat
+FRHSVHirson
+FRHSXSeyssel – Corbonod
+FRHTBGrésy-sur-Aix
+FRHTERumilly
+FRHTFLyon Jean Macé
+FRHTGHettange-Grande
+FRHTKPringy (Haute Savoie)
+FRHTMSt-Martin-Bellevue
+FRHTOGroisy – Thorens-la-Caille
+FRHTSChartres
+FRHTTSt-Pierre-en-Faucigny
+FRHTVBonneville
+FRHTWMarignier
+FRHTZCluses
+FRHUBMagland
+FRHUFReignier
+FRHUQChedde
+FRHURServoz
+FRHUTViaduc-Ste-Marie
+FRHUULes Houches
+FRHUVTaconnaz
+FRHUWLes Bossons
+FRHUXLes Pélerins
+FRHUYLes Moussoux
+FRHUZLes Praz-de-Chamonix
+FRHVALes Tines
+FRHVBLa Joux
+FRHVCArgentière
+FRHVDMontroc-le-Planet
+FRHVEVallorcine
+FRHVFLe Buet
+FRHVIVirieu-sur-Bourbre
+FRHVJChabons
+FRHVKLe Grand-Lemps
+FRHVMRives
+FRHVNReaumont – St-Cassien
+FRHVOVoiron
+FRHVQVoreppe
+FRHVRSt-Egrève – St-Robert
+FRHVSGrenoble Universités Gières
+FRHVVBrignoud
+FRHVXGoncelin
+FRHVZPontcharra-sur-Breda – Allevard
+FRHWAPont-de-Claix
+FRHWBJarrie – Vizille
+FRHWCSt-Georges-de-Commiers
+FRHWEMonestier-de-Clermont
+FRHWGClelles – Mens
+FRHWKLus-la-Croix-Haute
+FRHWNMoirans – La-Galifette
+FRHWOGenève Voyageurs
+FRHWSGrésin
+FRHWTLogras
+FRHWUSauverny
+FRHWVVillemotier
+FRHXESisteron
+FRHXGChâteau-Arnoux Mairie
+FRHXHLes Mées
+FRHXJLa Brillanne – Oraison
+FRHXLVolx
+FRHXMManosque – Gréoux-les-Bains
+FRHXNPertuis
+FRHXOMeyrargues
+FRHXPGardanne
+FRHXQSimiane
+FRHXRMalijai
+FRHXSMallemoisson
+FRHXVL’Ariane – La Trinité
+FRHXWSéon – St-Henry
+FRHXXSt-Louis-les-Aygalades
+FRHYASt-Marcel
+FRHYBLa Pomme
+FRHYCLa Penne-sur-Huveaune
+FRHYDAubagne
+FRHYECassis
+FRHYFSeptèmes
+FRHYHSte-Marthe-en-Provence
+FRHYKSt-Chamas
+FRHYLBerre
+FRHYMRognac
+FRHYOPas-des-Lanciers
+FRHYPIstres
+FRHYQRassuen
+FRHYRFos-sur-Mer
+FRHYSCroix-Sainte
+FRHYTMartigues
+FRHYVLa Couronne – Carro
+FRHYWSausset-les-Pins
+FRHYXCarry-le-Rouet
+FRHYYLa Redonne – Ensuès
+FRHYZNiolon
+FRHZAArles
+FRHZCOrgon
+FRHZDSénas
+FRHZELamanon
+FRHZFSalon
+FRHZISt-Cyr – Les Lecques – La Cadière
+FRHZJOllioules – Sanary-sur-Mer
+FRHZKHazebrouck
+FRHZLLa Seyne – Six-Fours
+FRHZMLa Garde
+FRHZNSolliès-Pont
+FRHZOCuers – Pierrefeu
+FRHZPPuget-Ville
+FRHZQCarnoules
+FRHZRPignans
+FRHZSGonfaron
+FRHZTLe Luc-et-le-Cannet
+FRHZUVidauban
+FRHZZVilleneuve-Loubet Plage
+FRIABCros-de-Cagnes
+FRIACSt-Laurent-du-Var
+FRIADCap-d’Ail
+FRIAECap-Martin – Roquebrune
+FRIAFCarnoles
+FRIAGMenton – Garavan
+FRIAILa Trinité-Victor
+FRIAJDrap – Cantaron
+FRIAKPeillon – Ste-Thècle
+FRIALPeille
+FRIAML’Escarène
+FRIANTouët-de-l’Escarène
+FRIAOSospel
+FRIAQFontan – Saorge
+FRIARSt-Dalmas-de-Tende
+FRIASLa Brigue
+FRIATTende
+FRIAUVievola
+FRIAVPins-Justaret
+FRIBAFréjus Gare Autotrain
+FRIBBBoulouris-sur-Mer
+FRIBCLe Dramont
+FRIBDAnthéor – Cap-Roux
+FRIBELe Trayas
+FRIBFThéoule-sur-Mer
+FRIBHCannes – La Bocca
+FRIBJGolfe-Juan – Vallauris
+FRIBKBiot
+FRIBLGrasse
+FRIBMRanguin
+FRIEOSt-Rambert-d’Albon
+FRIEQSt-Vallier-sur-Rhône
+FRIERTain-L’Hermitage – Tournon
+FRIEUÉtoile
+FRIEVL’Isle-d’Abeau
+FRIEWLoriol
+FRIEXAnnonay Gare Routière
+FRIEYAnnonay Zone Industrielle
+FRIFALa Voulte Mairie
+FRIFBSt-Péray
+FRIFCLa Voulte
+FRIFERomans – Bourg-de-Péage
+FRIFFSt-Hilaire – St-Nazaire
+FRIFGSt-Marcellin
+FRIFHVinay
+FRIFIPoliénas
+FRIFJTullins – Fures
+FRIFKAouste-sur-Sye
+FRIFLSaillans
+FRIFMVercheny
+FRIFPLuc-en-Diois
+FRIGSChorges
+FRIGVEmbrun
+FRIGZMontdauphin – Guillestre
+FRIHCL’Argentière – Les-Ecrins
+FRIHISerres
+FRIHLLaragne
+FRIHMDonzère
+FRIHNPierrelatte
+FRIHOBollène-la-Croisière
+FRIHPLe Teil Sablons
+FRIHQLe Teil
+FRIHRPont-Saint-Esprit
+FRIHSBagnols-sur-Cèze
+FRIHTLe Teil Melas
+FRIHXCourthézon
+FRIHYBédarrides
+FRIHZSorgues – Châteauneuf-du-Pape
+FRIIEMontfavet
+FRIIFMorières-lès-Avignon
+FRIIGSt-Saturnin-d’Avignon
+FRIIHGadagne
+FRIIILe Thor
+FRIIJL’Isle-sur-Sorgue – Fontaine-de-Vaucluse
+FRIIKCavaillon
+FRIILIssoire Lycée Deville
+FRIIMCarpentras
+FRIINIssoire Lycée Murat
+FRIIOIssoire
+FRIITMontoison
+FRIIUAllex
+FRIIVGrane
+FRIIWBeauvallon
+FRIJBLunel
+FRIJCLunel-Viel
+FRIJDValergues – Lansargues
+FRIJFBaillargues
+FRIJGSt-Aunès
+FRIJIVilleneuve-lès-Maguelonne
+FRIJJVic-la-Gardiole – Mireval
+FRIJKFrontignan
+FRIJLBeaucaire
+FRIJQMilhaud
+FRIJRUchaud
+FRIJSVergèze-Codognan
+FRIJTGallargues
+FRIJUChasseradès
+FRIJVFleurance Gendarmerie
+FRIJWVillefort
+FRIJYGénolhac
+FRIJZChamborigaud
+FRIKASte-Cécile-d’Andorge
+FRIKBLa Levade
+FRIKCLa Grand-Combe la Pise
+FRIKEBoé la Couronne
+FRIKGAgen Lycée Palissy
+FRIKHAgen Payou
+FRIKIBoucoiran
+FRIKJNozières – Brignon
+FRIKKSt-Geniès-de-Malgoirès
+FRIKLFons-St-Mamert
+FRIKMEstillac
+FRIKOAubiac
+FRIKPBessèges
+FRIKQRobiac
+FRIKRGammal
+FRIKSMolières-sur-Cèze
+FRIKTSt-Ambroix
+FRIKUSt-Julien-de-Cassagnas les Fumades
+FRIKVSalindres
+FRIKZLaplume
+FRILAGénérac
+FRILBBeauvoisin
+FRILCVauvert
+FRILDLe Cailar
+FRILEAimargues
+FRILFSt-Laurent-d’Aigouze
+FRILGLe Grau-du-Roi
+FRILIVilledieu-les-Poêles Centre
+FRILJLamontjoie
+FRILKLigardes
+FRILPPort-la-Nouvelle
+FRILQLeucate – La-Franqui
+FRILRCoursan
+FRILUVias
+FRILVMarseillan-Plage
+FRILWCondom
+FRILYMouchan
+FRIMBMontpaon
+FRIMCCeilhes – Roqueredonde
+FRIMDLes Cabrils
+FRIMFLunas
+FRIMGLe Bousquet-d’Orb
+FRIMHBédarieux
+FRIMKMagalas
+FRIMMSt-Pons
+FRIMOGondrin
+FRIMQEauze
+FRIMSAire-sur-l’Adour Office de Tourisme
+FRIMTSegos
+FRIMUTalizat
+FRIMVAndelat
+FRIMWSt-Flour – Chaudes-Aigues
+FRIMXSt-Agnet
+FRIMYSarron
+FRIMZGarlin
+FRINBSt-Chély-d’Apcher
+FRINCAumont-Aubrac
+FRINEMarvejols
+FRINFChirac
+FRINHBanassac – La Canourgue
+FRINJCampagnac – St-Geniez
+FRINKEngayresque
+FRINLAguessac
+FRINMSt-Georges-de-Luzençon
+FRINNSt-Rome-de-Cernon
+FRINOTournemire – Roquefort
+FRINPSt-Affrique
+FRINQLes Salèlles
+FRINRChanac
+FRINSLe Bruel
+FRINTBarjac
+FRINUClaracq
+FRINWBagnols – Chadenet
+FRINYBelvezet
+FRIOAGages Mairie
+FRIOBBertholène
+FRIOCLaissac
+FRIODRecoules
+FRIOESalses
+FRIOFRivesaltes
+FRIOGElne
+FRIOILalonquette
+FRIOKAuriac
+FRIOLLe Soler
+FRIOMSt-Féliu-d’Avail
+FRIONMillas
+FRIOOIlle-sur-Têt
+FRIOPAstis
+FRIOQVinça
+FRIORPrades – Molitg-les-Bains
+FRIOSSerdinya
+FRIOTJoncet
+FRIOUOlette-Canaveilles-les-Bains
+FRIOVNyers
+FRIOWThuès-les-Bains
+FRIOXThuès
+FRIOYFontpédrouse-St-Thomas-les-Bains
+FRIOZSauto
+FRIPAPlanès
+FRIPBMont-Louis-La Cabanasse
+FRIPCBolquère-Eyne
+FRIPDEstavar
+FRIPESaillagouse
+FRIPFSte-Léocadie
+FRIPGOsseja
+FRIPHUr-les-Escaldes
+FRIPIBena-Fanès
+FRIPKChénérailles
+FRIPLCourcelles
+FRIPMNavailles-Angos
+FRIPNCreissels
+FRIPOSauvagnon
+FRIPPSerres-Castet
+FRIPRGouzon
+FRIQDLanveoc
+FRIQFPlonevez-Porzay
+FRIQHLocronan
+FRIRKTruyes
+FRIRXVillefranche-de-Rouergue Liberté
+FRIRYSt-Nic – Pentrez
+FRISILaroche-Migennes
+FRISKSt-Florentin – Vergigny
+FRJABLa Pouge
+FRJACLe Verdeau
+FRJADLes Chabannes
+FRJAEMontboucher
+FRJAFPanazol
+FRJAGPontarion
+FRJAILa Bernerie-en-Retz Centre
+FRJALLe Pas-de-la-Case
+FRJAMJarville-la-Malgrange
+FRJAQMontgaillard (Haute Garonne)
+FRJARLes Moutiers-en-Retz Centre
+FRJBASt-Christophe-sur-le-Nais
+FRJBJRoyères
+FRJBKSauviat-sur-Vige
+FRJBMMonnaie Jean-Baptiste Moreau
+FRJBQFerney Centre
+FRJBSOuge
+FRJBWSt-Loup-sur-Semouse
+FRJCACannes
+FRJDQLyon St-Exupéry TGV
+FRJEBMeymac Bourg
+FRJEELa Baule-Escoublac
+FRJFLThann Centre
+FRJFMRochefort-Montagne
+FRJFOTauves
+FRJFQLanobre
+FRJFRChâtillon-sur-Seine Avenue Joffre
+FRJFSChâtillon-sur-Seine Ville
+FRJFTSantenay-le-Haut
+FRJFUNolay Place Carnot
+FRJFVÉpinac la Garenne
+FRJFWÉpinac Hauts des Champs
+FRJFXÉpinac Quartier Dinay
+FRJFYAutun Lycée technique
+FRJFZLes Huichards
+FRJGAFrontenaud Mairie
+FRJGBSt-Amour Abri PTT
+FRJGCNanc-lès-St-Amour
+FRJGDSaisy
+FRJGRCanfranc
+FRJGTGodenvillers
+FRJITSainte-Marie-aux-Mines (Musées)
+FRJIUSainte-Marie-aux-Mines (Mairie)
+FRJIVSainte-Marie-aux-Mines (Place de Gaulle)
+FRJIWSainte-Marie-aux-Mines (Thêatre)
+FRJIXSainte-Marie-aux-Mines (Super U)
+FRJIYSainte-Marie-aux-Mines (Services Techniques)
+FRJJPChâtenois Gare
+FRJJRSte-croix-aux-mines – Stimbach
+FRJJZKaltenhouse – Rue de Bischwiller
+FRJKEObernai Passage à niveau
+FRJKLIssoudun Jardin
+FRJLOJussey
+FRJLPJuan-les-Pins
+FRJLQRomorantin Lycée Claude de France
+FRJLSMonnaie Gendarmerie
+FRJLTJoué-lès-Tours
+FRJLUMontierchaume Place Couturier
+FRJLVReignac Bourg du Fau
+FRJMZChartres Pôle d’Échanges – Compa
+FRJOOTroyes – Theatre-de-Champagne
+FRJOSJosselin
+FRJSSJussey Centre
+FRJSWMantes-la-Jolie TGV
+FRJSYJuvisy
+FRJTLJoué-lès-Tours
+FRJTOBoulazac Isle Manoire
+FRJULSt-Julien-en-St-Alban
+FRJUSFréjus
+FRJXXLes Aubrais – Gare Routière
+FRJXZParis Austerlitz – Gare Routière
+FRKBCBarbâtre
+FRKBDLa Guérinière
+FRKBVDossenheim-sur-Zinsel – Mairie
+FRKBWDossenheim-sur-Zinsel – Lotissement
+FRKBXNeuwiller-lès-Saverne – Pharmacie
+FRKBYNeuwiller-lès-Saverne – Rue de Bouxwiller
+FRKCABouxwiller Centre
+FRKCBMenchhoffen – Abri
+FRKCFFrohmuhl – Lavoir
+FRKDHUssel Notre Dame
+FRKFAHonfleur
+FRKFKNoirétable Place Passeliere
+FRKGIÉtretat
+FRKGWAncenis Bis
+FRKHBOrléans – Avenue de Paris
+FRKHDLa Couronne Charente
+FRKHFPenhoët
+FRKHSKalhausen
+FRKJISt-Jean-de-Monts Esplanade de la Mer
+FRKJXLa Défense – Grande Arche RER E
+FRKJYSt-Jean-de-Monts Gare Routière
+FRKKVNanterre La Folie
+FRKMLBeauvoir-sur-Mer St-Nicolas
+FRKNJSaint-Gervais-les-Bains
+FRKNQToulon Sainte-Musse
+FRKOCSerre Chevalier – Prelong
+FRKOELe Mans – Hôpital-Université
+FRKRIKrimmeri – Meinau
+FRKTOLe Bouscat Sainte-Germaine
+FRKTUDossenheim-sur-Zinsel – Pressoir
+FRKXOTalence-Médoquine
+FRLABLes Aubrais
+FRLAGLangres
+FRLAILannion
+FRLAMLamballe
+FRLAQLaqueuille
+FRLBDTroyes Lombards
+FRLBIAlbi
+FRLBLL’Arbresle
+FRLBNLa Bernerie-en-Retz
+FRLBPLe Bois-Plage-en-Ré Marché
+FRLBRLablachère
+FRLBSLa Bastide – St-Laurent-les-Bains
+FRLBULe Buisson
+FRLBYLa Baule
+FRLCEMareuil-sur-Lay
+FRLCHLille CHR
+FRLCKLoures
+FRLCMLa Couarde Marché
+FRLCNLuçon
+FRLCOLacanau Océan
+FRLCSLa Chapelle-St-Mesmin
+FRLCULe Côteau
+FRLDELourdes
+FRLDZLa Douzillère
+FRLEFLesseux – Frapelle
+FRLEHLe Havre
+FRLERLérouville
+FRLESL’Estaque
+FRLEYLancey
+FRLFJLentilly – Charpenay
+FRLFNLa Flotte
+FRLFVLavaur
+FRLFXLe Franceix
+FRLGASaint-Lager-Bressac
+FRLGEBologne
+FRLGGLangres Gendarmerie
+FRLGMBologne Salle des Fêtes
+FRLGNLonguyon
+FRLGQParis Gare de Lyon – Noctilien
+FRLGVSt-Hilaire-la-Gravelle
+FRLHGLe Havre Graville
+FRLHJAubin Place Monteils
+FRLHMAngoulins-sur-Mer
+FRLIBLibercourt
+FRLIGLimoges
+FRLILLille
+FRLIVLivron
+FRLJXAuch Hôpital
+FRLKPAire-sur-l’Adour Place de la Liberté
+FRLKYLoches Saint-Jacques
+FRLLDSt-Laurent – Fouras
+FRLLELille-Europe
+FRLLSCoullons
+FRLMALa Madeleine
+FRLMELe Mans
+FRLMGBridoré Saint-Martin
+FRLMHBuzançais Croissant
+FRLMIBuzançais Sapin Vert
+FRLMJChatillon Mail
+FRLMNLocminé
+FRLMRLe Monastier
+FRLNELunéville
+FRLNJLanuejouls
+FRLNNLongages – Noé
+FRLNZLannemezan
+FRLOALaon Station Service
+FRLOMMontluçon
+FRLONLongueville
+FRLOTLoudéac ZI Sud
+FRLOULourches
+FRLOZLozanne
+FRLPDLyon Part-Dieu
+FRLPELyon Perrache
+FRLPFToulouse Gallieni Canceropôle
+FRLPHLa Pauline – Hyères
+FRLPLLouviers Porte de l’eau
+FRLPOLa Possonnière
+FRLPQPhilippsbourg – Falkenstein
+FRLPSLe Palais
+FRLPTLa Poterie
+FRLPWEguelshardt – Abri
+FRLPYLe Puy-en-Velay
+FRLQOLemberg – Grand-rue
+FRLRELemberg – Mairie
+FRLRFLa Roche-sur-Foron
+FRLRHLa Rochelle Ville
+FRLRLLa Membrolle-sur-Choisille
+FRLRTLorient
+FRLRYLirey la Chapelle
+FRLSALury-sur-Arnon
+FRLSBLe Bosquet
+FRLSHLa Frayère
+FRLSLLusigny-sur-Barse
+FRLSNLison
+FRLSOLes Sables-d’Olonne
+FRLSPLyon St-Paul
+FRLSTLa Souterraine
+FRLSULa Source Université
+FRLTHLanthénas
+FRLTSLes Fontinettes
+FRLUELucé
+FRLURLure
+FRLUTLutterbach
+FRLVRLaval
+FRLWYLongwy
+FRLYESt-Lyé-la-Forêt Mairie
+FRLYLLyon Gorge de Loup
+FRLYSLyon
+FRMAIMarquixanes
+FRMAKMariol
+FRMAUMillau
+FRMAYMeymac
+FRMAZMiramas
+FRMBCMarseille Blancarde
+FRMBLMonbalen
+FRMCDMouchard
+FRMCHMontchanin
+FRMCRSt-Martin-de-Crau
+FRMCUMontluçon
+FRMCXMorcenx
+FRMCYMachy
+FRMDBMontoir-de-Bretagne
+FRMECMontaigut-en-Combraille
+FRMELMelun
+FRMENMende
+FRMEZMézidon
+FRMFLFont-Romeu
+FRMFVFont-Romeu Ville
+FRMGNMagneux – Courlandon
+FRMGSGalimas
+FRMGVMargut Village
+FRMGYMesgrigny
+FRMHIMehun-sur-Indre
+FRMHNMohon
+FRMHTChaumont Hôpital
+FRMLHMulhouse
+FRMLRMontluçon Rimard
+FRMLSMonsempron-Libos
+FRMLTMâcon – Loché TGV
+FRMLVMarne-la-Vallée – Chessy
+FRMLWAéroport Paris Roissy Charles de Gaulle CDG T2
+FRMMLMontmélian
+FRMMTMont-sur-Meurthe
+FRMNAMonnaie
+FRMNLLe Ménilot
+FRMNSMennessis
+FRMNTChaumont
+FRMNVMarnaval Église
+FRMOAMoirans
+FRMOBMondoubleau Station Service
+FRMOHMommenheim
+FRMOLMolsheim
+FRMORMoret – Veneux-les-Sablons
+FRMOTMotteville
+FRMPAAéroport Marseille-Provence Bus
+FRMPKGrandrieux Place de la Mairie
+FRMPLMontpellier St-Roch
+FRMPTMontpellier
+FRMPUMassy – Palaiseau
+FRMPVParis Montparnasse 3 Vaugirard
+FRMRDMorée Salle des Fêtes
+FRMREMorre
+FRMRGMargut
+FRMRIChivres-en-Laonnois Marais-de-Chivres
+FRMRMArenc–Euroméditerranée
+FRMRSMarseille
+FRMRUMéreau
+FRMRYMerrey
+FRMSCMarseille St-Charles
+FRMSEMouans-Sartoux
+FRMSLMoulis – Listrac
+FRMSMMont-St-Michel
+FRMSRMasseret
+FRMTCGudmont Centre
+FRMTDMontdidier
+FRMTEMantes-la-Jolie
+FRMTJMontréjeau – Gourdan-Polignan
+FRMTLMontélimar
+FRMTOMorteau
+FRMTRMontélimar Gare Routière
+FRMTUMontereau
+FRMTZMontbazens
+FRMUAMalaunay – Le Houlme
+FRMUBMunster Badischhof
+FRMUNMunster
+FRMUSMunster
+FRMVLMarne-la-Vallée
+FRMXNMorlaix
+FRMYCMeymac
+FRMYEMontieramey
+FRMYFMagny-Fouchard
+FRMYHMéry-sur-Cher
+FRMYSMéry-sur-Seine
+FRMZMMetz
+FRMZNMetz Nord
+FRMZQCastres
+FRMZTMazamet
+FRNAFChâteau-du-Loir
+FRNBMSt-Benoît-la-Forêt Hôpital
+FRNCHNeufchâteau
+FRNCRArgenton-sur-Creuse Gare Routière
+FRNCYAnnecy
+FRNDRChalon-sur-Saône Gare Routière
+FRNECNiversac
+FRNENNovéant
+FRNEQTaizé Communauté
+FRNEUNeussargues
+FRNEYFerney
+FRNFNHalte de Fontanil–Lycée de Drap
+FRNGEIngersheim
+FRNHRNiherne – Surins
+FRNICNice Ville
+FRNIMNîmes
+FRNITNiort
+FRNLANaves Lycée Agricole
+FRNLBNevers le Banlay
+FRNLEFromentine – La Barre-de-Monts
+FRNLONevers
+FRNMLNoirmoutier-en-l’Île
+FRNORNort-sur-Erdre
+FRNPHSt-Nauphary
+FRNPLGriesbach-le-Bastberg – Église
+FRNRBNéris-les-Bains
+FRNRINice Riquier
+FRNRSCharbonnières-les-Bains
+FRNSANice St-Augustin
+FRNSGNogent-sur-Seine de Gaulle
+FRNSLNogent-sur-Seine
+FRNSRNice St-Roch
+FRNSTNogent-sur-Seine Théâtre
+FRNTENantes
+FRNVIFronville
+FRNVSNevers
+FRNXNNexon
+FRNYPNeuvy-Pailloux Bourg
+FROAPMontaulin Mairie
+FROBMObermodern
+FROBPAubenas Place de la Paix
+FROBSAubenas
+FROCWLe Luc
+FROCXBrignoles
+FROCYSt-Maximin
+FROCZForcalquier
+FRODBMérignac-Arlac
+FRODJFelletin Mairie
+FRODLLa Courtine Gare
+FRODRLimoges Ciel
+FROICOstricourt
+FROILOissel
+FROLGHoulgate
+FROLTLe Caoulet
+FROLULe Caoulet Station
+FROLVLe Caoulet Pharmacie
+FROLWBajamont
+FROMLVulcania
+FROMYFromy
+FRONVOnville
+FRORCOrchies
+FRORMSte-Florine Place François Mitterrand
+FRORSOrs
+FROSOCostaros
+FROSSOssès – St-Martin-d’Arrossa
+FROSTCharost
+FROTHCoursan-en-Othe
+FROUNMassabrac Tuileries
+FROYOOyonnax
+FRPAAPort-d’Atelier-Amance
+FRPAPLusigny-sur-Barse RN19
+FRPARParis
+FRPAWPaulhaguet
+FRPAYParthenay
+FRPAZParis Austerlitz
+FRPBEParis Bercy Bourgogne-Pays d’Auvergne
+FRPBILargentière Garage des Rancs
+FRPBMPouzauges Centre
+FRPBSKer-Lann
+FRPBUPort-bou
+FRPBWAhun
+FRPBZFourneaux
+FRPCJSt-Quentin-la-Tour
+FRPCTPontchâteau
+FRPDBPort-de-Bouc
+FRPDCMontreuil-Bellay
+FRPDELuz-St-Sauveur
+FRPDOPont-de-Dore
+FRPDRPont-de-Dore le Chambon
+FRPEBPersan – Beaumont
+FRPEIPicon-Busserine
+FRPEJMarseille St-Antoine
+FRPEKSt-Joseph-le-Castellas
+FRPFJLérouville Centre
+FRPFNPierrefitte-Nestalas
+FRPFYLe Puy-en-Velay Lafayette
+FRPGFPerpignan
+FRPGUDives-sur-Mer – Port-Guillaume
+FRPGXPérigueux
+FRPGYPerrigny-sur-Loire
+FRPHGPaulhaguet Monument
+FRPHSAdamswiller – Lotissement la Forêt
+FRPHTSt-Sébastien-sur-Loire Pas Enchantés
+FRPHUAdamswiller – Mairie
+FRPHVPfaffenhoffen – Mairie
+FRPIDMalmerspach – Rond-point
+FRPIHSaint-Amarin – Hôtel Le Cheval Blanc
+FRPIMLichtenberg – Église
+FRPINLichtenberg – Picardie
+FRPISPoitiers
+FRPJOLes Vans
+FRPJZIngolsheim – Centre
+FRPKESchweighouse Église Protestante
+FRPKGNeubourg – Église
+FRPKUTurckheim – Place De La Republique
+FRPLBPleumeur-Bodou
+FRPLLPloërmel
+FRPLMParay-le-Monial
+FRPLOPont-sur-Seine
+FRPLTPlouaret – Trégor
+FRPLUPalluau
+FRPLYParis Gare de Lyon
+FRPMDPlomodiern
+FRPMJSte-croix-aux-mines – Centre
+FRPMOParis Montparnasse
+FRPMSPamiers
+FRPNARouilly – St-Loup la Guérade
+FRPNOParis Gare du Nord
+FRPOESt-Pierre-d’Oléron
+FRPORLes Portes-en-Ré
+FRPOSEpoisses
+FRPPULa Grave Gare Routière
+FRPRAPradons
+FRPRDPradelles
+FRPRLDorat la Chauprillade
+FRPSLParis St-Lazare
+FRPSMPont-sur-Seine Place St-Martin
+FRPSNPont-sur-Seine Fleming
+FRPSSPortet – Saint-Simon
+FRPSTParis Gare de l’Est
+FRPTHPrécy-sous-Thil
+FRPTLPontarlier
+FRPTRPoitiers
+FRPUFPau
+FRPUHLe Puy-en-Velay l’Hermitage
+FRPUOPuyoô
+FRPUYLe Puy-en-Velay
+FRPVLPont-la-Ville
+FRPVQPont-l’Évêque
+FRPVRCapvern
+FRPVTSt-Privat
+FRPYMPagny-sur-Meuse
+FRPYRPyrénées-2000
+FRPZGPouzauges
+FRPZNLe Pouzin Centre
+FRQAIAime-la-Plagne
+FRQAMAmiens
+FRQBBLasseran
+FRQBCSt-Jean-le-Comtal
+FRQBDLabejan
+FRQBEMiramont-d’Astarac
+FRQBGJoyeuse
+FRQBMBourg-St-Maurice
+FRQBQBesançon
+FRQBWAmiens Cité Universitaire
+FRQBYBeauvais Lycée Félix Faure
+FRQBZBeauvais Franc Marché
+FRQCDLa Courtine
+FRQCEMoutier-Rozeille
+FRQDTBitche Quartier Driant
+FRQGSLangres
+FRQLSLes Cauquillous
+FRQMUMoûtiers – Salins
+FRQNJAnnemasse
+FRQNXMâcon
+FRQRRMontgenèvre Gare Routière
+FRQRVArras
+FRQTJChartres
+FRQTVChâteau-Renault
+FRQVILa Valbonne
+FRQXBAix-en-Provence Centre
+FRQYRTroyes
+FRQZEMontlouis
+FRQZFFont-Romeu-Odeillo-Via
+FRRAGRevel
+FRRAPLa Villeneuve-au-Chêne
+FRRBGRomorantin Plaisance
+FRRBOBazancourt
+FRRCORochefort
+FRRCYCrancey RN
+FRRDDMontrabé Mairie
+FRRDPCarignan Rue de la Paix
+FRRDRBridore
+FRRDZRodez
+FRREGReignac Café Brulé
+FRRELReignac
+FRREYBarberey
+FRRFCRuffec (Indre)
+FRRGNCarignan
+FRRGSLes Granges
+FRRHEReims Ville
+FRRHVRibeauvillé Gare Routière
+FRRIARia
+FRRIDAzay-le-Rideau
+FRRIELa Garde de Dieu
+FRRIORiom – Châtel-Guyon
+FRRJARozoy-sur-Serre
+FRRJDAnnecy Gare Routière
+FRRLPRouilly – St-Loup
+FRRMIRémilly
+FRRMYRomilly-sur-Seine
+FRRNCCarnac
+FRRNERoanne
+FRRNFRoanne Arsenal
+FRRNSRennes
+FRRNTRemiremont
+FRRODSt-Sébastien-sur-Loire Frêne Rond
+FRROORoocourt-la-Côte
+FRROPRompon Les-Fonts-du-Pouzin
+FRRPJRivedoux Jules Ferry
+FRRPZBourg-en-Bresse Gare Routière
+FRRRCChâteau-Renault Place Jean Jaurès
+FRRREArrest Usine Mélius
+FRRRSSerrières
+FRRRULurbe – St-Christau
+FRRSARomilly-sur-Seine Atelier SNCF
+FRRSHRomilly-sur-Seine Hôpital
+FRRSLRouilly – St-Loup D21
+FRRSPRosporden
+FRRTCBrion – Montréal-la-Cluse
+FRRUBBruère-Allichamps
+FRRUERue
+FRRUORuoms
+FRRUXDreux
+FRRVYRouvray
+FRRXBLa Croix-Blanche
+FRRYNRoyan
+FRRZSRozoy-sur-Serre Salle des Fêtes
+FRRZTLes Moutiers-en-Retz
+FRRZYCerizay
+FRRZZBourg-en-Bresse Archives
+FRSABSablé-sur-Sarthe
+FRSAFSt-Antoine-de-Ficalba
+FRSAGSt-André-le-Gaz
+FRSAHBar-sur-Aube Hôpital
+FRSAJBar-sur-Aube
+FRSALSalbris
+FRSAMSt-Amand-Longpré
+FRSANSedan Place Calonne
+FRSAPBar-sur-Aube Piscine
+FRSARSt-Amour
+FRSBFSt-Flour les Allées
+FRSBGSarrebourg
+FRSBHSaléchan
+FRSBKSt-Brieuc
+FRSBNSaint-Eble
+FRSBOSous-le-Bois
+FRSBPSellières D475
+FRSBRSalies-de-Béarn Thermes
+FRSBVAubignas – Pignatelle
+FRSCBSt-Clément-des-Baleines
+FRSCCSt-Clément – Lagraulière
+FRSCRBossancourt
+FRSCSSt-Césaire
+FRSCVSt-Cyr-en-Val-la-Source
+FRSCXMauléon Office de Tourisme
+FRSCYMauléon Lycée
+FRSDASt-Dizier St-Amand
+FRSDMSt-Denis-près-Martel
+FRSDNSurdon
+FRSDPSt-Dizier Hôpital
+FRSDSSt-Didier-sous-Aubenas
+FRSDVSedan
+FRSDZSt-Dizier
+FRSEDSt-Hilaire-le-Château
+FRSEFLe Subdray Lycée Agricole
+FRSEISeilhac
+FRSEPReims Franchet d’Esperey
+FRSEQSerqueux
+FRSERSerres Place de la Liberté
+FRSETSt-Étienne-de-Boulogne
+FRSEVCesson-Sévigné
+FRSFHSt-Florentin HLM
+FRSFLSte-Florine
+FRSFWLiesse Notre Dame Centre
+FRSGASt-Georges-d’Aurac
+FRSGBSt-Georges-d’Aurac
+FRSGCSt-Genis-Pouilly Centre
+FRSGFSt-Germain-des-Fossés
+FRSGISt-Girons
+FRSGNSt-Agne
+FRSGOSt-Germain-au-Mont-d’Or
+FRSGRSegré
+FRSGSSarreguemines
+FRSHNAuch le Seilhan
+FRSHOSancerre
+FRSHRSt-Hilaire-sous-Romilly
+FRSHTSt-Hilaire-au-Temple
+FRSIFSt-Florentin
+FRSJLSt-Jean-de-Losne
+FRSJSSt-Just-en-Chaussée
+FRSJVSt-Julien-les-Villas
+FRSKIMarigny Centre (Manche)
+FRSKRRosa Parks
+FRSLBSantenay-les-Bains
+FRSLLSt-Léonard-de-Noblat
+FRSLNSt-Léonard-de-Noblat Ville
+FRSLOSt-Lô
+FRSLPBarberey Centre Commercial
+FRSLRSellières
+FRSLSSt-Lary-Soulan
+FRSLYSenailly
+FRSMASaint-Martin du Touch
+FRSMESt-Martin-de-Ré
+FRSMLSt-Amand-Longpré
+FRSMRSte-Marie-de-Ré
+FRSNESaverne
+FRSNGSteinbourg
+FRSNRSt-Nazaire
+FRSNYSavenay
+FRSOCSiorac-en-Périgord
+FRSOMSomain
+FRSOTSoncourt-sur-Marne
+FRSOUSouillac
+FRSOYSoyons
+FRSPASt-Pierre-d’Albigny
+FRSPCSte-Pazanne Mairie
+FRSPLSte-Pazanne
+FRSPTSt-Pol-sur-Ternoise
+FRSPZSte-Pazanne
+FRSQYSerquigny
+FRSRBSarralbe
+FRSRCSegré Centre
+FRSREArs-en-Ré
+FRSROSt-Roch
+FRSRSSerres
+FRSSALa Barasse
+FRSSGSt-Savin
+FRSSLSt-Sulpice-Laurière
+FRSSNAubenas Gare Routière
+FRSSTSt-Sulpice
+FRSTASt-André (Nord)
+FRSTGSte-Gemme
+FRSTHCalais Fréthun
+FRSTJBasel St. Johann
+FRSTUSt-Satur Place du Marché
+FRSUASauveterre-de-Béarn
+FRSUFMontpellier Sud de France
+FRSVCSéverac-le-Château
+FRSVVSt-Valéry-en-Caux
+FRSVXLes Forges-de-Clairvaux
+FRSWGSchweighouse-sur-Moder
+FRSYFCussy-les-Forges
+FRSZESaincaize
+FRTANGan
+FRTARSt-Cyprien Arènes
+FRTASTassin
+FRTAUMontaulin Vallée Verte
+FRTBDTroyes Boulevard du 14 Juillet
+FRTCEMaleville – Barbet
+FRTCHBitche
+FRTCKLe Bruel Bel-Air
+FRTCNTarascon-sur-Rhône
+FRTCTChâteau-Gontier Centre
+FRTCVLacassagne
+FRTCWEscondeaux
+FRTDLLa Bastide-de-Bousignac
+FRTDOBouziès
+FRTDPFaycelles
+FRTDQLa Tour-de-Faure
+FRTDRMontbrun Mas-de-Doucet
+FRTDSSavanac
+FRTECNeuillé-Pont-Pierre
+FRTEPFloirac Cours
+FRTEQLa Roque-Bouillac
+FRTERTerrasson
+FRTESTessonnières
+FRTEUCuzac Enlet
+FRTFUTorfou
+FRTGOFuturoscope
+FRTGRTergnier
+FRTGSArtigues (Lot-et-Garonne)
+FRTHAThiers
+FRTHEThésée
+FRTHHThiers Lycée
+FRTHIThiers
+FRTHOThoiry Mairie
+FRTHPHaute-Picardie TGV
+FRTHRThouars
+FRTHVThoiry
+FRTJABelfort – Montbéliard TGV
+FRTJBBesançon-Franche-Comté TGV
+FRTKAToulouse Argoulets
+FRTKNAulnat Aéroport
+FRTKSBeauvais-sur-Tescou
+FRTLNToulon
+FRTLSToulouse
+FRTMDTroyes St-Martin Delaunay
+FRTMIAlteckendorf – Altdorf
+FRTMLLe Perrier
+FRTMOThiers le Moutier
+FRTMQAlteckendorf Eckendorf
+FRTMRAlteckendorf Mairie
+FRTMTMinversheim Rue Principale
+FRTMUNice Pont Michel
+FRTNBMonteux
+FRTNENantes
+FRTNFEntraigues-sur-la-Sorgue
+FRTNMLa Trinité-sur-Mer
+FRTNSTrannes
+FRTOLToul
+FRTOUTournon Centre
+FRTPRCréteil Pompadour
+FRTPTChatonrupt
+FRTQYTroyes Quennedey
+FRTRBTrébeurden
+FRTRDTrouville – Deauville
+FRTRFTrégastel
+FRTRGLe Tranger
+FRTRNTraou-Nez
+FRTRQLe Treuil
+FRTRYToutry
+FRTSATroyes Delestraint Belgique
+FRTSCNantes Centre
+FRTTPPoix-Terron
+FRTTRChâteau-Renault Salle des Fêtes
+FRTUFTours
+FRTUQLa Tuque
+FRTUUTulle
+FRTVHTroyes Victor Hugo
+FRTVMThiers Mairie
+FRTYSTroyes
+FRTZATaizé
+FRTZSCirfontaines-en-Azois
+FRUACRolampont Mairie
+FRUADHumes RN19
+FRUAFUzel Centre
+FRUAQAlbi Halte Routière
+FRUAZGourdan-Polignan Lycée
+FRUBIBaziège Village
+FRUBMBouillac
+FRUBOCanabols Embranchement
+FRUBPCornuejouls Abri
+FRUBQGaillac d’Aveyron RN D
+FRUBSLa Roquette Hôtel la Rocade
+FRUBWLapanouse Place du Monument
+FRUBXLugan RN D
+FRUBYMézerac Abri
+FRUBZMontrozier Embranchement
+FRUCDSévérac-l’Église Embranchement
+FRUCFSaint-Amans-de-Varès RN 88
+FRUCILe Rouziet Parc Aventure
+FRUCJLuscan Pont
+FRUCKMoustajon
+FRUCUTarascon Espace Mitterand
+FRUCXGimont Halles
+FRUCZLéguevin Centre
+FRUDCPujaudran Centre
+FRUDDAuch ZA de Lamothe
+FRUDOSt-Girons Capots
+FRUDSDaudes
+FRUDYLabruguière Abri Bus
+FRUDZLavaur Centre
+FRUEAMazamet Avenue de Toulouse
+FRUEESaint-Paul-Cap-de-Joux Centre
+FRUEFAlbine Croisement N112/D88
+FRUEPBalma-Gramont
+FRUEQBeaupuy Mairie
+FRUERBeaupuy Clinique
+FRUESLavalette Mairie
+FRUETVerfeil – Enlance
+FRUEUVerfeil
+FRUEVTeulat
+FRUEWBourg-St-Bernard
+FRUEXSaussens Mairie
+FRUEYFrancarville le Moulin
+FRUEZVendine – Les-Quatre-Coins
+FRUFALoubens-Lauragais
+FRUFBMaurens-Scopont
+FRUFECambon-lès-Lavaur
+FRUFFCadix – Cuq-Toulzat
+FRUFGPuylaurens Halle
+FRUFHSt-Germain
+FRUFISoual Église
+FRUFJSaix
+FRUFKCastres Gare Routière
+FRUFMLagarrigue la Vitarelle
+FRUFNCaucalières
+FRUFOSt-Alby Centre
+FRUFQCayzac
+FRUGAMontauban Gare Routière
+FRUGMMillau Gare Routière
+FRUGNLimite Tarn D999
+FRUGOLauras
+FRUGPVabres-l’Abbaye
+FRUGQMoulin-Neuf
+FRUGRSt-Jean Parking
+FRUGSLangres la Maladière
+FRUGTSt-Sernin-sur-Rance
+FRUGUAlban
+FRUGVLe Fraysse
+FRUGWVillefranche d’Albigeois
+FRUGXFoncouverte
+FRUGYCunac – Lanel
+FRUGZAlbi Montplaisir
+FRUHACarcassonne Gare Routière
+FRUHBCarcassonne Pont d’Artigues
+FRUHCPezens
+FRUHDAlzonne
+FRUHEMontplaisir-La Leude
+FRUHFVillepinte
+FRUHGCastelnaudary Lapasset
+FRUHHRicaud
+FRUHILabastide-d’Anjou Poste
+FRUHKMontferrand
+FRUHLSt-Brice
+FRUHMRenneville
+FRUHNVillefranche-de-Lauragais Église
+FRUHOVillefranche-de-Lauragais Collège
+FRUHPSt-Rome
+FRUHQVillenouvelle Vieille Halle
+FRUHRRivières
+FRUHSAyguesvives – Ticaille
+FRUHTMontgiscard D6113
+FRUHUDonneville Mairie
+FRUHVDeyme
+FRUHWPompertuzat
+FRUHXPechabou
+FRUHYCastanet-Tolosan Église
+FRUHZAuzeville-Tolosane
+FRUIARamonville Mairie
+FRUIDGraulhet Place Jourdain
+FRUIEBriatexte
+FRUIFSt-Gauzens
+FRUIILavaur Tribunal
+FRUIJLe Ramel
+FRUIKVerfeil – Fenouille
+FRUIMGaillac Place de la Libération
+FRUINLisle-sur-Tarn Place Paul Saissac
+FRUIPQuimper
+FRUIQRabastens-de-Bigorre Centre
+FRUIRSt-Sulpice Gare Routière
+FRUISL’Huis-Renaud
+FRUITBuzet
+FRUIUCroix-de-Pradel
+FRUIVGemil Mairie
+FRUIWCroix-Blanche
+FRUIYBaraque-de-Giret
+FRUIZBaraque-Lortal
+FRUJAGages le Pont RN88
+FRUJBSéverac-le-Château Mairie
+FRUJFIbos
+FRUJGGer
+FRUJHLuquet
+FRUJIHaut-d’Espoey
+FRUJJSoumoulou Mairie
+FRUJKNousty
+FRUJLArtigueloutan
+FRUJMOusse
+FRUJNIdron RN
+FRUJOPau Ville
+FRUJPPau Université
+FRUJQLarrazet Centre
+FRUJRSt-Sardos Centre
+FRUJSMas-Grenier
+FRUJTVerdun-sur-Garonne
+FRUJUGrenade Mairie
+FRUJVSeilh Centre
+FRUJWBeauzelle
+FRUJXPavie
+FRUJYAuterive (Gers)
+FRUJZBoucagnères – La Boubée
+FRUKCOrbessan
+FRUKESansan
+FRUKFOrnezan
+FRUKHSeissan Halle
+FRUKILabarthe
+FRUKJMasseube Place Dasté
+FRUKKPanassac
+FRUKLChelan
+FRUKMCastelnau-Magnoac
+FRUKNCizos – Claret
+FRUKOMonléon-Magnoac
+FRUKPGaussan
+FRUKQMonlong Église
+FRUKRTajan – Couterou
+FRUKURéjaumont
+FRUKVUglas – Lias
+FRUKWAiguefonde
+FRUKYMazamet la Richarde
+FRUKZSt-Amans – Moulin-Lautier
+FRULASalies-du-Salat Pont des Sceautres
+FRULBMontsaunes Église
+FRULCSt-Martory Centre
+FRULESt-Élix
+FRULFNoé
+FRULGMuret Niel
+FRULHMuret Mermoz
+FRULJRoques
+FRULMRiols – Condades
+FRULPVergoignan
+FRULQLuppe-Violles
+FRULSLanne-Soubiran
+FRULTNogaro Hôpital
+FRULUSte-Christie-d’Armagnac
+FRULVManciet Centre
+FRULWEspas
+FRULXDemu
+FRULYLannepax
+FRULZVic-Fézensac Mairie
+FRUMASt-Jean-Poutge
+FRUMBBiran
+FRUMCOrdan-Larroque
+FRUMDPardailhan – Rodomouls
+FRUMGBabeau-Bouldoux
+FRUMHSt-Chinian Esplanade
+FRUMICebazan
+FRUMJCreissan
+FRUMKPuisserguier
+FRUMLCapestang Village
+FRUMMPoilhes
+FRUMNMontady
+FRUMPBéziers Gare Routière
+FRUMQSauvian Centre
+FRUMRSérignan Centre
+FRUMTAucamville
+FRUMUFenouillet
+FRUMVSt-Alban RN 20
+FRUMWLespinasse
+FRUMXSt-Rustice Village
+FRUMYPompignan
+FRUMZCanals Église
+FRUNACampsas Centre
+FRUNBBaraqueville le Lac
+FRUNCBaraque-de-Cussan
+FRUNDBaraque-de-Combrouze
+FRUNEPachins
+FRUNFMartiel Mairie
+FRUNGLimogne
+FRUNHConcots
+FRUNJArcambal Mairie
+FRUNKCahors Préfecture
+FRUNLPins-Justaret RN20
+FRUNMMiremont
+FRUNNSaverdun Centre
+FRUNOSalvayre
+FRUNPLa Tour-du-Crieu
+FRUNQLes Pujols
+FRUNRTourtrol
+FRUNSCoutens
+FRUNTGudmont
+FRUNUBesset
+FRUNVAigues-Vives (Ariège)
+FRUNXSt-Jean-du-Falga
+FRUNYSt-Jean-de-Verges Hôpital
+FRUNZSt-Jean-de-Verges Loubencat
+FRUOASt-Paul-de-Jarrat Centre
+FRUOBLuzenac Centre
+FRUODAx-les-Thermes Centre
+FRUOESt-Jean-de-Verges Centre
+FRUOFLoubens – Sarguet
+FRUOGCazaux – Couderc
+FRUOHMontegut-Plantaurel
+FRUOIPailhes Mairie
+FRUOJArtigat Monument aux Morts
+FRUOKLe Fossat Esplanade
+FRUOLSte-Suzanne
+FRUOMSt-Ybars
+FRUONSt-Affrique-les-Montagnes
+FRUOOLezat Halle
+FRUOQMontaut – Couech
+FRUORBeaumont-sur-Lèze – Vignolles
+FRUOTMoulin-Augé
+FRUOWPinsaguel Mairie
+FRUOXPortet-sur-Garonne
+FRUOYVerdalle Centre
+FRUOZDourgne-en-Calcat
+FRUPARevel République
+FRUPBAuch Mairie
+FRUPCBaraquette
+FRUPEAuch le Garros
+FRUPFAuch Groupe Scolaire
+FRUPGBordes – Larrimaret
+FRUPHTournay Village Retraite
+FRUPITournay N117 D28
+FRUPJLannemezan Hôtel Pyrénées
+FRUPKLannemezan Demi-Lune
+FRUPLSt-Laurent-de-Neste – Médevielle
+FRUPMVers – Le Cuzoul
+FRUPNSt-Géry Pont
+FRUPOLes Masseries
+FRUPPLa Toulzanie
+FRUPQSeuzac
+FRUQAAuterive Abri RN-20 (Haute Garonne)
+FRUQCAire-sur-l’Adour Avenue des Pyrénées
+FRUQGLe Mont Dore Centre
+FRUQPLyon Perrache Gare Routière
+FRUQQLyon Part-Dieu Gare Routière
+FRURDRouen Rive Droite
+FRURLRouen
+FRURTUrt
+FRURXBricon BV
+FRUSLUssel
+FRUSOAubusson
+FRUSSUssel
+FRUSVUssel Ville
+FRUTIBellegarde – Gare Routiere
+FRUTLLoix Château d’eau
+FRUTMBourcefranc
+FRUTNMarennes
+FRUTOPrivas Cours du Palais
+FRUUOVienne Gare Routière
+FRUUSFeyzin Arrêt TCL
+FRUUYRoanne Gare Routière
+FRUUZRomans Gare Routière
+FRUVBAlbigny Neuville Arrêt TCL
+FRUVDSt-Étienne Châteaucreux Gare Routière
+FRUVHLa Jarrie
+FRUVIEurville
+FRUVJAigrefeuille–Le Thou
+FRUWACenon
+FRUWOMattaincourt – La Poste
+FRUXDTrélazé
+FRUXGArromanches-les-Bains
+FRUXHColleville-sur-Mer
+FRUYAPuy de Dôme (Panoramique des Dômes)
+FRUYBChâteau de Chambord
+FRUYCChâteau de Chaumont-sur-Loire
+FRUYDZoo de Beauval
+FRUZCUzerche
+FRUZRUzer
+FRVAAAilleville
+FRVAFValence Ville
+FRVAVValence
+FRVBBBarbonvielle
+FRVCTVouecourt
+FRVDCLe Verdon Centre
+FRVDMVendeuvre Centre
+FRVDOLe Verdon
+FRVDPSt-Vaast-Dieppedalle
+FRVDRVal-de-Reuil
+FRVDVVendeuvre
+FRVDYVeynes – Dévoluy
+FRVECVelluire Centre
+FRVGCVignory Centre
+FRVGSLangres Boulière
+FRVGYChauvigny
+FRVHMVendenheim
+FRVHYVichy
+FRVIEViéville
+FRVIFVif
+FRVILFronville Mairie
+FRVIMVillefranche-sur-Mer
+FRVIVVillefranche-Vernet-les-Bains
+FRVIWValréas Rond-Point
+FRVIXVix Centre
+FRVIYNyons Cave Cooperative
+FRVJAGrignan Salle des Fêtes
+FRVJKViviers la Poste
+FRVJLBourg-St-Andéol Hôtel de Ville
+FRVJMCruas Centre
+FRVJZNeuvy-sur-Loire
+FRVKAMyennes
+FRVKBBelfort – Montbéliard
+FRVKQHaluchère Batignolles
+FRVKRBabinière
+FRVKSLa Chapelle Erdre Active
+FRVKTLa Chapelle Aulnay
+FRVKUSucé-sur-Erdre
+FRVKVAbbaretz
+FRVKWIssé
+FRVKXChâteaubriant Tram-Train
+FRVLAValence TGV
+FRVLBCapvern-les-Bains
+FRVLLBlonville
+FRVLPVilledieu-les-Poêles
+FRVMAVitrey-sur-Mance
+FRVMRVillers-sur-Mer
+FRVNEVannes
+FRVNGSt-Pantaléon-les-Vignes
+FRVNIHameau de Vincy
+FRVNNDelle
+FRVNODanjoutin
+FRVNPGrandvillars
+FRVNQJoncherey
+FRVNRBelfort-Montbéliard TGV (Meroux)
+FRVNSMorvillars
+FRVOGVogue Centre
+FRVOLVolvic
+FRVOULa Voulte
+FRVPAVallon-Pont-d’Arc
+FRVQOPort-en-Bessin
+FRVRAVeyras
+FRVREVaivre
+FRVRYVignory
+FRVRZVierzon
+FRVSDAndernos-les-Bains centre
+FRVSEArès centre
+FRVSJViescamp-sous-Jalles
+FRVSVSerre-Chevalier le Monetier l’Église
+FRVSXVesseaux
+FRVTELa Voulte Cité
+FRVTLVittel
+FRVTNVenterol
+FRVUEVieille-Brioude
+FRVUXDamblain – Église
+FRVVLLavilledieu (Ardèche)
+FRVYGErvy-le-Châtel
+FRVYLErvy-le-Châtel
+FRVZCLes Mureaux – Vigne Blanche
+FRVZDViviez – Decazeville
+FRVZLVézelay
+FRVZOValaurie le Colombier
+FRVZXDavezieux
+FRVZYMalataverne
+FRVZZTaulignan
+FRWAPJessains
+FRWBVLa Bresse
+FRWCIMirecourt
+FRWCKLonguyon
+FRWCMCons-la-Grandville
+FRWCNLexy
+FRWCPLongwy
+FRWCSReichshoffen
+FRWCUBouzonville
+FRWCZKuntzig
+FRWDIRohrbach-lès-Bitche
+FRWDRSarrebourg
+FRWGSLangres Bel Air
+FRWIMWingen-sur-Moder
+FRWPAVauchonvilliers
+FRWWEWe
+FRXAAArsonval
+FRXABAbbeville
+FRXACArcachon
+FRXAGAgde
+FRXAIAix-les-Bains – Le Revard
+FRXAMAmboise
+FRXANAlençon
+FRXAOAuxon
+FRXASAlès
+FRXATAntibes
+FRXAVAlbertville
+FRXBABarèges
+FRXBCBriançon
+FRXBDBar-le-Duc
+FRXBFBellegarde-sur-Valserine
+FRXBHBéthune
+FRXBKBourg-en-Bresse
+FRXBMBeaulieu-sur-Mer
+FRXBPLa Baule-les-Pins
+FRXBQBlois – Chambord
+FRXBSBoulogne-sur-Mer
+FRXBUBanyuls-sur-Mer
+FRXBVBeaune
+FRXBXBernay
+FRXBYBayonne
+FRXBZBandol
+FRXCCLe Creusot TGV
+FRXCDChalon-sur-Saône
+FRXCECerbère
+FRXCFChamonix Mont Blanc
+FRXCGCagnes-sur-Mer
+FRXCPCompiègne
+FRXCRChâlons-en-Champagne
+FRXCTLa Ciotat
+FRXCUCollioure
+FRXCVChantilly – Gouvieux
+FRXCWChaumont
+FRXCXChâtellerault
+FRXCYChâteau-Thierry
+FRXCZCharleville-Mézières
+FRXDADax
+FRXDCDives – Cabourg
+FRXDIDigne-les-Bains
+FRXDNDouai
+FRXDRDreux
+FRXEBÉvian-les-Bains
+FRXEPÉpernay
+FRXFXFoix
+FRXGFSt-Gervais-les-Bains – Le Fayet
+FRXGRChâteauroux Gare Routière
+FRXGTGuéret
+FRXGVSt-Gilles-Croix-de-Vie
+FRXHEHyères
+FRXHYHendaye
+FRXJKSte-Feyre
+FRXJZSt-Jean-de-Luz – Ciboure
+FRXKFValence Gare Routière
+FRXLDLanderneau
+FRXLELens
+FRXLHLuchon
+FRXLISt-Louis
+FRXLLLons-le-Saunier
+FRXLNLaon
+FRXLRLibourne
+FRXLTAx-les-Thermes
+FRXLXLisieux
+FRXMEMaubeuge
+FRXMFMontbéliard
+FRXMJMont-de-Marsan
+FRXMKMontélimar
+FRXMMMonaco – Monte-Carlo
+FRXMRMarmande
+FRXMTMenton
+FRXMUMoulins-sur-Allier
+FRXMWMontauban Ville Bourbon
+FRXMZMazamet
+FRXNANarbonne
+FRXNCLe Blanc
+FRXOGOrange
+FRXOYAulnoye-Aymeries
+FRXPMPontorson – Mont-St-Michel
+FRXPVPort-Vendres
+FRXRMArmentières
+FRXRNRedon
+FRXROLa Roche-sur-Yon
+FRXRSLes Arcs – Draguignan
+FRXRTRambouillet
+FRXRUChamonix Aiguille du Midi
+FRXSBSt-Malo
+FRXSFSens
+FRXSGSt-Omer
+FRXSHSt-Pierre-des-Corps
+FRXSIVilleneuve-sur-Lot Lycée
+FRXSJSt-Quentin
+FRXSKSt-Raphaël – Valescure
+FRXSLSarlat
+FRXSNSallanches – Combloux – Megève
+FRXSPAytré Plage
+FRXSQSélestat
+FRXSRLa Rochelle Porte Dauphine
+FRXSSSoissons
+FRXSTSaintes
+FRXSUSaumur
+FRXSWSedan
+FRXSXSeclin
+FRXSYSète
+FRXTAMaranville la Poste
+FRXTBTarbes
+FRXTCSt-Claude
+FRXTDSaint-Dié-des-Vosges
+FRXTELatour-de-Carol – Enveitg
+FRXTHThionville
+FRXTPTulle Préfecture
+FRXTQVilleneuve-sur-Lot Hôtel de Ville
+FRXTSThonon-les-Bains
+FRXTUTulle
+FRXTYVerfeil en Tartays
+FRXUACastres Chic Hopital
+FRXUDLa Cluse Ville
+FRXUYAuray
+FRXVCGex Vertes Campagnes
+FRXVDVendôme
+FRXVFVillefranche-sur-Saône
+FRXVIVienne
+FRXVNVerdun
+FRXVOVesoul
+FRXVRSt-Michel – Valloire
+FRXVSValenciennes
+FRXVTVitré
+FRXVZVierzon
+FRXYTToulouse Matabiau
+FRXZPNîmes Pont du Gard
+FRYBVCany-Barville
+FRYDEYdes
+FRYNNBannay
+FRYOCSt-Yorre Croix des Vernes
+FRYOMSt-Yorre
+FRYONSt-Yorre Nouvel Hôtel
+FRYPABayel
+FRYSCLusigny-sur-Barse Centre
+FRYTABricon la Poste
+FRYTSChambray-les-Tours
+FRYVEYvetot
+FRYWBCourseulles-sur-Mer
+FRZAOCahors
+FRZAPClairvaux
+FRZAUNeufchâteau Hôpital
+FRZBFLa Bresse Place Champtel
+FRZBLBussang – Office du Tourisme
+FRZBQRemiremont Cora
+FRZBYMirecourt Lycée Agricole
+FRZBZCons-la-Grandville Lotissement
+FRZCACons-la-Grandville Monument
+FRZCBLexy Providence Usine
+FRZCCLexy Rue du Square
+FRZCDLonguyon la Machine
+FRZCELongwy Gare Routière
+FRZCJCreutzwald Gare Routière
+FRZCKDistroff Église
+FRZCNHargarten-aux-Mines
+FRZCXCocheren Village
+FRZCZFaréberswiller Moulin
+FRZDBSarreguemines Poste
+FRZDEMertzwiller Monument aux Morts
+FRZDJPhilippsbourg – Liesbach
+FRZDOBitche Rue de la Paix
+FRZDQEnchenberg – Mairie
+FRZEBSarrebourg Usine Mephisto
+FRZENSarrebourg Verreries
+FRZEVSarrebourg Place Mathey
+FRZFBLonguyon Pont Entre Deux Eaux
+FRZFIMorhange
+FRZGSLangres St-Gilles
+FRZHBBerthelming Mairie
+FRZHSSains-Morainvillers
+FRZHTMontigny D938 Général Leclerc (Oise)
+FRZHUMaignelay Pharmacie
+FRZHVRoyaucourt Église
+FRZHWAbbémont
+FRZHXAyencourt
+FRZHYMontdidier LEP
+FRZIMRoye Centre
+FRZINRoye Agri Santerre
+FRZIRMontdidier Place Faidherbe
+FRZIVBoucly
+FRZKGMontdidier
+FRZKHÉcole-Valentin
+FRZKQTaizé Mairie
+FRZKSSuippes – Camp
+FRZKTSainte-Ménéhould Médiathèque
+FRZKUSuippes – Garage
+FRZMBReichshoffen Usines
+GBLONLondon
+GBSPXLondon St Pancras International
+ITAABNovara
+ITAACVercelli
+ITBCCBardonecchia
+ITBGEMilano Centrale
+ITMILMilano
+ITMPGMilano Porta Garibaldi
+ITOCSOulx-Cesana-Clavière-Sestrières
+ITTRNTorino
+ITTRSTorino Porta Susa
+ITVEFVentimiglia
+LUAAKRodange
+LUABMLuxembourg – Gare
+LUHOWHowald
+LULUXLuxembourg
+LUXAALuxembourg
+NLAMAAmsterdam-Centraal
+NLAMSAmsterdam
+NLDAADuivendrecht
+NLRTARotterdam Centraal
+NLSPHSchiphol Airport

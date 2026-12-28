@@ -63,6 +63,9 @@ sealed interface RemoteCommand {
 
     /** Opens the phone's own page to turn wireless debugging on. */
     data object OpenDebugging : RemoteCommand
+
+    /** Asks for the tickets the user added on the phone. */
+    data object ListTickets : RemoteCommand
 }
 
 enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, FORWARD, REWIND }
@@ -156,6 +159,9 @@ enum class RemoteStatus {
     LINK,
     DEBUGGING_OFF,
     NO_WIFI,
+
+    /** Answer to [RemoteCommand.ListTickets]. The phone also sends it by itself when they change. */
+    TICKETS,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -184,6 +190,8 @@ data class RemoteReply(
     val screen: PhoneScreen? = null,
     /** Only with [RemoteStatus.LINK]. */
     val link: PhoneLink? = null,
+    /** Only with [RemoteStatus.TICKETS]. */
+    val tickets: List<Ticket> = emptyList(),
 )
 
 /**
@@ -194,6 +202,12 @@ data class RemoteReply(
 object WatchRemoteProtocol {
     const val PATH_COMMAND = "/scrcpy/remote/command"
     const val PATH_REPLY = "/scrcpy/remote/reply"
+
+    /** The phone's tickets, sent to the watch as a reply that nothing asked for. */
+    const val PATH_TICKETS = "/scrcpy/remote/tickets"
+
+    /** The request id of a message that answers no request. */
+    const val NO_REQUEST = "0000000000000000"
 
     const val MAX_QUERY_LENGTH = 200
     const val MAX_LABEL_LENGTH = 30
@@ -246,6 +260,7 @@ object WatchRemoteProtocol {
     private const val GET_SCREEN = "GET_SCREEN"
     private const val GET_LINK = "GET_LINK"
     private const val OPEN_DEBUGGING = "OPEN_DEBUGGING"
+    private const val LIST_TICKETS = "LIST_TICKETS"
 
     /** The media commands with something to say before the shortcut's id. */
     private val mediaWithValue = setOf(MEDIA, MEDIA_VOLUME, SEEK_TO, PLAY_QUEUE_ITEM)
@@ -297,6 +312,7 @@ object WatchRemoteProtocol {
             RemoteCommand.GetScreen -> GET_SCREEN to null
             RemoteCommand.GetLink -> GET_LINK to null
             RemoteCommand.OpenDebugging -> OPEN_DEBUGGING to null
+            RemoteCommand.ListTickets -> LIST_TICKETS to null
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
@@ -328,6 +344,7 @@ object WatchRemoteProtocol {
             GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null
             GET_LINK -> if (argument == null) RemoteCommand.GetLink else null
             OPEN_DEBUGGING -> if (argument == null) RemoteCommand.OpenDebugging else null
+            LIST_TICKETS -> if (argument == null) RemoteCommand.ListTickets else null
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
             GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD, GET_CHAPTERS ->
                 parseMediaCommand(name, argument)
@@ -383,6 +400,7 @@ object WatchRemoteProtocol {
             RemoteStatus.QUEUE -> reply.queue.take(MAX_QUEUE_ITEMS).map {
                 "${it.id}\t${flag(it.current)}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}"
             }
+            RemoteStatus.TICKETS -> reply.tickets.take(Tickets.MAX_TICKETS).map(Tickets::formatRow)
             RemoteStatus.SCREEN -> listOfNotNull(reply.screen?.let { "${it.width}\t${it.height}" })
             RemoteStatus.LINK ->
                 listOfNotNull(reply.link?.let { "${it.host}\t${it.port ?: 0}\t${flag(it.wantsSwitch)}" })
@@ -431,6 +449,10 @@ object WatchRemoteProtocol {
             RemoteStatus.SCREEN -> {
                 val screen = rows.singleOrNull()?.let(::parseScreen) ?: return null
                 RemoteReply(requestId, status, screen = screen)
+            }
+            RemoteStatus.TICKETS -> {
+                if (rows.size > Tickets.MAX_TICKETS) return null
+                RemoteReply(requestId, status, tickets = rows.map { Tickets.parseRow(it) ?: return null })
             }
             RemoteStatus.LINK -> {
                 val link = rows.singleOrNull()?.let(::parseLink) ?: return null

@@ -1,0 +1,9 @@
+Contains information from "Stations" (https://github.com/trainline-eu/stations), which is made
+available here under the Open Database License (ODbL).
+
+The file assets/tickets/stations.txt is derived from that database: it keeps the SNCF code and the
+name of the stations that SNCF sells, one per line, the first five characters being the code. It is
+itself available under the Open Database License, in the source code of this app.
+
+The full text of the Open Database License 1.0 is at
+https://opendatacommons.org/licenses/odbl/1-0/

@@ -233,6 +233,8 @@ private fun WatchRemoteScreen(
             }
             item { SectionTitle(stringResource(R.string.watch_remote_link_section)) }
             item { DebuggingCard(store, granted = canSwitchDebugging) }
+            item { SectionTitle(stringResource(R.string.ticket_section)) }
+            item { TicketsCard() }
             item { SectionTitle("YouTube") }
             item {
                 PermissionCard(
@@ -341,6 +343,19 @@ private fun DebuggingCard(store: RemoteShortcutStore, granted: Boolean) {
                 OutlinedButton(onClick = { change(false) }) { Text(stringResource(R.string.watch_remote_link_stop)) }
             } else {
                 Button(onClick = { change(true) }) { Text(stringResource(R.string.watch_remote_allow)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TicketsCard() {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.ticket_card_text), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { context.startActivity(Intent(context, TicketActivity::class.java)) }) {
+                Text(stringResource(R.string.ticket_open))
             }
         }
     }

@@ -58,6 +58,14 @@ class WearRemoteTest {
         assertEquals(64_000L, positionAt(media(true, 59_000, 0), 5_000))
     }
 
+    @Test fun aTicketStaysInsideTheRoundScreen() {
+        for (count in listOf(10, 41, 59, 101, 177)) {
+            val side = squareSide(384f, count)
+            assertTrue("$count", side >= 1 && side * count <= 384 * 0.7071f)
+        }
+        assertEquals("the usual SNCF code", 4, squareSide(384f, 59))
+    }
+
     @Test fun smallTurnsOfTheCrownAddUp() {
         val crown = CrownSteps()
         assertEquals(0, crown.add(30f))

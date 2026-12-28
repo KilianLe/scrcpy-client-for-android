@@ -68,4 +68,10 @@
     <string name="remote_debugging_off">Wireless debugging is off on the phone</string>
     <string name="remote_no_wifi">The phone is not on Wi-Fi</string>
     <string name="remote_open_settings">Open its settings</string>
+    <string name="remote_tickets">Tickets</string>
+    <string name="remote_tickets_today">Today</string>
+    <string name="remote_tickets_later">Next</string>
+    <string name="remote_tickets_none_today">Nothing for today</string>
+    <string name="remote_tickets_how">On the phone, share the PDF or a screenshot of the ticket, then choose \"Ticket on the watch\".</string>
+    <string name="remote_open_on_phone">Open on the phone</string>
 </resources>

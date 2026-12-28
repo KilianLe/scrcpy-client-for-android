@@ -44,6 +44,7 @@ class WatchRemoteProtocolTest {
             RemoteCommand.GetScreen,
             RemoteCommand.GetLink,
             RemoteCommand.OpenDebugging,
+            RemoteCommand.ListTickets,
             RemoteCommand.OpenResult(ResultKind.SUGGESTION, "0123456789abcdef"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {

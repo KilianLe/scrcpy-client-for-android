@@ -24,6 +24,7 @@ import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.ResultLinks
 import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.StoredShortcuts
+import com.scrcpy.remote.watch.TicketStore
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import com.scrcpy.remote.watch.WatchSearchUrls
 import kotlinx.coroutines.CompletableDeferred
@@ -159,6 +160,8 @@ internal object WatchRemoteHandler {
                 val screen = screenOf(context) ?: return RemoteReply(request.requestId, RemoteStatus.ERROR)
                 return RemoteReply(request.requestId, RemoteStatus.SCREEN, screen = screen)
             }
+            RemoteCommand.ListTickets ->
+                return RemoteReply(request.requestId, RemoteStatus.TICKETS, tickets = TicketStore(context).load())
             RemoteCommand.GetLink -> return DebugLink.find(context, request.requestId)
             RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
             is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer, is RemoteCommand.OpenShortcut,

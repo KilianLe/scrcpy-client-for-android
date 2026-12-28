@@ -68,4 +68,10 @@
     <string name="remote_debugging_off">Le débogage sans fil est éteint sur le téléphone</string>
     <string name="remote_no_wifi">Le téléphone n\'est pas connecté au Wi-Fi</string>
     <string name="remote_open_settings">Ouvrir ses réglages</string>
+    <string name="remote_tickets">Billets</string>
+    <string name="remote_tickets_today">Aujourd\'hui</string>
+    <string name="remote_tickets_later">À venir</string>
+    <string name="remote_tickets_none_today">Rien pour aujourd\'hui</string>
+    <string name="remote_tickets_how">Sur le téléphone, partagez le PDF ou une capture du billet, puis choisissez « Billet sur la montre ».</string>
+    <string name="remote_open_on_phone">Ouvrir sur le téléphone</string>
 </resources>

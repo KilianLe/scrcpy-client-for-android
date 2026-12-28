@@ -22,6 +22,7 @@ class BackupRulesTest {
     @Test fun adbKeysAndRemotePreferencesAreNeverBackedUpOrTransferred() {
         val wanted = setOf(
             "file:adb/",
+            "file:tickets/",
             "sharedpref:scrcpy_remote.xml",
             "sharedpref:shortcut_trust.xml",
             "sharedpref:precision_pad.xml",

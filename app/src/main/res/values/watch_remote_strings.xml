@@ -42,4 +42,25 @@
     <string name="watch_remote_link_waiting">Almost done: open the phone\'s screen once from the watch.</string>
     <string name="watch_remote_link_on">On</string>
     <string name="watch_remote_link_stop">Turn off</string>
+    <string name="ticket_section">Tickets</string>
+    <string name="ticket_card_text">Keep the codes of your train tickets on the watch, even without the phone.</string>
+    <string name="ticket_open">My tickets</string>
+    <string name="ticket_share">Ticket on the watch</string>
+    <string name="ticket_title">Tickets on the watch</string>
+    <string name="ticket_how">In SNCF Connect or in your e-mail, open the ticket, then share its PDF or a screenshot that shows its whole code, and choose \"Ticket on the watch\". You can also choose a file here. Everything is read on this phone.</string>
+    <string name="ticket_choose">Choose a PDF or a picture</string>
+    <string name="ticket_reading">Looking for the code</string>
+    <string name="ticket_unreadable">This file cannot be read.</string>
+    <string name="ticket_no_code">No code found. Try again with the PDF, or with a screenshot where the code is whole and large.</string>
+    <string name="ticket_name">Journey</string>
+    <string name="ticket_detail">Coach, seat, train</string>
+    <string name="ticket_day">Day</string>
+    <string name="ticket_time">Time</string>
+    <string name="ticket_save">Put on the watch</string>
+    <string name="ticket_sent">The ticket is on the watch.</string>
+    <string name="ticket_sent_later">Saved. The watch will get the change the next time its app opens.</string>
+    <string name="ticket_keep_original">Keep the original ticket within reach: a changed or exchanged ticket has another code, and only the original is valid for sure at a control.</string>
+    <string name="ticket_place">Coach %1$s, seat %2$s</string>
+    <string name="ticket_train">Train %1$s</string>
+    <string name="ticket_class">Class %1$s</string>
 </resources>
