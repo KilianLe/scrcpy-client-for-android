@@ -156,7 +156,7 @@ private val RING_INSET = 5.dp
 private val VOLUME_INSET = 15.dp
 
 /** In degrees, clockwise from the right: 180 is the middle of the left side. */
-private const val VOLUME_START = 140f
-private const val VOLUME_SWEEP = 80f
+private const val VOLUME_START = 150f
+private const val VOLUME_SWEEP = 56f
 private val HANDLE_REACH = 24.dp
 private val SWIPE_UP = 40.dp

@@ -94,7 +94,7 @@ class WearMirrorActivity : ComponentActivity() {
             return
         }
 
-        // To choose a video, YouTube gets a display of its own, which fills the watch without touching the phone's screen.
+        // To choose a video, YouTube gets a display of its own, made for the watch, without touching the phone's screen.
         val settings = WearMirrorDefaults.toMirrorSettings(streamConfig).let {
             if (suggestions) {
                 it.copy(virtualDisplay = WearMirrorDefaults.APP_DISPLAY, startApp = StoredShortcuts.YOUTUBE_PACKAGE)

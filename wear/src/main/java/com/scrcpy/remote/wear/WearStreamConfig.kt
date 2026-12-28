@@ -187,11 +187,12 @@ object WearMirrorDefaults {
     const val DEFAULT_ADB_PORT = 5555
 
     /**
-     * As wide as phone apps get before they turn into tablet ones, so that whole videos show. Its
-     * bottom quarter, with YouTube's bar and its small player, is left out by [APP_CROP].
+     * As wide as a usual phone. Its bottom, with YouTube's bar and its small player, is left out by
+     * [APP_CROP]. What remains is higher than wide: black bands on both sides keep the round edge
+     * from cutting the pictures and the titles.
      */
-    const val APP_DISPLAY = "720x960/213"
-    const val APP_CROP = "720:720:0:0"
+    const val APP_DISPLAY = "720x1240/280"
+    const val APP_CROP = "720:960:0:0"
 
     /**
      * The top of a phone's screen, with the video of YouTube's page in its middle: it is 16:9 and

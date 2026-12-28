@@ -2,7 +2,9 @@ package com.scrcpy.remote.wear
 
 import android.os.SystemClock
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -209,12 +211,7 @@ private fun BoxScope.Player(
         modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Line(
-            media.title.ifEmpty { stringResource(R.string.remote_untitled) },
-            124.dp,
-            MaterialTheme.typography.button,
-            MaterialTheme.colors.onBackground,
-        )
+        MovingTitle(media.title.ifEmpty { stringResource(R.string.remote_untitled) })
         Line(
             listOf(media.artist, media.app).filter { it.isNotEmpty() }.joinToString(" · "),
             146.dp,
@@ -389,6 +386,21 @@ private fun Line(text: String, width: Dp, style: TextStyle, color: Color) {
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** A title too long for the round screen goes by, over and over, so that all of it can be read. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MovingTitle(text: String) {
+    Text(
+        text,
+        modifier = Modifier.width(108.dp).basicMarquee(iterations = Int.MAX_VALUE),
+        style = MaterialTheme.typography.button,
+        color = MaterialTheme.colors.onBackground,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
     )
 }
 
