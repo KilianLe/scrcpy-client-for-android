@@ -41,6 +41,9 @@ class YouTubeAccessService : AccessibilityService() {
         }
     }
 
+    /** Only for YouTube, when it is in front. */
+    internal fun goBack(): Boolean = youTubeWindow() != null && performGlobalAction(GLOBAL_ACTION_BACK)
+
     @RequiresApi(Build.VERSION_CODES.R)
     internal suspend fun picture(): Bitmap? = suspendCancellableCoroutine { waiting ->
         takeScreenshot(

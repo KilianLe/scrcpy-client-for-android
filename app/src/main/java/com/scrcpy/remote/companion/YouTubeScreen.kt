@@ -42,6 +42,9 @@ internal object YouTubeScreen {
     /** After that, an empty page is one whose first videos are further down. */
     private const val LOADING_MS = 2_500L
     private const val POLL_MS = 150L
+
+    /** For YouTube to leave by itself what it was showing before. */
+    private const val COVERED_MS = 600L
     private const val SCROLL_MS = 1_000L
 
     /** For the pictures of a page that has just stopped. */
@@ -105,6 +108,7 @@ internal object YouTubeScreen {
         val doubtful = LinkedHashMap<String, RemoteResult>()
         val start = SystemClock.elapsedRealtime()
         var scrolls = more
+        var closed = false
         while (SystemClock.elapsedRealtime() - start < if (more) MORE_MS else READING_MS) {
             if (scrolls && !scrollPage(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break
             val window = YouTubeAccessService.current?.youTubeWindow()
@@ -119,6 +123,13 @@ internal object YouTubeScreen {
                 break
             }
             others.forEach { doubtful[it.video.id] = resultOf(it, null, Rect()) }
+            val covered = window != null && cards.isEmpty() && showsPictures(window)
+            if (covered && !closed && SystemClock.elapsedRealtime() - start > COVERED_MS) {
+                closed = true
+                steps += "a picture hides the page: ${YouTubeAccessService.current?.goBack()}"
+                delay(SCROLL_MS)
+                continue
+            }
             // The page may still be loading.
             scrolls = more || cards.isNotEmpty() || SystemClock.elapsedRealtime() - start > LOADING_MS
             if (!scrolls) delay(POLL_MS)
@@ -213,13 +224,25 @@ internal object YouTubeScreen {
         val half = boundsOf(window).height() / 2
         val lists = mutableListOf<Pair<AccessibilityNodeInfo, Int>>()
         visit(window) { node, depth ->
-            val rows = node.collectionInfo
-            val sideways = (rows != null && rows.columnCount > 1 && rows.rowCount <= 1) ||
-                boundsOf(node).let { it.height() * 2 < it.width() }
+            val sideways = isRow(node) || boundsOf(node).let { it.height() * 2 < it.width() }
             if (node.isScrollable && !sideways) lists += node to depth
             true
         }
         return lists.sortedWith(compareBy({ boundsOf(it.first).height() < half }, { -it.second })).map { it.first }
+    }
+
+    private fun isRow(node: AccessibilityNodeInfo): Boolean =
+        node.collectionInfo?.let { it.columnCount > 1 && it.rowCount <= 1 } == true
+
+    /** The pictures of a post or of an ad, open on the whole screen: one leafs through them sideways. */
+    private fun showsPictures(window: AccessibilityNodeInfo): Boolean {
+        val height = boundsOf(window).height()
+        var pictures = false
+        visit(window) { node, _ ->
+            if (node.isScrollable && isRow(node) && boundsOf(node).height() * 4 >= height * 3) pictures = true
+            !pictures
+        }
+        return pictures && listsIn(window).isEmpty()
     }
 
     private fun find(window: AccessibilityNodeInfo, names: List<String>): AccessibilityNodeInfo? =
