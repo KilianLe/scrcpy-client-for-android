@@ -124,6 +124,7 @@ internal fun WearRemoteScreen(
 private fun accentOf(state: RemoteUiState): RemoteAccent = when (state) {
     is RemoteUiState.App -> RemoteAccent.of(state.shortcut?.kind)
     is RemoteUiState.Queue -> RemoteAccent.of(state.shortcut?.kind)
+    is RemoteUiState.Chapters -> RemoteAccent.YOUTUBE
     is RemoteUiState.Moods -> RemoteAccent.DEEZER
     is RemoteUiState.Results ->
         if (state.items.any { it.result.kind.isVideo }) RemoteAccent.YOUTUBE else RemoteAccent.DEEZER
@@ -169,6 +170,8 @@ private fun RemotePage(
             onMoods = viewModel::openMoods,
             onHome = viewModel::goHome,
         )
+        is RemoteUiState.Chapters ->
+            WearChaptersScreen(state, onPick = viewModel::playChapter, onHome = viewModel::goHome)
         is RemoteUiState.Confirm -> ConfirmSearch(
             query = state.query,
             logoOf = { kind -> shortcuts.firstOrNull { it.kind == kind }?.let { icons[it.id] } },
@@ -216,6 +219,7 @@ private fun AppPage(
                 // What YouTube proposes after this video; its home page is one tap further.
                 onSuggestions = { viewModel.openSuggestions(related = true) },
                 onWatch = { onOpenScreen(MirrorView.VIDEO) },
+                onChapters = viewModel::openChapters,
                 onSkipAd = viewModel::onSkipAd,
                 onOpen = open,
                 onHome = viewModel::goHome,

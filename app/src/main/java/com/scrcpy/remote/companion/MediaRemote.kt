@@ -44,6 +44,7 @@ internal object MediaRemote {
             }
             if (command is RemoteCommand.GetLyrics) return lyrics(requestId, target)
             if (command is RemoteCommand.GetQueue) return queue(requestId, target)
+            if (command is RemoteCommand.GetChapters) return chapters(context, requestId, target)
             if (target != null && command !is RemoteCommand.GetMedia && command !is RemoteCommand.SkipAd) {
                 when (command) {
                     is RemoteCommand.Media -> act(target, command.action)
@@ -74,6 +75,7 @@ internal object MediaRemote {
         is RemoteCommand.GetQueue -> command.shortcut
         is RemoteCommand.PlayQueueItem -> command.shortcut
         is RemoteCommand.SkipAd -> command.shortcut
+        is RemoteCommand.GetChapters -> command.shortcut
         else -> null
     }
 
@@ -101,6 +103,22 @@ internal object MediaRemote {
         val lines = LyricsCatalogue.linesFor(song) ?: return RemoteReply(requestId, RemoteStatus.LYRICS_LOADING)
         if (lines.isEmpty()) return RemoteReply(requestId, RemoteStatus.NO_LYRICS)
         return RemoteReply(requestId, RemoteStatus.LYRICS, lyrics = lines)
+    }
+
+    private suspend fun chapters(context: Context, requestId: String, controller: MediaController?): RemoteReply {
+        val none = RemoteReply(requestId, RemoteStatus.NO_CHAPTERS)
+        // During an ad, the title and the length may be the ad's.
+        if (controller == null || controller.packageName != StoredShortcuts.YOUTUBE_PACKAGE) return none
+        if (adOf(controller) != AdState.NONE) return none
+        val store = RemoteShortcutStore(context)
+        val chapters = SearchCatalogue.chapters(
+            title = controller.metadata?.firstText(MediaMetadata.METADATA_KEY_TITLE) ?: return none,
+            channel = controller.metadata?.firstText(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
+            durationMs = durationOf(controller).takeIf { it > 0 } ?: return none,
+            key = store.youTubeKey ?: return none,
+            store = store,
+        )
+        return if (chapters.isEmpty()) none else RemoteReply(requestId, RemoteStatus.CHAPTERS, chapters = chapters)
     }
 
     /** Null for a video or a radio: only what is clearly a song is looked up outside the phone. */

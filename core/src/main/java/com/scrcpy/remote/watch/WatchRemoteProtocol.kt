@@ -34,6 +34,9 @@ sealed interface RemoteCommand {
     /** Asks for the words of the song that is playing. */
     data class GetLyrics(val shortcut: String? = null) : RemoteCommand
 
+    /** Asks for the chapters of the video that is playing. */
+    data class GetChapters(val shortcut: String? = null) : RemoteCommand
+
     /** Asks for what plays next. */
     data class GetQueue(val shortcut: String? = null) : RemoteCommand
 
@@ -123,6 +126,10 @@ enum class RemoteStatus {
     QUEUE,
     NO_QUEUE,
 
+    /** Answers to [RemoteCommand.GetChapters]. */
+    CHAPTERS,
+    NO_CHAPTERS,
+
     /** Answer to [RemoteCommand.GetScreen]. */
     SCREEN,
 }
@@ -145,6 +152,8 @@ data class RemoteReply(
     val results: List<RemoteResult> = emptyList(),
     /** Only with [RemoteStatus.LYRICS]. */
     val lyrics: List<LyricLine> = emptyList(),
+    /** Only with [RemoteStatus.CHAPTERS]. */
+    val chapters: List<LyricLine> = emptyList(),
     /** Only with [RemoteStatus.QUEUE]. */
     val queue: List<QueueItem> = emptyList(),
     /** Only with [RemoteStatus.SCREEN]. */
@@ -167,6 +176,7 @@ object WatchRemoteProtocol {
     const val MAX_RESULTS = 12
     const val MAX_QUEUE_ITEMS = 30
     const val MAX_LYRIC_LINES = 200
+    const val MAX_CHAPTERS = 60
     const val MAX_LYRIC_LENGTH = 120
 
     /** In Base64; twelve of them still fit in one reply. */
@@ -201,6 +211,7 @@ object WatchRemoteProtocol {
     private const val SEEK_TO = "SEEK_TO"
     private const val GET_QUEUE = "GET_QUEUE"
     private const val PLAY_QUEUE_ITEM = "PLAY_QUEUE_ITEM"
+    private const val GET_CHAPTERS = "GET_CHAPTERS"
     private const val SKIP_AD = "SKIP_AD"
     private const val GET_SUGGESTIONS = "GET_SUGGESTIONS"
     private const val RELATED = "RELATED"
@@ -241,6 +252,7 @@ object WatchRemoteProtocol {
             is RemoteCommand.MediaVolume -> MEDIA_VOLUME to words(command.steps, command.shortcut)
             is RemoteCommand.SeekTo -> SEEK_TO to words(command.positionMs, command.shortcut)
             is RemoteCommand.GetLyrics -> GET_LYRICS to command.shortcut
+            is RemoteCommand.GetChapters -> GET_CHAPTERS to command.shortcut
             is RemoteCommand.GetQueue -> GET_QUEUE to command.shortcut
             is RemoteCommand.PlayQueueItem -> PLAY_QUEUE_ITEM to words(command.id, command.shortcut)
             is RemoteCommand.SkipAd -> SKIP_AD to command.shortcut
@@ -274,7 +286,7 @@ object WatchRemoteProtocol {
             }
             GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
-            GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD ->
+            GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD, GET_CHAPTERS ->
                 parseMediaCommand(name, argument)
             OPEN_RESULT -> argument?.let(::parseOpenResult)
             ARTIST_PAGE -> argument?.takeIf(ResultKind.ARTIST::isValidId)?.let(RemoteCommand::ArtistPage)
@@ -298,6 +310,7 @@ object WatchRemoteProtocol {
             GET_LYRICS -> RemoteCommand.GetLyrics(shortcut)
             GET_QUEUE -> RemoteCommand.GetQueue(shortcut)
             SKIP_AD -> RemoteCommand.SkipAd(shortcut)
+            GET_CHAPTERS -> RemoteCommand.GetChapters(shortcut)
             MEDIA -> MediaAction.entries.firstOrNull { it.name == value }?.let { RemoteCommand.Media(it, shortcut) }
             MEDIA_VOLUME -> value.takeIf(stepsPattern::matches)?.toInt()
                 ?.takeIf { it in -MAX_VOLUME_STEPS..MAX_VOLUME_STEPS }
@@ -322,7 +335,8 @@ object WatchRemoteProtocol {
             RemoteStatus.RESULTS -> reply.results.take(MAX_RESULTS).map {
                 "${it.kind.name}\t${it.id}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}\t${it.picture.orEmpty()}"
             }
-            RemoteStatus.LYRICS -> reply.lyrics.take(MAX_LYRIC_LINES).map { "${it.atMs}\t${cleanLyric(it.text)}" }
+            RemoteStatus.LYRICS -> reply.lyrics.take(MAX_LYRIC_LINES).map(::formatLyric)
+            RemoteStatus.CHAPTERS -> reply.chapters.take(MAX_CHAPTERS).map(::formatLyric)
             RemoteStatus.QUEUE -> reply.queue.take(MAX_QUEUE_ITEMS).map {
                 "${it.id}\t${flag(it.current)}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}"
             }
@@ -360,6 +374,10 @@ object WatchRemoteProtocol {
             RemoteStatus.LYRICS -> {
                 if (rows.size > MAX_LYRIC_LINES) return null
                 RemoteReply(requestId, status, lyrics = rows.map { parseLyric(it) ?: return null })
+            }
+            RemoteStatus.CHAPTERS -> {
+                if (rows.size > MAX_CHAPTERS) return null
+                RemoteReply(requestId, status, chapters = rows.map { parseLyric(it) ?: return null })
             }
             RemoteStatus.QUEUE -> {
                 if (rows.size > MAX_QUEUE_ITEMS) return null
@@ -458,6 +476,8 @@ object WatchRemoteProtocol {
         return RemoteResult(kind, id, title, subtitle, picture.ifEmpty { null })
     }
 
+    private fun formatLyric(line: LyricLine): String = "${line.atMs}\t${cleanLyric(line.text)}"
+
     private fun parseLyric(row: String): LyricLine? {
         val fields = row.split('\t')
         if (fields.size != 2 || cleanLyric(fields[1]) != fields[1]) return null
@@ -538,6 +558,10 @@ object WatchSearchUrls {
     fun youTubeCatalogue(query: String): String =
         "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video" +
             "&maxResults=${WatchRemoteProtocol.MAX_RESULTS}&q=${encode(query)}"
+
+    /** The descriptions and lengths of the videos with these [ids]. */
+    fun youTubeVideos(ids: List<String>): String =
+        "https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${ids.joinToString(",")}"
 
     /** LRCLIB, an open lyrics database. The length keeps it from answering with another version. */
     fun lyrics(title: String, artist: String, album: String?, seconds: Long): String =

@@ -71,6 +71,7 @@ internal class PlayerActions(
     val onMoods: () -> Unit,
     val onSuggestions: () -> Unit,
     val onWatch: () -> Unit,
+    val onChapters: () -> Unit,
     val onSkipAd: () -> Unit,
     val onOpen: () -> Unit,
     val onHome: () -> Unit,
@@ -249,6 +250,9 @@ private fun BoxScope.Player(
                 // Videos have no lyrics to turn back on, but they can be seen.
                 if (kind == ShortcutKind.YOUTUBE) {
                     PageButton(WearIcons.Visibility, R.string.remote_watch_video, Modifier, actions.onWatch)
+                    if (media.seekable) {
+                        PageButton(WearIcons.Chapters, R.string.remote_chapters, Modifier, actions.onChapters)
+                    }
                 } else if (lyrics == null) {
                     Text(
                         stringResource(R.string.remote_lyrics),

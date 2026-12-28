@@ -35,6 +35,7 @@ class WatchRemoteProtocolTest {
             RemoteCommand.GetLyrics(),
             RemoteCommand.GetLyrics("deezer"),
             RemoteCommand.SkipAd(),
+            RemoteCommand.GetChapters("youtube"),
             RemoteCommand.SkipAd("youtube"),
             RemoteCommand.GetSuggestions(),
             RemoteCommand.GetSuggestions(related = true),
@@ -149,6 +150,13 @@ class WatchRemoteProtocolTest {
         val reply = RemoteReply(id, RemoteStatus.RESULTS, results = (1..WatchRemoteProtocol.MAX_SUGGESTIONS).map {
             RemoteResult(ResultKind.SUGGESTION, "0123456789abcde$it", "\uD83C\uDFB5".repeat(40), "\uD83C\uDFB5".repeat(40),
                 "A".repeat(WatchRemoteProtocol.MAX_SUGGESTION_PICTURE_LENGTH))
+        })
+        assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+    }
+
+    @Test fun aFullListOfChaptersSurvivesTheTrip() {
+        val reply = RemoteReply(id, RemoteStatus.CHAPTERS, chapters = (1L..WatchRemoteProtocol.MAX_CHAPTERS).map {
+            LyricLine(it * 10_000, "\uD83C\uDFB5".repeat(60))
         })
         assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
     }

@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.wear.tiles.TileService
 import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.LyricLine
+import com.scrcpy.remote.watch.Lyrics
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.QueueItem
@@ -48,6 +49,7 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
     NO_MEDIA_ACCESS(R.string.remote_no_media_access),
     NO_RESULTS(R.string.remote_no_results),
     NO_QUEUE(R.string.remote_no_queue),
+    NO_CHAPTERS(R.string.remote_no_chapters),
     ;
 
     companion object {
@@ -64,10 +66,11 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.NO_MEDIA_ACCESS -> NO_MEDIA_ACCESS
                 RemoteStatus.NO_RESULTS -> NO_RESULTS
                 RemoteStatus.NO_QUEUE -> NO_QUEUE
+                RemoteStatus.NO_CHAPTERS -> NO_CHAPTERS
                 RemoteStatus.INVALID, RemoteStatus.ERROR,
                 RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.RESULTS,
                 RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
-                RemoteStatus.QUEUE, RemoteStatus.SCREEN,
+                RemoteStatus.QUEUE, RemoteStatus.SCREEN, RemoteStatus.CHAPTERS,
                 -> FAILED
             }
         }
@@ -87,6 +90,9 @@ internal sealed interface RemoteUiState {
     data class Results(val title: String, val items: List<ResultItem>, val artistPage: Boolean) : RemoteUiState
     data object Moods : RemoteUiState
     data class Queue(val shortcut: RemoteShortcut?, val items: List<QueueItem>) : RemoteUiState
+
+    /** [current]: the one that was playing when the list was asked for, or -1. */
+    data class Chapters(val items: List<LyricLine>, val current: Int) : RemoteUiState
     data class Result(val message: RemoteMessage) : RemoteUiState
 }
 
@@ -294,6 +300,13 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     fun openQueue() = send(RemoteCommand.GetQueue(currentApp()?.id))
 
+    fun openChapters() = send(RemoteCommand.GetChapters(currentApp()?.id))
+
+    fun playChapter(chapter: LyricLine) {
+        goBack()
+        onSeek(chapter.atMs)
+    }
+
     fun playQueueItem(item: QueueItem) {
         val shortcut = (_state.value as? RemoteUiState.Queue)?.shortcut
         goBack()
@@ -370,6 +383,11 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                     moveTo(RemoteUiState.Results(title, listOfNotNull(artist) + items, artistPage = artist != null))
                 }
                 reply != null && reply.queue.isNotEmpty() -> moveTo(RemoteUiState.Queue(app, reply.queue))
+                reply != null && reply.chapters.isNotEmpty() -> {
+                    val shown = _media.value as? MediaView.Playing
+                    val position = shown?.let { positionAt(it.media, SystemClock.elapsedRealtime() - it.receivedAt) } ?: 0L
+                    moveTo(RemoteUiState.Chapters(reply.chapters, Lyrics.indexAt(reply.chapters, position)))
+                }
                 opened != null -> showOpened(opened)
                 else -> moveTo(RemoteUiState.Result(RemoteMessage.of(outcome)))
             }

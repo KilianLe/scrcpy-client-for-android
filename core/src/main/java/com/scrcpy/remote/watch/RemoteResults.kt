@@ -9,6 +9,7 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.abs
 
 private val deezerIdPattern = Regex("[1-9][0-9]{0,14}")
 private val videoIdPattern = Regex("[A-Za-z0-9_-]{11}")
@@ -112,6 +113,26 @@ object CatalogueAnswers {
         )
     }
 
+    fun videos(answer: String): List<VideoDetails> = rows(answer, "items").mapNotNull { row ->
+        val snippet = row.child("snippet") ?: return@mapNotNull null
+        VideoDetails(
+            title = snippet.text("title") ?: return@mapNotNull null,
+            durationMs = row.child("contentDetails")?.text("duration")?.let(::isoDuration) ?: return@mapNotNull null,
+            description = snippet.text("description").orEmpty(),
+        )
+    }
+
+    /** The one that is playing: other videos can have its title, but hardly its length too. */
+    fun playing(videos: List<VideoDetails>, title: String, durationMs: Long): VideoDetails? =
+        videos.firstOrNull { simplify(it.title) == simplify(title) && abs(it.durationMs - durationMs) <= 2_000 }
+
+    /** "PT1H2M3S". */
+    private fun isoDuration(text: String): Long? {
+        val match = Regex("P(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?").matchEntire(text) ?: return null
+        val (days, hours, minutes, seconds) = match.destructured.toList().map { it.toLongOrNull() ?: 0L }
+        return (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1_000
+    }
+
     /** An artist comes first when the search is exactly their name, otherwise the tracks do. */
     fun arrange(
         query: String,
@@ -168,7 +189,41 @@ object CatalogueAnswers {
         .trim()
 }
 
-/** A line of a song, sung from [atMs] on. An empty [text] is a pause. */
+/**
+ * The chapters an author writes in the description of a video, one per line with its time. Those
+ * YouTube works out by itself are not there. The conditions are YouTube's own: at least three,
+ * in order, the first one at the very start.
+ */
+object Chapters {
+    private val time = Regex("(?:(\\d{1,2}):)?(\\d{1,2}):(\\d{2})(?!\\d)")
+    private const val DASHES = " \t\u00A0-\u2013\u2014:|"
+    private const val AROUND_TIME = "$DASHES()[]\u2022*.>"
+
+    fun parse(description: String, durationMs: Long): List<LyricLine> {
+        val chapters = mutableListOf<LyricLine>()
+        for (row in description.lineSequence()) {
+            val match = time.find(row) ?: continue
+            val before = row.substring(0, match.range.first).trimEnd { it in AROUND_TIME }.trimStart { it in AROUND_TIME }
+            val after = row.substring(match.range.last + 1).trimStart { it in AROUND_TIME }.trimEnd { it in DASHES }
+            // A time in the middle of a sentence is not a chapter.
+            if (before.isNotEmpty() && after.isNotEmpty() && !before.all { it.isDigit() }) continue
+            val title = WatchRemoteProtocol.cleanLyric(after.ifEmpty { before })
+            if (title.isEmpty()) continue
+            val (hours, minutes, seconds) = match.destructured
+            val atMs = ((hours.ifEmpty { "0" }.toLong() * 60 + minutes.toLong()) * 60 + seconds.toLong()) * 1_000
+            if (chapters.isEmpty() && atMs != 0L) continue
+            if (chapters.isNotEmpty() && atMs <= chapters.last().atMs) continue
+            if (durationMs > 0 && atMs >= durationMs) break
+            chapters += LyricLine(atMs, title)
+        }
+        return if (chapters.size >= 3) chapters.take(WatchRemoteProtocol.MAX_CHAPTERS) else emptyList()
+    }
+}
+
+/** What YouTube's catalogue says of a video. */
+data class VideoDetails(val title: String, val durationMs: Long, val description: String)
+
+/** A line of a song, sung from [atMs] on, or a chapter of a video. An empty [text] is a pause. */
 data class LyricLine(val atMs: Long, val text: String)
 
 object Lyrics {

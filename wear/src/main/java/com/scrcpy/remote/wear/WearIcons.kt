@@ -284,6 +284,15 @@ internal object WearIcons {
         }
     }
 
+    val Chapters: ImageVector by lazy {
+        icon("Chapters") {
+            for (y in listOf(6f, 11f, 16f)) {
+                moveTo(4f, y); horizontalLineToRelative(2f); verticalLineToRelative(2f); horizontalLineToRelative(-2f); close()
+                moveTo(8f, y); horizontalLineToRelative(12f); verticalLineToRelative(2f); horizontalLineToRelative(-12f); close()
+            }
+        }
+    }
+
     val Apps: ImageVector by lazy {
         icon("Apps") {
             moveTo(4f, 8f); horizontalLineToRelative(4f); verticalLineTo(4f); horizontalLineTo(4f); verticalLineToRelative(4f); close()

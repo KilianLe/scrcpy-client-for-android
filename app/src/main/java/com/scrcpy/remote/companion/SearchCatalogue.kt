@@ -5,9 +5,12 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.Log
 import com.scrcpy.remote.watch.CatalogueAnswers
+import com.scrcpy.remote.watch.Chapters
 import com.scrcpy.remote.watch.FoundResult
+import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.RemoteResult
 import com.scrcpy.remote.watch.ResultKind
+import com.scrcpy.remote.watch.VideoDetails
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import com.scrcpy.remote.watch.WatchSearchUrls
 import kotlinx.coroutines.Dispatchers
@@ -96,11 +99,51 @@ internal object SearchCatalogue {
     /** Remembers in [store] whether YouTube turned the key down, for the settings screen to say so. */
     suspend fun youTube(query: String, key: String, store: RemoteShortcutStore): List<RemoteResult>? {
         val answer = withContext(Dispatchers.IO) {
-            ask { RemoteHttp.get(WatchSearchUrls.youTubeCatalogue(query), mapOf("X-Goog-Api-Key" to key)) }
+            ask { RemoteHttp.get(WatchSearchUrls.youTubeCatalogue(query), youTubeHeaders(key)) }
         } ?: return null
-        store.youTubeKeyRefused = answer.code in setOf(400, 403, 429)
+        store.youTubeKeyRefused = answer.code in keyRefusals
         return if (answer.ok) withPictures(CatalogueAnswers.youTube(answer.text())) else null
     }
+
+    /** The video the watch last opened, which spares a search when its chapters are asked for. */
+    @Volatile
+    var lastVideoId: String? = null
+
+    private var chaptersOf: Pair<String, List<LyricLine>>? = null
+
+    /** The chapters of the video called [title], which YouTube's app does not name any further. */
+    suspend fun chapters(
+        title: String,
+        channel: String,
+        durationMs: Long,
+        key: String,
+        store: RemoteShortcutStore,
+    ): List<LyricLine> = withContext(Dispatchers.IO) {
+        val video = "$title $durationMs"
+        chaptersOf?.takeIf { it.first == video }?.let { return@withContext it.second }
+        val found = lastVideoId?.let { details(listOf(it), key) }?.let { CatalogueAnswers.playing(it, title, durationMs) }
+            ?: run {
+                val answer = ask {
+                    RemoteHttp.get(WatchSearchUrls.youTubeCatalogue("$title $channel".trim()), youTubeHeaders(key))
+                } ?: return@withContext emptyList()
+                store.youTubeKeyRefused = answer.code in keyRefusals
+                if (!answer.ok) return@withContext emptyList()
+                val ids = CatalogueAnswers.youTube(answer.text()).map { it.result.id }.ifEmpty { return@withContext emptyList() }
+                val videos = details(ids, key) ?: return@withContext emptyList()
+                CatalogueAnswers.playing(videos, title, durationMs)
+            }
+        val chapters = found?.let { Chapters.parse(it.description, durationMs) }.orEmpty()
+        chaptersOf = video to chapters
+        chapters
+    }
+
+    private fun details(ids: List<String>, key: String): List<VideoDetails>? =
+        ask { RemoteHttp.get(WatchSearchUrls.youTubeVideos(ids), youTubeHeaders(key)) }
+            ?.takeIf { it.ok }?.let { CatalogueAnswers.videos(it.text()) }
+
+    private val keyRefusals = setOf(400, 403, 429)
+
+    private fun youTubeHeaders(key: String) = mapOf("X-Goog-Api-Key" to key)
 
     private fun askDeezer(kind: ResultKind, address: String): List<FoundResult>? =
         ask { RemoteHttp.get(address) }?.takeIf { it.ok }?.let { CatalogueAnswers.deezer(kind, it.text()) }

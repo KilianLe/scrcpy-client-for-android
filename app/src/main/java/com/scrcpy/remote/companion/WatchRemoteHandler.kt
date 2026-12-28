@@ -140,7 +140,7 @@ internal object WatchRemoteHandler {
             }
             is RemoteCommand.GetMedia, is RemoteCommand.Media, is RemoteCommand.MediaVolume, is RemoteCommand.SeekTo,
             is RemoteCommand.GetLyrics, is RemoteCommand.GetQueue, is RemoteCommand.PlayQueueItem,
-            is RemoteCommand.SkipAd ->
+            is RemoteCommand.SkipAd, is RemoteCommand.GetChapters ->
                 return MediaRemote.handle(context, request.requestId, command)
             is RemoteCommand.ArtistPage -> {
                 val results = SearchCatalogue.artist(command.id)
@@ -163,6 +163,7 @@ internal object WatchRemoteHandler {
             val status = withTimeoutOrNull(PLAY_TIMEOUT_MS) { playSuggestion(context, request, command.id) }
             return RemoteReply(request.requestId, status ?: RemoteStatus.ERROR)
         }
+        if (command is RemoteCommand.OpenResult && command.kind == ResultKind.VIDEO) SearchCatalogue.lastVideoId = command.id
         search(context, command)?.let { return resultsReply(request, it) }
         return RemoteReply(request.requestId, open(context, request))
     }

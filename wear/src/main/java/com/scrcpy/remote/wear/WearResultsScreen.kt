@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
@@ -50,6 +51,7 @@ import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import com.scrcpy.remote.watch.DeezerMood
+import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.QueueItem
 import com.scrcpy.remote.watch.RemoteResult
 import com.scrcpy.remote.watch.RemoteShortcut
@@ -58,9 +60,14 @@ import com.scrcpy.remote.watch.ShortcutKind
 
 /** A black, round-screen list that the crown scrolls. */
 @Composable
-internal fun RemoteList(onHome: (() -> Unit)? = null, content: ScalingLazyListScope.() -> Unit) {
+internal fun RemoteList(
+    onHome: (() -> Unit)? = null,
+    /** The row to open on, the title being 0. */
+    startAt: Int = 0,
+    content: ScalingLazyListScope.() -> Unit,
+) {
     // The way home is above the title, which stays the first thing to be read.
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = if (onHome == null) 0 else 1)
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = startAt + if (onHome == null) 0 else 1)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Scaffold(positionIndicator = { PositionIndicator(scalingLazyListState = listState) }) {
@@ -189,6 +196,23 @@ internal fun WearQueueScreen(
                 detail = item.subtitle.ifEmpty { null },
                 primary = item.current,
                 onClick = { onPick(item) },
+            )
+        }
+    }
+}
+
+/** Opens on the chapter that is playing. */
+@Composable
+internal fun WearChaptersScreen(state: RemoteUiState.Chapters, onPick: (LyricLine) -> Unit, onHome: () -> Unit) {
+    RemoteList(onHome, startAt = state.current + 1) {
+        item { ListTitle(stringResource(R.string.remote_chapters)) }
+        itemsIndexed(state.items) { index, chapter ->
+            ActionChip(
+                label = chapter.text,
+                picture = if (index == state.current) Icons.Default.PlayArrow else WearIcons.Chapters,
+                detail = clock(chapter.atMs),
+                primary = index == state.current,
+                onClick = { onPick(chapter) },
             )
         }
     }
