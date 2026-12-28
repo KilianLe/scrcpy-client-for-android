@@ -4,4 +4,5 @@
     <exclude domain="file" path="tickets/" />
     <exclude domain="sharedpref" path="scrcpy_remote.xml" />
     <exclude domain="sharedpref" path="wear_mirror_prefs.xml" />
+    <exclude domain="sharedpref" path="wear_prompts.xml" />
 </full-backup-content>

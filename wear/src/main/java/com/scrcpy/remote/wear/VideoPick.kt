@@ -13,6 +13,12 @@ internal enum class MirrorView {
 
     /** The top of the phone's screen, where YouTube has its video. */
     VIDEO,
+
+    /** Claude's app, large enough to read a conversation and to answer. */
+    CLAUDE,
+    ;
+
+    val isYouTube: Boolean get() = this == SUGGESTIONS || this == VIDEO
 }
 
 /** Tells when the user has started a video in the mirrored YouTube, from what the phone says it plays. */

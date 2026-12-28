@@ -45,6 +45,10 @@ class WatchRemoteProtocolTest {
             RemoteCommand.GetLink,
             RemoteCommand.OpenDebugging,
             RemoteCommand.ListTickets,
+            RemoteCommand.OpenClaude(ClaudePage.CHAT),
+            RemoteCommand.OpenClaude(ClaudePage.CODE),
+            RemoteCommand.AskClaude(ClaudePage.CHAT, "Pourquoi le ciel est-il bleu ?"),
+            RemoteCommand.AskClaude(ClaudePage.CODE, "\u00E9".repeat(WatchRemoteProtocol.MAX_PROMPT_LENGTH)),
             RemoteCommand.OpenResult(ResultKind.SUGGESTION, "0123456789abcdef"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
@@ -83,6 +87,10 @@ class WatchRemoteProtocolTest {
         assertNull("argument on suggestions", decode("1\n$id\nGET_SUGGESTIONS\nx"))
         assertNull("argument on the screen", decode("1\n$id\nGET_SCREEN\nx"))
         assertNull("argument on the address", decode("1\n$id\nGET_LINK\nx"))
+        for (ask in listOf("", "CHAT", "CHAT ", "CHAT  two", "CHAT a\tb", "URL x", "x", "CHAT " + "a".repeat(1001))) {
+            assertNull("ask <$ask>", decode("1\n$id\nASK_CLAUDE\n$ask"))
+        }
+        assertNull("page of Claude", decode("1\n$id\nOPEN_CLAUDE\nSETTINGS"))
         assertNull("argument on debugging", decode("1\n$id\nOPEN_DEBUGGING\nx"))
         assertNull("unknown mood", decode("1\n$id\nOPEN_MOOD\nplaylist/5"))
         assertNull("artist address", decode("1\n$id\nARTIST_PAGE\n5/../6"))
@@ -245,6 +253,7 @@ class WatchRemoteProtocolTest {
             WatchSearchUrls.youTube("recette de crêpes"),
         )
         assertEquals("https://www.google.com/search?q=a%26b%3Dc%23d%2B1", WatchSearchUrls.web("a&b=c#d+1"))
+        assertEquals("https://claude.ai/code/new?q=a%26b%20%23c", WatchSearchUrls.claudeCode("a&b #c"))
         assertEquals(
             "https://api.deezer.com/search/artist?limit=3&q=a%26limit%3D9%23",
             WatchSearchUrls.deezerCatalogue(ResultKind.ARTIST, "a&limit=9#", 3),

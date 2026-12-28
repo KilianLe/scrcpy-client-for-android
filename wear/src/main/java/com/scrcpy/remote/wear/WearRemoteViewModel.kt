@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.wear.tiles.TileService
 import com.scrcpy.remote.watch.AdState
+import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.Lyrics
 import com.scrcpy.remote.watch.MediaAction
@@ -115,6 +116,10 @@ internal sealed interface RemoteUiState {
     /** [current]: the one that was playing when the list was asked for, or -1. */
     data class Chapters(val items: List<LyricLine>, val current: Int) : RemoteUiState
 
+    data object Claude : RemoteUiState
+
+    /** Read back before it goes to Claude. */
+    data class AskClaude(val prompt: String) : RemoteUiState
     data object TicketList : RemoteUiState
     data class TicketShown(val ticket: Ticket) : RemoteUiState
 
@@ -136,6 +141,7 @@ internal sealed interface MediaView {
 internal class WearRemoteViewModel(application: Application) : AndroidViewModel(application) {
     private val store = WearRemoteStore(application)
     private val ticketStore = TicketStore(application)
+    private val promptStore = PromptStore(application)
 
     private val _state = MutableStateFlow<RemoteUiState>(RemoteUiState.Home)
     val state: StateFlow<RemoteUiState> = _state.asStateFlow()
@@ -159,6 +165,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     /** Today's and the next ones. */
     private val _tickets = MutableStateFlow<List<Ticket>>(emptyList())
     val tickets: StateFlow<List<Ticket>> = _tickets.asStateFlow()
+
+    private val _prompts = MutableStateFlow(promptStore.load())
+    val prompts: StateFlow<List<String>> = _prompts.asStateFlow()
 
     private val _crash = MutableStateFlow(LastCrash.take(application))
 
@@ -289,8 +298,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     /** Text dictated on an app's page is for that app, and its results tell what was understood. */
     fun onDictated(text: String?) {
-        val query = text?.let(WatchRemoteProtocol::cleanQuery) ?: return
         val page = _state.value
+        if (page is RemoteUiState.Claude || page is RemoteUiState.AskClaude) {
+            text?.let(WatchRemoteProtocol::cleanPrompt)?.let(::askClaude)
+            return
+        }
+        val query = text?.let(WatchRemoteProtocol::cleanQuery) ?: return
         val search = when ((page as? RemoteUiState.App)?.shortcut?.kind) {
             ShortcutKind.YOUTUBE -> RemoteCommand.SearchYouTube(query)
             ShortcutKind.DEEZER -> RemoteCommand.SearchDeezer(query)
@@ -304,6 +317,22 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         // Dictating again replaces the text instead of adding a page.
         if (page !is RemoteUiState.Confirm) keepPage()
         moveTo(RemoteUiState.Confirm(query))
+    }
+
+    fun askClaude(prompt: String) {
+        // Dictating again replaces the text instead of adding a page.
+        if (_state.value !is RemoteUiState.AskClaude) keepPage()
+        moveTo(RemoteUiState.AskClaude(prompt))
+    }
+
+    fun sendToClaude(page: ClaudePage, prompt: String) {
+        _prompts.value = promptStore.add(prompt)
+        send(RemoteCommand.AskClaude(page, prompt))
+    }
+
+    fun forgetPrompts() {
+        promptStore.clear()
+        _prompts.value = emptyList()
     }
 
     fun onDictationUnavailable() {
@@ -321,6 +350,11 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     fun openShortcut(shortcut: RemoteShortcut) {
         if (shortcut.kind == ShortcutKind.SNCF) {
             openTickets()
+            return
+        }
+        if (shortcut.kind == ShortcutKind.CLAUDE) {
+            keepPage()
+            moveTo(RemoteUiState.Claude)
             return
         }
         val playing = (_media.value as? MediaView.Playing)?.media?.shortcut == shortcut.id
@@ -453,7 +487,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     /** What to show of the phone for [view], where YouTube is brought first; null is for all of it. */
     suspend fun cropFor(view: MirrorView): String? {
-        if (view == MirrorView.PHONE) return null
+        if (view == MirrorView.PHONE || view == MirrorView.CLAUDE) return null
         val screen = withTimeoutOrNull(SCREEN_TIMEOUT_MS) { ask(RemoteCommand.GetScreen) }?.screen ?: return null
         return if (view == MirrorView.VIDEO) WearMirrorDefaults.videoCrop(screen) else WearMirrorDefaults.pageCrop(screen)
     }
@@ -488,6 +522,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                     moveTo(RemoteUiState.Chapters(reply.chapters, Lyrics.indexAt(reply.chapters, position)))
                 }
                 opened != null -> showOpened(opened)
+                reply?.status == RemoteStatus.OPENED && isForClaude(command) -> {
+                    // What was asked is on its way. Its answer is to be read on the phone's screen.
+                    pages.removeAll { it is RemoteUiState.AskClaude || it is RemoteUiState.Confirm }
+                    moveTo(RemoteUiState.Result(RemoteMessage.OPENED))
+                    screenRequests.trySend(MirrorView.CLAUDE)
+                }
                 else -> {
                     val message = RemoteMessage.of(outcome)
                     val nothing = message == RemoteMessage.NO_RESULTS || message == RemoteMessage.FAILED
@@ -504,6 +544,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         _media.value = MediaView.Loading
         moveTo(RemoteUiState.App(_shortcuts.value.firstOrNull { it.kind == kind }))
     }
+
+    private fun isForClaude(command: RemoteCommand) =
+        command is RemoteCommand.AskClaude || command is RemoteCommand.OpenClaude
 
     private fun currentApp(): RemoteShortcut? = (_state.value as? RemoteUiState.App)?.shortcut
 

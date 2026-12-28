@@ -205,8 +205,17 @@ object WearMirrorDefaults {
         return "${screen.width}:${minOf(height, screen.height) / 2 * 2}:0:0"
     }
 
-    /** Leaves out the choices that would show something else than what is framed for YouTube. */
-    fun forYouTube(config: WearStreamConfig): WearStreamConfig = config.copy(
+    /** Text is worth more pixels, and moves little enough to do with fewer pictures. */
+    fun forReading(config: WearStreamConfig): WearStreamConfig = framed(config).copy(
+        maxSize = if (config.maxSize == 0) 0 else maxOf(config.maxSize, READING_SIZE),
+        maxFps = minOf(config.maxFps, READING_FPS),
+    )
+
+    private const val READING_SIZE = 960
+    private const val READING_FPS = 20
+
+    /** Leaves out the choices that would show something else than what is framed for the watch. */
+    fun framed(config: WearStreamConfig): WearStreamConfig = config.copy(
         displayMode = WearDisplayMode.NATIVE,
         orientationLock = WearOrientationLock.AUTO,
         cropMode = WearCropMode.NONE,

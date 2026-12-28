@@ -74,4 +74,19 @@
     <string name="remote_tickets_none_today">Rien pour aujourd\'hui</string>
     <string name="remote_tickets_how">Sur le téléphone, partagez le PDF ou une capture du billet, puis choisissez « Billet sur la montre ».</string>
     <string name="remote_open_on_phone">Ouvrir sur le téléphone</string>
+    <string name="remote_claude_prompt">Que demander à Claude ?</string>
+    <string name="remote_claude_ask">Dicter une demande</string>
+    <string name="remote_claude_chats">Mes conversations</string>
+    <string name="remote_claude_recent">Redemander</string>
+    <string name="remote_claude_forget">Vider cette liste</string>
+    <string name="remote_claude_new_chat">Nouvelle discussion</string>
+    <string name="remote_write">Écrire</string>
+    <string name="remote_write_how">Touchez d\'abord la zone de texte sur l\'écran du téléphone. Envoyez ensuite avec son bouton.</string>
+    <string name="remote_other_half">Haut ou bas de l\'écran</string>
+    <string-array name="remote_quick_answers">
+        <item>Oui</item>
+        <item>Continue</item>
+        <item>Non</item>
+        <item>Explique plus simplement</item>
+    </string-array>
 </resources>

@@ -66,7 +66,16 @@ sealed interface RemoteCommand {
 
     /** Asks for the tickets the user added on the phone. */
     data object ListTickets : RemoteCommand
+
+    /** Opens one of the pages of Claude's app. */
+    data class OpenClaude(val page: ClaudePage) : RemoteCommand
+
+    /** Writes [text] in Claude's app, where the user still has to send it. */
+    data class AskClaude(val page: ClaudePage, val text: String) : RemoteCommand
 }
+
+/** The conversations, or the sessions of Claude Code. */
+enum class ClaudePage { CHAT, CODE }
 
 enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, FORWARD, REWIND }
 
@@ -210,6 +219,9 @@ object WatchRemoteProtocol {
     const val NO_REQUEST = "0000000000000000"
 
     const val MAX_QUERY_LENGTH = 200
+
+    /** A request to Claude is longer than a search, and still fits in one message. */
+    const val MAX_PROMPT_LENGTH = 1_000
     const val MAX_LABEL_LENGTH = 30
     const val MAX_MEDIA_TEXT_LENGTH = 100
     const val MAX_VOLUME_STEPS = 15
@@ -261,6 +273,8 @@ object WatchRemoteProtocol {
     private const val GET_LINK = "GET_LINK"
     private const val OPEN_DEBUGGING = "OPEN_DEBUGGING"
     private const val LIST_TICKETS = "LIST_TICKETS"
+    private const val OPEN_CLAUDE = "OPEN_CLAUDE"
+    private const val ASK_CLAUDE = "ASK_CLAUDE"
 
     /** The media commands with something to say before the shortcut's id. */
     private val mediaWithValue = setOf(MEDIA, MEDIA_VOLUME, SEEK_TO, PLAY_QUEUE_ITEM)
@@ -278,6 +292,9 @@ object WatchRemoteProtocol {
 
     /** One line of printable text of at most [MAX_QUERY_LENGTH] characters, or null if empty. */
     fun cleanQuery(raw: String): String? = cleanLine(raw, MAX_QUERY_LENGTH)
+
+    /** One line of printable text of at most [MAX_PROMPT_LENGTH] characters, or null if empty. */
+    fun cleanPrompt(raw: String): String? = cleanLine(raw, MAX_PROMPT_LENGTH)
 
     fun cleanLabel(raw: String): String? = cleanLine(raw, MAX_LABEL_LENGTH)
 
@@ -313,6 +330,8 @@ object WatchRemoteProtocol {
             RemoteCommand.GetLink -> GET_LINK to null
             RemoteCommand.OpenDebugging -> OPEN_DEBUGGING to null
             RemoteCommand.ListTickets -> LIST_TICKETS to null
+            is RemoteCommand.OpenClaude -> OPEN_CLAUDE to command.page.name
+            is RemoteCommand.AskClaude -> ASK_CLAUDE to "${command.page.name} ${command.text}"
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
@@ -345,6 +364,11 @@ object WatchRemoteProtocol {
             GET_LINK -> if (argument == null) RemoteCommand.GetLink else null
             OPEN_DEBUGGING -> if (argument == null) RemoteCommand.OpenDebugging else null
             LIST_TICKETS -> if (argument == null) RemoteCommand.ListTickets else null
+            OPEN_CLAUDE -> claudePage(argument)?.let(RemoteCommand::OpenClaude)
+            ASK_CLAUDE -> claudePage(argument?.substringBefore(' '))?.let { page ->
+                val text = argument.orEmpty().substringAfter(' ', "")
+                if (cleanPrompt(text) == text) RemoteCommand.AskClaude(page, text) else null
+            }
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
             GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD, GET_CHAPTERS ->
                 parseMediaCommand(name, argument)
@@ -355,6 +379,8 @@ object WatchRemoteProtocol {
         } ?: return null
         return RemoteRequest(requestId, command)
     }
+
+    private fun claudePage(name: String?): ClaudePage? = ClaudePage.entries.firstOrNull { it.name == name }
 
     private fun words(value: Any, shortcut: String?): String = if (shortcut == null) "$value" else "$value $shortcut"
 
@@ -619,6 +645,11 @@ object WatchRemoteProtocol {
 /** Addresses opened for a search. The query only ever travels percent-encoded. */
 object WatchSearchUrls {
     fun youTube(query: String): String = "https://www.youtube.com/results?search_query=${encode(query)}"
+
+    /** Claude's app fills a new session of Claude Code with the text, and waits for the user to send it. */
+    fun claudeCode(text: String): String = "https://claude.ai/code/new?q=${encode(text)}"
+
+    fun claudeChat(text: String): String = "https://claude.ai/new?q=${encode(text)}"
 
     fun web(query: String): String = "https://www.google.com/search?q=${encode(query)}"
 

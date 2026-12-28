@@ -14,6 +14,7 @@ import android.view.Display
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
+import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.PhoneScreen
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
@@ -35,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** What a command opens on this phone, best choice first. Empty when nothing here can open it. */
 internal object RemoteIntents {
     private const val CLAUDE_CODE_URL = "https://claude.ai/code"
+    private const val CLAUDE_CODE_LINK = "claude://code"
     private const val WEB_HOME_URL = "https://www.google.com/"
 
     fun forCommand(context: Context, command: RemoteCommand): List<Intent> {
@@ -62,6 +64,16 @@ internal object RemoteIntents {
             is RemoteCommand.OpenMood -> deezer(context, ResultLinks.app(command.mood), ResultLinks.web(command.mood))
             is RemoteCommand.OpenShortcut -> forShortcut(context, command.id)
             RemoteCommand.OpenDebugging -> listOf(DebugLink.settings())
+            is RemoteCommand.OpenClaude -> listOf(
+                if (command.page == ClaudePage.CODE) view(CLAUDE_CODE_LINK, StoredShortcuts.CLAUDE_PACKAGE) else null,
+                launcher(context, StoredShortcuts.CLAUDE_PACKAGE),
+            )
+            is RemoteCommand.AskClaude -> when (command.page) {
+                ClaudePage.CODE -> WatchSearchUrls.claudeCode(command.text)
+                    .let { listOf(view(it, StoredShortcuts.CLAUDE_PACKAGE), view(it, null)) }
+                ClaudePage.CHAT -> WatchSearchUrls.claudeChat(command.text)
+                    .let { listOf(shareWithClaude(command.text), view(it, StoredShortcuts.CLAUDE_PACKAGE), view(it, null)) }
+            }
             else -> emptyList()
         }
         return candidates.filterNotNull().filter { it.resolveActivity(context.packageManager) != null }
@@ -75,6 +87,7 @@ internal object RemoteIntents {
         is RemoteCommand.OpenShortcut ->
             RemoteShortcutStore(context).load().firstOrNull { it.id == command.id }?.label.orEmpty()
         RemoteCommand.OpenDebugging -> context.getString(R.string.watch_remote_settings)
+        is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude -> "Claude"
         else -> ""
     }
 
@@ -103,6 +116,13 @@ internal object RemoteIntents {
             listOf(launcher)
         }
     }
+
+    /** Opens a new conversation with the text in it, as sharing from any app does. */
+    private fun shareWithClaude(text: String): Intent = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+        .setPackage(StoredShortcuts.CLAUDE_PACKAGE)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     private fun view(url: String, packageName: String?): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         .addCategory(Intent.CATEGORY_BROWSABLE)
@@ -163,6 +183,7 @@ internal object WatchRemoteHandler {
             RemoteCommand.ListTickets ->
                 return RemoteReply(request.requestId, RemoteStatus.TICKETS, tickets = TicketStore(context).load())
             RemoteCommand.GetLink -> return DebugLink.find(context, request.requestId)
+            is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude,
             RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
             is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer, is RemoteCommand.OpenShortcut,
             is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit

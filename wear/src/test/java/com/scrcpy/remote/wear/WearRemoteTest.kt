@@ -66,6 +66,13 @@ class WearRemoteTest {
         assertEquals("the usual SNCF code", 4, squareSide(384f, 59))
     }
 
+    @Test fun aRequestAskedAgainComesFirst() {
+        assertEquals(listOf("b", "a", "c"), PromptStore.withLatest(listOf("a", "b", "c"), "b"))
+        val many = (1..20).fold(emptyList<String>()) { list, number -> PromptStore.withLatest(list, "$number") }
+        assertEquals(PromptStore.MAX_PROMPTS, many.size)
+        assertEquals("20", many.first())
+    }
+
     @Test fun smallTurnsOfTheCrownAddUp() {
         val crown = CrownSteps()
         assertEquals(0, crown.add(30f))

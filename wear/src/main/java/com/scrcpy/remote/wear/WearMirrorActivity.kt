@@ -1,20 +1,26 @@
 package com.scrcpy.remote.wear
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.speech.RecognizerIntent
 import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +73,7 @@ import com.scrcpy.remote.ui.ScrcpyMirrorView
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.StoredShortcuts
+import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.delay
 
 class WearMirrorActivity : ComponentActivity() {
@@ -88,7 +97,12 @@ class WearMirrorActivity : ComponentActivity() {
         val savedConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
             ?.let(::parseWearStreamConfig)
             ?: WearStreamConfig()
-        val streamConfig = if (view == MirrorView.PHONE) savedConfig else WearMirrorDefaults.forYouTube(savedConfig)
+        val streamConfig = when (view) {
+            MirrorView.PHONE -> savedConfig
+            MirrorView.CLAUDE -> WearMirrorDefaults.forReading(savedConfig)
+            MirrorView.SUGGESTIONS, MirrorView.VIDEO -> WearMirrorDefaults.framed(savedConfig)
+        }
+        val reading = view == MirrorView.CLAUDE
 
         if (host == null && wearNodeId == null) {
             finish()
@@ -135,16 +149,49 @@ class WearMirrorActivity : ComponentActivity() {
                 val state by viewModel.state.collectAsState()
                 val inputState by viewModel.inputState.collectAsState()
                 var showControls by remember { mutableStateOf(false) }
-                var zoomLevel by remember { mutableFloatStateOf(1f) }
+                var zoomLevel by remember { mutableFloatStateOf(if (reading) READING_ZOOM else 1f) }
                 var precisionCursor by remember { mutableStateOf(false) }
                 var mirrorViewRef by remember { mutableStateOf<ScrcpyMirrorView?>(null) }
                 val focusRequester = remember { FocusRequester() }
+
+                var writing by remember { mutableStateOf(false) }
+                var dictated by remember { mutableStateOf<String?>(null) }
+                val dictation = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult(),
+                ) { result ->
+                    dictating = false
+                    val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                    heard?.let(WatchRemoteProtocol::cleanPrompt)?.let { dictated = it }
+                }
+                val dictate: () -> Unit = {
+                    try {
+                        dictating = true
+                        dictation.launch(
+                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(
+                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                            ),
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        dictating = false
+                    }
+                }
+                var atBottom by remember { mutableStateOf(true) }
 
                 val pick = remember { VideoPick() }
                 val crown = remember { CrownSteps() }
                 val connectedNow = state is MirrorUiState.Connected
                 if (allowsSwitch) LaunchedEffect(connectedNow) { if (connectedNow) viewModel.allowDebuggingSwitch() }
                 if (suggestions) LaunchedEffect(connectedNow) { if (connectedNow) waitForVideo(pick) }
+
+                if (reading) {
+                    LaunchedEffect(connectedNow, atBottom) {
+                        if (!connectedNow) return@LaunchedEffect
+                        // The picture must have its size before it can be moved.
+                        delay(LAYOUT_MS)
+                        mirrorViewRef?.panBy(0f, if (atBottom) -FAR_PX else FAR_PX)
+                    }
+                }
 
                 val adaptive = streamConfig.adaptiveBitrate
                 LaunchedEffect(showControls, adaptive) {
@@ -171,9 +218,9 @@ class WearMirrorActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(state, showControls) {
+                LaunchedEffect(state, showControls, writing) {
                     when (state) {
-                        is MirrorUiState.Connected -> if (!showControls) focusRequester.requestFocus()
+                        is MirrorUiState.Connected -> if (!showControls && !writing) focusRequester.requestFocus()
                         MirrorUiState.Disconnected -> finish()
                         else -> Unit
                     }
@@ -185,7 +232,7 @@ class WearMirrorActivity : ComponentActivity() {
                         .background(Color.Black)
                         .onRotaryScrollEvent { event ->
                             val connected = state as? MirrorUiState.Connected ?: return@onRotaryScrollEvent false
-                            if (zoomLevel > 1f) {
+                            if (zoomLevel > 1f && !reading) {
                                 mirrorViewRef?.panBy(0f, -event.verticalScrollPixels)
                             } else if (view == MirrorView.VIDEO) {
                                 // There is nothing to scroll in a video.
@@ -345,6 +392,19 @@ class WearMirrorActivity : ComponentActivity() {
                                         stringResource(R.string.remote_controls),
                                     ) { showControls = true }
                                 }
+                                if (!view.isYouTube) {
+                                    SideButton(WearIcons.Mic, stringResource(R.string.remote_write), Alignment.CenterEnd) {
+                                        dictated = null
+                                        writing = true
+                                    }
+                                }
+                                if (reading) {
+                                    SideButton(
+                                        if (atBottom) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        stringResource(R.string.remote_other_half),
+                                        Alignment.CenterStart,
+                                    ) { atBottom = !atBottom }
+                                }
                             } else {
                                 WearControlOverlay(
                                     viewModel = viewModel,
@@ -356,7 +416,7 @@ class WearMirrorActivity : ComponentActivity() {
                                     onBackKey = { viewModel.sendKey(KeyEvent.KEYCODE_BACK) },
                                     onHomeKey = {
                                         // Leaving YouTube would shrink its video to a small window.
-                                        if (view != MirrorView.PHONE) {
+                                        if (view.isYouTube) {
                                             viewModel.launchApp(StoredShortcuts.YOUTUBE_PACKAGE)
                                             showControls = false
                                         } else {
@@ -384,6 +444,15 @@ class WearMirrorActivity : ComponentActivity() {
 
                         MirrorUiState.Disconnected -> Unit
                     }
+                }
+                if (writing) {
+                    BackHandler { writing = false }
+                    WearWriteScreen(
+                        dictated = dictated,
+                        onDictate = dictate,
+                        onWrite = { if (viewModel.sendText(it)) writing = false },
+                        onClose = { writing = false },
+                    )
                 }
             }
         }
@@ -413,6 +482,8 @@ class WearMirrorActivity : ComponentActivity() {
         finish()
     }
 
+    /** The watch's own dictation covers this screen, which is not a reason to end the connection. */
+    private var dictating = false
     private var adaptedIntent: Intent? = null
 
     private fun relaunchWithLowerQuality(
@@ -458,7 +529,7 @@ class WearMirrorActivity : ComponentActivity() {
     override fun onStop() {
         viewModel.onVisibilityChanged(false)
         // Screen off / wrist down: end the stream after a grace period to save battery on both devices.
-        if (!isFinishing) idleHandler.postDelayed(finishWhenIdle, IDLE_DISCONNECT_MS)
+        if (!isFinishing) idleHandler.postDelayed(finishWhenIdle, if (dictating) DICTATION_MS else IDLE_DISCONNECT_MS)
         super.onStop()
     }
 
@@ -473,6 +544,14 @@ class WearMirrorActivity : ComponentActivity() {
 
     companion object {
         private const val IDLE_DISCONNECT_MS = 10_000L
+        private const val DICTATION_MS = 90_000L
+
+        /** The width of the phone's screen then takes three quarters of the watch's. */
+        private const val READING_ZOOM = 1.67f
+        private const val LAYOUT_MS = 300L
+
+        /** Further than any picture goes, which stops at its edge. */
+        private const val FAR_PX = 10_000f
         private const val ADAPT_LATENCY_MS = 400
         private const val ADAPT_SUSTAIN_MS = 3_000L
         private const val ADAPT_MIN_KBPS = 200
@@ -520,6 +599,18 @@ class WearMirrorActivity : ComponentActivity() {
             putExtra(EXTRA_ALLOWS_SWITCH, allowsSwitch)
             if (wearNodeId != null) putExtra(EXTRA_WEAR_NODE_ID, wearNodeId)
         }
+    }
+}
+
+/** In the black band beside the phone's screen. */
+@Composable
+private fun BoxScope.SideButton(picture: ImageVector, label: String, side: Alignment, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.align(side).padding(horizontal = 2.dp).size(28.dp),
+        colors = ButtonDefaults.secondaryButtonColors(),
+    ) {
+        Icon(picture, contentDescription = label, modifier = Modifier.size(16.dp))
     }
 }
 

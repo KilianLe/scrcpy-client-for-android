@@ -87,7 +87,8 @@ internal fun WearRemoteScreen(
     val icons by viewModel.icons.collectAsState()
     val media by viewModel.media.collectAsState()
     val crash by viewModel.crash.collectAsState()
-    val prompt = stringResource(R.string.remote_dictation_prompt)
+    val forClaude = state is RemoteUiState.Claude || state is RemoteUiState.AskClaude
+    val prompt = stringResource(if (forClaude) R.string.remote_claude_prompt else R.string.remote_dictation_prompt)
     val dictation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             viewModel.onDictated(
@@ -180,6 +181,23 @@ private fun RemotePage(
         )
         is RemoteUiState.Chapters ->
             WearChaptersScreen(state, onPick = viewModel::playChapter, onHome = viewModel::goHome)
+        RemoteUiState.Claude -> {
+            val prompts by viewModel.prompts.collectAsState()
+            WearClaudeScreen(
+                prompts,
+                onDictate = dictate,
+                onOpen = { viewModel.send(RemoteCommand.OpenClaude(it)) },
+                onPrompt = viewModel::askClaude,
+                onForget = viewModel::forgetPrompts,
+                onHome = viewModel::goHome,
+            )
+        }
+        is RemoteUiState.AskClaude -> WearAskClaudeScreen(
+            state.prompt,
+            onSend = { viewModel.sendToClaude(it, state.prompt) },
+            onDictateAgain = dictate,
+            onCancel = viewModel::goBack,
+        )
         RemoteUiState.TicketList -> {
             val tickets by viewModel.tickets.collectAsState()
             WearTicketsScreen(
@@ -194,6 +212,7 @@ private fun RemotePage(
             query = state.query,
             logoOf = { kind -> shortcuts.firstOrNull { it.kind == kind }?.let { icons[it.id] } },
             onSend = { viewModel.send(it) },
+            onClaude = { viewModel.askClaude(state.query) }.takeIf { shortcuts.any { it.kind == ShortcutKind.CLAUDE } },
             onDictateAgain = dictate,
             onCancel = viewModel::goBack,
         )
@@ -408,6 +427,8 @@ private fun ConfirmSearch(
     query: String,
     logoOf: (ShortcutKind) -> ImageBitmap?,
     onSend: (RemoteCommand) -> Unit,
+    /** Null when Claude is not among the shortcuts. */
+    onClaude: (() -> Unit)?,
     onDictateAgain: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -427,6 +448,9 @@ private fun ConfirmSearch(
             SearchChip("Deezer", logoOf(ShortcutKind.DEEZER), WearIcons.MusicNote) {
                 onSend(RemoteCommand.SearchDeezer(query))
             }
+        }
+        if (onClaude != null) {
+            item { SearchChip("Claude", logoOf(ShortcutKind.CLAUDE), WearIcons.Mic, onClaude) }
         }
         item {
             CompactChip(

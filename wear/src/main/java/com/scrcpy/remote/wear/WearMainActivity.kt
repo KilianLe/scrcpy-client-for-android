@@ -379,6 +379,8 @@ class WearMainActivity : ComponentActivity() {
     private fun openPhoneScreen(view: MirrorView) {
         val last = viewModel.loadLastDevice()
         if (last == null) {
+            // It is open on the phone all the same.
+            if (view == MirrorView.CLAUDE) return
             // The phone has to be paired and chosen once.
             pendingScreen = WearScreen.Home
             return
