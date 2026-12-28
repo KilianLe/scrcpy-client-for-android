@@ -10,7 +10,6 @@ import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -20,11 +19,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.Text
 import kotlin.math.abs
 
 /** True once something has been so for [holdMs], and false as soon as it no longer is. */
@@ -93,7 +89,7 @@ internal class WristGuard(context: Context) : SensorEventListener {
 
 internal val LocalWristGuard = staticCompositionLocalOf<WristGuard?> { null }
 
-/** Hides [content] while touches are ignored, and says how to get it back. */
+/** Hides [content] while touches are ignored, behind the time. */
 @Composable
 internal fun WristGuarded(guard: WristGuard, content: @Composable () -> Unit) {
     MaterialTheme {
@@ -105,12 +101,6 @@ internal fun WristGuarded(guard: WristGuard, content: @Composable () -> Unit) {
 @Composable
 private fun LoweredCover() {
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        Text(
-            stringResource(R.string.remote_raise_wrist),
-            modifier = Modifier.padding(horizontal = 24.dp),
-            style = MaterialTheme.typography.caption1,
-            color = Color.Gray,
-            textAlign = TextAlign.Center,
-        )
+        ClockText(height = 40.dp)
     }
 }

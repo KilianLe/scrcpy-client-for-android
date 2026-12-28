@@ -16,6 +16,7 @@ Every runtime component shipped with the application is permissively licensed, a
 | Android Jetpack & Jetpack Compose | Per [`runtime-artifacts.json`](third_party/runtime-artifacts.json) | Apache-2.0 | UI, lifecycle, activity, core, and graphics libraries |
 | Kotlin standard library | 2.4.20 | Apache-2.0 (with NOTICE) | Runtime library |
 | kotlinx.coroutines, kotlinx.serialization | 1.11.0 | Apache-2.0 | Concurrency and JSON serialization |
+| Google Sans (Bold, digits only) | Google Fonts v77 | SIL OFL 1.1 | Watch app only, for the time on its home page; license in [`wear/src/main/assets/open-source/google-sans/OFL.txt`](wear/src/main/assets/open-source/google-sans/OFL.txt) |
 | JetBrains annotations, Guava ListenableFuture, JSpecify | 23.0.0, 1.0, 1.0.0 | Apache-2.0 | Transitive compile/runtime annotations and futures |
 
 ## Verification and inventory

@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,12 +38,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,8 +73,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Voice remote: the time and the microphone in the middle, the shortcuts and the phone's screen
- * around them. All but the screen works over Bluetooth, without Watch Host.
+ * Voice remote: the time in the middle, tapped to speak, with the shortcuts and the phone's screen
+ * around it. All but the screen works over Bluetooth, without Watch Host.
  */
 @Composable
 internal fun WearRemoteScreen(
@@ -307,25 +313,40 @@ private fun RemoteRing(
             )
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = TimeTextDefaults.timeSource(TimeTextDefaults.timeFormat()).currentTime,
-                style = MaterialTheme.typography.title3,
-                maxLines = 1,
-            )
-            Button(
-                onClick = onDictate,
-                modifier = Modifier.size(MIC_BUTTON_SIZE),
-                colors = ButtonDefaults.primaryButtonColors(),
-            ) {
-                Icon(
-                    WearIcons.Mic,
-                    contentDescription = stringResource(R.string.remote_dictate),
-                    modifier = Modifier.size(32.dp),
-                )
-            }
-        }
+        SpeakingClock(onDictate)
     }
+}
+
+/** The time, which is also the button to speak: nothing shows it, so that the page stays plain. */
+@Composable
+private fun SpeakingClock(onDictate: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(CLOCK_SIZE)
+            .clip(CircleShape)
+            .clickable(
+                onClickLabel = stringResource(R.string.remote_dictate),
+                role = Role.Button,
+                onClick = onDictate,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        ClockText(CLOCK_TEXT_SIZE)
+    }
+}
+
+/** The time, [height] high whatever the size chosen for the texts of the watch. */
+@Composable
+internal fun ClockText(height: Dp) {
+    Text(
+        text = TimeTextDefaults.timeSource(TimeTextDefaults.timeFormat()).currentTime,
+        color = Sand,
+        fontSize = with(LocalDensity.current) { height.toSp() },
+        fontFamily = ClockFont,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 @Composable
@@ -455,5 +476,10 @@ private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit) {
 
 private val RING_BUTTON_SIZE = 48.dp
 private val RING_MARGIN = 4.dp
-private val MIC_BUTTON_SIZE = 56.dp
+private val CLOCK_SIZE = 86.dp
+private val CLOCK_TEXT_SIZE = 28.dp
+private val Sand = Color(0xFFE6CFA3)
+
+/** Google Sans, with nothing but what writes the time. */
+private val ClockFont = FontFamily(Font(R.font.google_sans_digits_bold, FontWeight.Bold))
 private const val RESULT_DISPLAY_MS = 2_000L
