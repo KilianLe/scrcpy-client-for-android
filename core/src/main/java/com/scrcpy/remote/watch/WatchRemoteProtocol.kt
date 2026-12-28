@@ -46,8 +46,11 @@ sealed interface RemoteCommand {
     /** Presses the button that ends the ad on the phone's screen. */
     data class SkipAd(val shortcut: String? = null) : RemoteCommand
 
-    /** Asks for the videos of YouTube's own home page, or for the ones under the video being watched. */
-    data class GetSuggestions(val related: Boolean = false) : RemoteCommand
+    /**
+     * Asks for the first videos of YouTube's own home page, or of the ones under the video being
+     * watched. [more] asks for the ones that come after those of the answer before.
+     */
+    data class GetSuggestions(val related: Boolean = false, val more: Boolean = false) : RemoteCommand
 
     /** Asks for the size of the phone's screen. */
     data object GetScreen : RemoteCommand
@@ -215,6 +218,7 @@ object WatchRemoteProtocol {
     private const val SKIP_AD = "SKIP_AD"
     private const val GET_SUGGESTIONS = "GET_SUGGESTIONS"
     private const val RELATED = "RELATED"
+    private const val MORE = "MORE"
     private const val GET_SCREEN = "GET_SCREEN"
 
     /** The media commands with something to say before the shortcut's id. */
@@ -256,7 +260,11 @@ object WatchRemoteProtocol {
             is RemoteCommand.GetQueue -> GET_QUEUE to command.shortcut
             is RemoteCommand.PlayQueueItem -> PLAY_QUEUE_ITEM to words(command.id, command.shortcut)
             is RemoteCommand.SkipAd -> SKIP_AD to command.shortcut
-            is RemoteCommand.GetSuggestions -> GET_SUGGESTIONS to if (command.related) RELATED else null
+            is RemoteCommand.GetSuggestions -> GET_SUGGESTIONS to when {
+                command.more -> MORE
+                command.related -> RELATED
+                else -> null
+            }
             RemoteCommand.GetScreen -> GET_SCREEN to null
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
@@ -282,6 +290,7 @@ object WatchRemoteProtocol {
             GET_SUGGESTIONS -> when (argument) {
                 null -> RemoteCommand.GetSuggestions()
                 RELATED -> RemoteCommand.GetSuggestions(related = true)
+                MORE -> RemoteCommand.GetSuggestions(more = true)
                 else -> null
             }
             GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null

@@ -19,7 +19,7 @@ import java.io.ByteArrayOutputStream
 
 /**
  * What YouTube's app shows on this phone, already signed in to the user's account: the button that
- * ends an ad, and the videos it suggests. Read only when the watch asks for it, and kept nowhere.
+ * ends an ad, and the videos it suggests. Read only when the watch asks for it; nothing is saved.
  */
 internal object YouTubeScreen {
     /** Names YouTube has given its button over the years. */
@@ -31,18 +31,35 @@ internal object YouTubeScreen {
     /** From the text of a button up to what reacts to a touch. */
     private const val MAX_PARENTS = 5
     private const val MAX_NODES = 1_500
-    private const val MAX_SCROLLS = 5
-    private const val READING_MS = 7_000L
-    private const val LOADING_MS = 300L
+    private const val MAX_SCROLLS = 8
+    private const val MAX_LISTS = 3
 
-    /** For the list to stop and its pictures to load. */
-    private const val SCROLL_MS = 900L
+    /** With the time to open YouTube, less than the watch waits for an answer. */
+    private const val READING_MS = 6_000L
+    private const val MORE_MS = 3_000L
+
+    /** After that, an empty page is one whose first videos are further down. */
+    private const val LOADING_MS = 2_500L
+    private const val POLL_MS = 150L
+    private const val SCROLL_MS = 1_000L
+
+    /** For the pictures of a page that has just stopped. */
+    private const val PICTURE_MS = 250L
     private const val PICTURE_TIMEOUT_MS = 1_500L
     private const val PICTURE_WIDTH = 176
 
     private class Card(val node: AccessibilityNodeInfo, val bounds: Rect, val video: Suggestion)
 
-    /** Shapes and names of what was on the screen when no video was found, without any of its text. */
+    /** Fewer videos than that are a failure to look into. */
+    private const val ENOUGH = 3
+
+    /** The videos the watch already has from this page. */
+    private val given = mutableSetOf<String>()
+
+    /** What was tried since the page was opened, for [lastFailure]. */
+    private val steps = mutableListOf<String>()
+
+    /** Shapes and names of what was on the screen when videos were missing, without any of its text. */
     @Volatile
     var lastFailure: String? = null
         private set
@@ -63,40 +80,43 @@ internal object YouTubeScreen {
         find(window, skipButtons)?.let(::press)
     }
 
-    /** The videos of the list on the screen, scrolled through until there are enough of them. */
-    suspend fun suggestions(): List<RemoteResult> {
-        val found = LinkedHashMap<String, RemoteResult>()
-        val end = SystemClock.elapsedRealtime() + READING_MS
-        var scrolls = 0
-        while (SystemClock.elapsedRealtime() < end) {
-            val service = YouTubeAccessService.current ?: break
-            val cards = service.youTubeWindow()?.let(::cardsIn).orEmpty()
-            if (cards.isEmpty()) {
-                delay(LOADING_MS)
-                continue
-            }
-            val screen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                withTimeoutOrNull(PICTURE_TIMEOUT_MS) { service.picture() }
-            } else {
-                null
-            }
-            val scrollable = scrollableAbove(cards.first().node)
-            val top = scrollable?.let(::boundsOf)?.top ?: 0
-            for (card in cards) {
-                // A video first seen at the edge of the screen gets its picture on the next page.
-                if (found[card.video.id]?.picture != null) continue
-                found[card.video.id] = RemoteResult(
-                    ResultKind.SUGGESTION, card.video.id, card.video.title, card.video.subtitle,
-                    screen?.let { thumbnail(it, card.bounds, top) },
-                )
-            }
-            if (found.size >= WatchRemoteProtocol.MAX_SUGGESTIONS || scrolls == MAX_SCROLLS) break
-            if (scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) break
-            scrolls++
-            delay(SCROLL_MS)
+    /**
+     * The videos on the screen or, with [more], the next ones down the list. Answers as soon as it
+     * has some: the watch shows them and asks again.
+     */
+    suspend fun suggestions(more: Boolean): List<RemoteResult> {
+        if (!more) {
+            given.clear()
+            steps.clear()
+            lastFailure = null
         }
-        lastFailure = if (found.isEmpty()) outline() else null
-        return found.values.take(WatchRemoteProtocol.MAX_SUGGESTIONS)
+        val found = mutableListOf<RemoteResult>()
+        val doubtful = LinkedHashMap<String, RemoteResult>()
+        val start = SystemClock.elapsedRealtime()
+        var scrolls = more
+        while (SystemClock.elapsedRealtime() - start < if (more) MORE_MS else READING_MS) {
+            if (scrolls && !scrollPage(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break
+            val window = YouTubeAccessService.current?.youTubeWindow()
+            val cards = window?.let(::cardsIn).orEmpty()
+            val (videos, others) = cards.partition { it.video.timed }
+            val new = videos.filter { it.video.id !in given }
+            steps += "${SystemClock.elapsedRealtime() - start} ms: ${videos.size} videos, ${new.size} new, ${others.size} others"
+            if (window != null && new.isNotEmpty()) {
+                val screen = picture()
+                val list = listsIn(window).firstOrNull()?.let(::boundsOf) ?: boundsOf(window)
+                new.mapTo(found) { resultOf(it, screen, list) }
+                break
+            }
+            others.forEach { doubtful[it.video.id] = resultOf(it, null, Rect()) }
+            // The page may still be loading.
+            scrolls = more || cards.isNotEmpty() || SystemClock.elapsedRealtime() - start > LOADING_MS
+            if (!scrolls) delay(POLL_MS)
+        }
+        // A single one is most likely an ad; several are a page whose texts have changed.
+        if (found.isEmpty() && !more && doubtful.size >= ENOUGH) found += doubtful.values
+        found.mapTo(given) { it.id }
+        if (given.size >= ENOUGH) lastFailure = null else if (found.isEmpty()) lastFailure = report()
+        return found.take(WatchRemoteProtocol.MAX_SUGGESTIONS)
     }
 
     /** Looks for a video of [suggestions] back up the list, then further down, and presses it. */
@@ -108,12 +128,73 @@ internal object YouTubeScreen {
             for (scroll in 0..MAX_SCROLLS) {
                 val cards = YouTubeAccessService.current?.youTubeWindow()?.let(::cardsIn).orEmpty()
                 cards.firstOrNull { it.video.id == id }?.let { return press(it.node) }
-                val list = cards.firstOrNull()?.let { scrollableAbove(it.node) } ?: return false
-                if (!list.performAction(direction)) break
-                delay(SCROLL_MS / 2)
+                if (!scrollPage(direction)) break
             }
         }
         return false
+    }
+
+    private fun resultOf(card: Card, screen: Bitmap?, list: Rect) = RemoteResult(
+        ResultKind.SUGGESTION, card.video.id, card.video.title, card.video.subtitle,
+        screen?.let { thumbnail(it, card.bounds, list) },
+    )
+
+    private suspend fun picture(): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        delay(PICTURE_MS)
+        return withTimeoutOrNull(PICTURE_TIMEOUT_MS) { YouTubeAccessService.current?.picture() }
+    }
+
+    /**
+     * Scrolls the page itself. A list can agree to scroll without the page moving, as the pictures
+     * of an ad do, so what counts is where the videos end up.
+     */
+    private suspend fun scrollPage(direction: Int): Boolean {
+        val window = YouTubeAccessService.current?.youTubeWindow() ?: return false
+        val before = places(window)
+        for (list in listsIn(window).take(MAX_LISTS)) {
+            val bounds = boundsOf(list)
+            val moved = list.performAction(direction) && hasMoved(before)
+            steps += "scroll ${bounds.width()}x${bounds.height()}: ${if (moved) "moved" else "still"}"
+            if (moved) return true
+        }
+        return false
+    }
+
+    /** Waits for the page to leave [before] and then to stop. */
+    private suspend fun hasMoved(before: List<Any>): Boolean {
+        val end = SystemClock.elapsedRealtime() + SCROLL_MS
+        var last = before
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(POLL_MS)
+            val now = YouTubeAccessService.current?.youTubeWindow()?.let(::places) ?: return false
+            if (now == last && now != before) return true
+            last = now
+        }
+        return last != before
+    }
+
+    /** Where each card is or, when none is known, where everything is. */
+    private fun places(window: AccessibilityNodeInfo): List<Any> {
+        val cards = cardsIn(window).map { it.video.id to it.bounds.top }
+        if (cards.isNotEmpty()) return cards
+        val tops = mutableListOf<Int>()
+        visit(window) { node, _ -> tops.add(boundsOf(node).top) }
+        return tops
+    }
+
+    /** What scrolls up and down, the list of videos first: it is tall, and inside the others. */
+    private fun listsIn(window: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+        val half = boundsOf(window).height() / 2
+        val lists = mutableListOf<Pair<AccessibilityNodeInfo, Int>>()
+        visit(window) { node, depth ->
+            val rows = node.collectionInfo
+            val sideways = (rows != null && rows.columnCount > 1 && rows.rowCount <= 1) ||
+                boundsOf(node).let { it.height() * 2 < it.width() }
+            if (node.isScrollable && !sideways) lists += node to depth
+            true
+        }
+        return lists.sortedWith(compareBy({ boundsOf(it.first).height() < half }, { -it.second })).map { it.first }
     }
 
     private fun find(window: AccessibilityNodeInfo, names: List<String>): AccessibilityNodeInfo? =
@@ -134,14 +215,15 @@ internal object YouTubeScreen {
         visit(window) { node, _ ->
             val bounds = boundsOf(node)
             val large = bounds.width() * 5 >= width * 2 && bounds.height() * 5 >= bounds.width()
-            val video = if (large) node.contentDescription?.let { Suggestions.read(it.toString()) } else null
+            val video = if (large) textOf(node)?.let(Suggestions::read) else null
             if (video != null) cards += Card(node, bounds, video)
             video == null
         }
-        // Most ads look like the videos around them, except that they do not tell their length.
-        val videos = if (cards.any { it.video.timed }) cards.filter { it.video.timed } else cards
-        return videos.sortedWith(compareBy({ it.bounds.top }, { it.bounds.left }))
+        return cards.sortedWith(compareBy({ it.bounds.top }, { it.bounds.left }))
     }
+
+    private fun textOf(node: AccessibilityNodeInfo): String? =
+        (node.contentDescription ?: node.text)?.toString()?.takeIf { it.isNotBlank() }
 
     /** Goes through what is on the screen, and into a part of it only if [action] returns true. */
     private fun visit(window: AccessibilityNodeInfo, action: (AccessibilityNodeInfo, depth: Int) -> Boolean) {
@@ -154,17 +236,19 @@ internal object YouTubeScreen {
         }
     }
 
-    private fun scrollableAbove(node: AccessibilityNodeInfo): AccessibilityNodeInfo? =
-        generateSequence(node.parent) { it.parent }.take(MAX_NODES).firstOrNull { it.isScrollable }
-
     private fun boundsOf(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
 
-    /** The 16:9 picture that takes the top of a card, or null when the card is not whole on the screen. */
-    private fun thumbnail(screen: Bitmap, card: Rect, listTop: Int): String? {
+    /**
+     * The 16:9 picture that takes the top of a card. The bottom of [list] may cut a little of it,
+     * and then a smaller part with the same shape is taken; null when too much is missing.
+     */
+    private fun thumbnail(screen: Bitmap, card: Rect, list: Rect): String? {
         val height = card.width() * 9 / 16
-        if (card.top <= listTop || card.height() < height || card.left < 0) return null
-        if (card.right > screen.width || card.top + height > screen.height) return null
-        val cut = Bitmap.createBitmap(screen, card.left, card.top, card.width(), height)
+        if (card.top <= list.top || card.left < 0 || card.right > screen.width) return null
+        val shown = minOf(height, card.height(), screen.height - card.top)
+        if (shown < height && (card.bottom < list.bottom || shown * 4 < height * 3)) return null
+        val width = shown * 16 / 9
+        val cut = Bitmap.createBitmap(screen, card.left + (card.width() - width) / 2, card.top, width, shown)
         val small = Bitmap.createScaledBitmap(cut, PICTURE_WIDTH, PICTURE_WIDTH * 9 / 16, true)
         return listOf(60, 45, 30).firstNotNullOfOrNull { quality ->
             val jpeg = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
@@ -174,7 +258,8 @@ internal object YouTubeScreen {
     }
 
     /** Every letter becomes an x and every digit a 0: enough to see how YouTube is built today. */
-    private fun outline(): String = buildString {
+    private fun report(): String = buildString {
+        steps.forEach { append(it).append('\n') }
         val window = YouTubeAccessService.current?.youTubeWindow()
         if (window == null) {
             append("YouTube is not on the screen")
@@ -182,7 +267,7 @@ internal object YouTubeScreen {
         }
         visit(window) { node, depth ->
             val name = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
-            val text = node.contentDescription?.toString().orEmpty().take(120)
+            val text = textOf(node).orEmpty().take(120)
                 .replace(Regex("\\p{L}"), "x").replace(Regex("\\d"), "0")
             if (name.isNotEmpty() || text.isNotEmpty() || node.isScrollable) {
                 val bounds = boundsOf(node)

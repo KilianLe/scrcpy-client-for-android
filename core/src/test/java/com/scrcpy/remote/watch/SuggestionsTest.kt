@@ -42,6 +42,7 @@ class SuggestionsTest {
 
     @Test fun whatHasNoLengthIsNotTimed() {
         assertFalse(Suggestions.read("Sponsored - Buy this - Learn more")!!.timed)
+        assertFalse(Suggestions.read("Un jeu - Sponsoris\u00E9 - 100 M de t\u00E9l\u00E9chargements - Installer")!!.timed)
     }
 
     @Test fun buttonsAreNotVideos() {

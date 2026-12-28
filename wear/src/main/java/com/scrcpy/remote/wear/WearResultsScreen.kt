@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,6 +46,7 @@ import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
+import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
@@ -254,6 +257,12 @@ internal fun WearResultsScreen(
                 SuggestionCard(item) { onPick(item) }
             } else {
                 ResultChip(item, plays = state.artistPage && item.result.kind == ResultKind.ARTIST) { onPick(item) }
+            }
+        }
+        if (state.loading) {
+            item {
+                val loading = stringResource(R.string.remote_loading)
+                CircularProgressIndicator(Modifier.size(28.dp).semantics { contentDescription = loading })
             }
         }
         if (suggested) {

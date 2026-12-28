@@ -154,7 +154,7 @@ private fun RemotePage(
         )
         is RemoteUiState.App -> AppPage(viewModel, state.shortcut, media, dictate, onOpenScreen)
         // Each list starts from its own top.
-        is RemoteUiState.Results -> key(state) {
+        is RemoteUiState.Results -> key(state.page) {
             WearResultsScreen(
                 state,
                 onPick = viewModel::pick,

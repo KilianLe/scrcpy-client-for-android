@@ -87,7 +87,15 @@ internal sealed interface RemoteUiState {
     data class Confirm(val query: String) : RemoteUiState
     data object Sending : RemoteUiState
 
-    data class Results(val title: String, val items: List<ResultItem>, val artistPage: Boolean) : RemoteUiState
+    /** [loading]: more of them are on their way. [page] stays the same while they are added. */
+    data class Results(
+        val title: String,
+        val items: List<ResultItem>,
+        val artistPage: Boolean,
+        val loading: Boolean = false,
+        val page: Any = Any(),
+    ) : RemoteUiState
+
     data object Moods : RemoteUiState
     data class Queue(val shortcut: RemoteShortcut?, val items: List<QueueItem>) : RemoteUiState
 
@@ -231,6 +239,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private fun keepPage() {
         when (val page = _state.value) {
             RemoteUiState.Home, RemoteUiState.Sending, is RemoteUiState.Result -> Unit
+            is RemoteUiState.Results -> pages.addLast(page.copy(loading = false))
             else -> pages.addLast(page)
         }
     }
@@ -334,12 +343,14 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             val reply = (outcome as? RemoteOutcome.Answered)?.reply
             when {
                 reply != null && reply.results.isNotEmpty() -> {
-                    val items = withContext(Dispatchers.Default) {
-                        reply.results.map { ResultItem(it, decodePicture(it.picture)) }
-                    }
+                    val items = itemsOf(reply)
                     pages.removeAll { it is RemoteUiState.Results }
                     val title = if (related) R.string.remote_related else R.string.remote_suggestions
-                    moveTo(RemoteUiState.Results(getApplication<Application>().getString(title), items, artistPage = false))
+                    val first = RemoteUiState.Results(
+                        getApplication<Application>().getString(title), items, artistPage = false, loading = true,
+                    )
+                    moveTo(first)
+                    addMore(first)
                 }
                 reply == null || reply.status == RemoteStatus.NEEDS_TAP ->
                     moveTo(RemoteUiState.Result(RemoteMessage.of(outcome)))
@@ -348,6 +359,23 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                     screenRequests.trySend(MirrorView.SUGGESTIONS)
                 }
             }
+        }
+    }
+
+    private suspend fun itemsOf(reply: RemoteReply): List<ResultItem> = withContext(Dispatchers.Default) {
+        reply.results.map { ResultItem(it, decodePicture(it.picture)) }
+    }
+
+    /** The first videos are shown at once and the next ones as the phone finds them, until the page is left. */
+    private suspend fun addMore(first: RemoteUiState.Results) {
+        var shown = first
+        while (shown.loading) {
+            val more = ask(RemoteCommand.GetSuggestions(more = true))?.let { itemsOf(it) }.orEmpty()
+            if (_state.value !== shown) return
+            val items = (shown.items + more).distinctBy { it.result.id }
+            val loading = items.size > shown.items.size && items.size < WatchRemoteProtocol.MAX_SUGGESTIONS
+            shown = shown.copy(items = items, loading = loading)
+            _state.value = shown
         }
     }
 
@@ -376,9 +404,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             val opened = if (reply?.status == RemoteStatus.OPENED) plays else null
             when {
                 reply != null && reply.results.isNotEmpty() -> {
-                    val items = withContext(Dispatchers.Default) {
-                        reply.results.map { ResultItem(it, decodePicture(it.picture)) }
-                    }
+                    val items = itemsOf(reply)
                     // A new search takes the place of the one before.
                     if (artist == null) pages.removeAll { it is RemoteUiState.Results || it is RemoteUiState.Confirm }
                     val title = artist?.result?.title ?: queryOf(command)

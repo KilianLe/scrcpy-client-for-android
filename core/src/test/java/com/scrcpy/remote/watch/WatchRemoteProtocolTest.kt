@@ -39,6 +39,7 @@ class WatchRemoteProtocolTest {
             RemoteCommand.SkipAd("youtube"),
             RemoteCommand.GetSuggestions(),
             RemoteCommand.GetSuggestions(related = true),
+            RemoteCommand.GetSuggestions(more = true),
             RemoteCommand.GetScreen,
             RemoteCommand.OpenResult(ResultKind.SUGGESTION, "0123456789abcdef"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)

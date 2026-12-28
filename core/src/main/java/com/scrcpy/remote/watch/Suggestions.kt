@@ -2,7 +2,7 @@ package com.scrcpy.remote.watch
 
 import java.security.MessageDigest
 
-/** [timed] is true when the text gives a length, as it does for a video but not for most ads. */
+/** [timed] is true when the text gives a length and a number of views, as no ad does. */
 data class Suggestion(val id: String, val title: String, val subtitle: String, val timed: Boolean)
 
 /**
@@ -31,7 +31,7 @@ object Suggestions {
         val subtitle = WatchRemoteProtocol.cleanMediaText(
             listOfNotNull(channel, length?.let(parts::get)).joinToString(" \u00B7 "),
         )
-        return Suggestion(idOf(title, channel.orEmpty()), title, subtitle, timed = length != null)
+        return Suggestion(idOf(title, channel.orEmpty()), title, subtitle, timed = parts.drop(1).count { amount.matches(it) } >= 2)
     }
 
     private fun split(line: String, separator: Regex): List<String>? =

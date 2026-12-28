@@ -116,7 +116,7 @@ internal object WatchRemoteHandler {
     private const val LAUNCH_TIMEOUT_MS = 4_000L
 
     /** For YouTube to show the page it was asked for instead of the one before. */
-    private const val PAGE_MS = 1_200L
+    private const val PAGE_MS = 800L
 
     /** With the time to open YouTube, less than the watch waits for an answer. */
     private const val PLAY_TIMEOUT_MS = 10_000L
@@ -158,7 +158,7 @@ internal object WatchRemoteHandler {
             return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
         }
         val command = request.command
-        if (command is RemoteCommand.GetSuggestions) return suggestions(context, request)
+        if (command is RemoteCommand.GetSuggestions) return suggestions(context, request, command.more)
         if (command is RemoteCommand.OpenResult && command.kind == ResultKind.SUGGESTION) {
             val status = withTimeoutOrNull(PLAY_TIMEOUT_MS) { playSuggestion(context, request, command.id) }
             return RemoteReply(request.requestId, status ?: RemoteStatus.ERROR)
@@ -169,12 +169,14 @@ internal object WatchRemoteHandler {
     }
 
     /** An error tells the watch to show YouTube's own screen instead. */
-    private suspend fun suggestions(context: Context, request: RemoteRequest): RemoteReply {
+    private suspend fun suggestions(context: Context, request: RemoteRequest, more: Boolean): RemoteReply {
         if (!YouTubeScreen.isReadable) return RemoteReply(request.requestId, RemoteStatus.ERROR)
-        val opened = open(context, request)
-        if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
-        delay(PAGE_MS)
-        return resultsReply(request, YouTubeScreen.suggestions())
+        if (!more) {
+            val opened = open(context, request)
+            if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
+            delay(PAGE_MS)
+        }
+        return resultsReply(request, YouTubeScreen.suggestions(more))
     }
 
     private suspend fun playSuggestion(context: Context, request: RemoteRequest, id: String): RemoteStatus {
