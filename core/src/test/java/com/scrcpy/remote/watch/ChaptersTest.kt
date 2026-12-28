@@ -11,9 +11,9 @@ class ChaptersTest {
             Ma recette du pain. Merci aux 12:30 personnes !
 
             00:00 Introduction
-            1:05 - La p\u00E2te (longue)
+            1:05 - La pâte (longue)
             [12:40] La cuisson
-            \u2022 D\u00E9gustation : 1:02:03
+            • Dégustation : 1:02:03
             https://example.com
         """.trimIndent()
         assertEquals(
