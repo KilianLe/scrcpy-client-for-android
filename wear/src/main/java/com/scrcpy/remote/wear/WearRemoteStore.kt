@@ -16,11 +16,6 @@ internal class WearRemoteStore(context: Context) {
     private val prefs = context.getSharedPreferences("wear_remote", Context.MODE_PRIVATE)
     private val iconDir = File(context.filesDir, "remote_icons")
 
-    /** Tapping the lyrics turns them off, until they are turned on again. */
-    var lyricsOn: Boolean
-        get() = prefs.getBoolean(KEY_LYRICS, true)
-        set(value) = prefs.edit().putBoolean(KEY_LYRICS, value).apply()
-
     fun shortcuts(): List<RemoteShortcut> =
         prefs.getString(KEY_SHORTCUTS, null)
             ?.let { WatchRemoteProtocol.decodeReply(it.toByteArray(Charsets.UTF_8)) }
@@ -73,7 +68,6 @@ internal class WearRemoteStore(context: Context) {
 
     private companion object {
         const val KEY_SHORTCUTS = "shortcuts"
-        const val KEY_LYRICS = "lyrics"
         const val ICON_LIFETIME_MS = 7L * 24 * 60 * 60 * 1000
         const val MAX_ICON_PX = 256
     }

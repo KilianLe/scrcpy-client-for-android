@@ -125,7 +125,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private val _lyrics = MutableStateFlow<List<LyricLine>>(emptyList())
     val lyrics: StateFlow<List<LyricLine>> = _lyrics.asStateFlow()
 
-    private val _lyricsOn = MutableStateFlow(store.lyricsOn)
+    /** Off until asked for, each time the player is opened from the home page. */
+    private val _lyricsOn = MutableStateFlow(false)
     val lyricsOn: StateFlow<Boolean> = _lyricsOn.asStateFlow()
 
     private val _crash = MutableStateFlow(LastCrash.take(application))
@@ -216,6 +217,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     private fun moveTo(state: RemoteUiState) {
         leaveMedia()
+        if (state is RemoteUiState.Home) _lyricsOn.value = false
         if (state is RemoteUiState.App) {
             // What is known of another app would only flash by.
             val known = (_media.value as? MediaView.Playing)?.media?.shortcut
@@ -478,7 +480,6 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     }
 
     fun onLyrics(on: Boolean) {
-        store.lyricsOn = on
         _lyricsOn.value = on
         if (on) {
             lyricsSong = null

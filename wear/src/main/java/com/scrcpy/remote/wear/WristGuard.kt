@@ -39,24 +39,19 @@ internal class Lasting(private val holdMs: Long) {
 }
 
 /**
- * Notices that nobody can be looking at the watch: the arm hangs down, or a sleeve covers the
- * screen. Touches are then ignored, and a page that keeps the screen on lets it go off. Not for the
- * mirrored screen or video, which are also watched with the arm in other places.
+ * Ignores touches while the arm hangs down, when nobody can be looking at the watch. Not for the
+ * lyrics, nor for the mirrored screen or video, which are left in reach on purpose.
  */
 internal class WristGuard(context: Context) : SensorEventListener {
     private val sensors: SensorManager? = context.getSystemService(SensorManager::class.java)
     private val hanging = Lasting(LOWERED_AFTER_MS)
-    private val dark = Lasting(COVERED_AFTER_MS)
-    private var light = Float.MAX_VALUE
     private var ignoresGesture = false
 
-    var lowered by mutableStateOf(false)
-        private set
+    /** Set by a page that wants every touch. */
+    var paused by mutableStateOf(false)
+    private var down by mutableStateOf(false)
 
-    /** A dark room looks the same as a sleeve, so this only lets the screen go off as usual. */
-    private var covered by mutableStateOf(false)
-
-    val mayKeepScreenOn: Boolean get() = !lowered && !covered
+    val lowered: Boolean get() = down && !paused
 
     fun start() {
         val sensors = sensors ?: return
@@ -64,29 +59,22 @@ internal class WristGuard(context: Context) : SensorEventListener {
             ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             ?: return
         sensors.registerListener(this, gravity, SensorManager.SENSOR_DELAY_NORMAL)
-        sensors.getDefaultSensor(Sensor.TYPE_LIGHT)
-            ?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
 
     fun stop() {
         sensors?.unregisterListener(this)
-        light = Float.MAX_VALUE
         update(sideways = 0f)
     }
 
-    override fun onSensorChanged(event: SensorEvent) {
-        // The light only reports its changes; gravity comes all the time and drives both.
-        if (event.sensor.type == Sensor.TYPE_LIGHT) light = event.values[0] else update(event.values[0])
-    }
+    override fun onSensorChanged(event: SensorEvent) = update(event.values[0])
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     /** [sideways]: gravity along the forearm, all of it when the arm hangs down. */
     private fun update(sideways: Float) {
-        val now = SystemClock.elapsedRealtime()
         // Coming back takes a clearer move than staying there, so that it does not flicker.
-        lowered = hanging.update(abs(sideways) >= if (lowered) RAISED_BELOW else LOWERED_FROM, now)
-        covered = dark.update(light < DARK_LUX, now)
+        val limit = if (down) RAISED_BELOW else LOWERED_FROM
+        down = hanging.update(abs(sideways) >= limit, SystemClock.elapsedRealtime())
     }
 
     /** True for a touch to be dropped. A gesture under way goes on, or its finger would stay down. */
@@ -100,8 +88,6 @@ internal class WristGuard(context: Context) : SensorEventListener {
         const val LOWERED_FROM = 7.5f
         const val RAISED_BELOW = 6f
         const val LOWERED_AFTER_MS = 600L
-        const val DARK_LUX = 1f
-        const val COVERED_AFTER_MS = 8_000L
     }
 }
 
