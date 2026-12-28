@@ -50,10 +50,13 @@ sealed interface RemoteCommand {
     data class SkipAd(val shortcut: String? = null) : RemoteCommand
 
     /**
-     * Asks for the first videos of YouTube's own home page, or of the ones under the video being
-     * watched. [more] asks for the ones that come after those of the answer before.
+     * Asks for the first videos of one of YouTube's own pages. [more] asks for the ones that come
+     * after those of the answer before, and [page] then does not matter.
      */
-    data class GetSuggestions(val related: Boolean = false, val more: Boolean = false) : RemoteCommand
+    data class GetSuggestions(val page: VideoPage = VideoPage.HOME, val more: Boolean = false) : RemoteCommand
+
+    /** Turns the phone's screen on with this app, unless the phone is in use or the app already plays. */
+    data class Wake(val shortcut: String) : RemoteCommand
 
     /** Brings YouTube back to the whole of the phone's screen, and asks for the size of that screen. */
     data object GetScreen : RemoteCommand
@@ -73,6 +76,9 @@ sealed interface RemoteCommand {
     /** Writes [text] in Claude's app, where the user still has to send it. */
     data class AskClaude(val page: ClaudePage, val text: String) : RemoteCommand
 }
+
+/** Lists of videos in YouTube's app. [RELATED]: the ones under the video being watched. */
+enum class VideoPage { HOME, RELATED, HISTORY, SUBSCRIPTIONS, WATCH_LATER }
 
 /** The conversations, or the sessions of Claude Code. */
 enum class ClaudePage { CHAT, CODE }
@@ -267,7 +273,7 @@ object WatchRemoteProtocol {
     private const val GET_CHAPTERS = "GET_CHAPTERS"
     private const val SKIP_AD = "SKIP_AD"
     private const val GET_SUGGESTIONS = "GET_SUGGESTIONS"
-    private const val RELATED = "RELATED"
+    private const val WAKE = "WAKE"
     private const val MORE = "MORE"
     private const val GET_SCREEN = "GET_SCREEN"
     private const val GET_LINK = "GET_LINK"
@@ -323,9 +329,10 @@ object WatchRemoteProtocol {
             is RemoteCommand.SkipAd -> SKIP_AD to command.shortcut
             is RemoteCommand.GetSuggestions -> GET_SUGGESTIONS to when {
                 command.more -> MORE
-                command.related -> RELATED
-                else -> null
+                command.page == VideoPage.HOME -> null
+                else -> command.page.name
             }
+            is RemoteCommand.Wake -> WAKE to command.shortcut
             RemoteCommand.GetScreen -> GET_SCREEN to null
             RemoteCommand.GetLink -> GET_LINK to null
             RemoteCommand.OpenDebugging -> OPEN_DEBUGGING to null
@@ -356,10 +363,10 @@ object WatchRemoteProtocol {
             LIST_SHORTCUTS -> if (argument == null) RemoteCommand.ListShortcuts else null
             GET_SUGGESTIONS -> when (argument) {
                 null -> RemoteCommand.GetSuggestions()
-                RELATED -> RemoteCommand.GetSuggestions(related = true)
                 MORE -> RemoteCommand.GetSuggestions(more = true)
-                else -> null
+                else -> VideoPage.entries.firstOrNull { it.name == argument }?.let { RemoteCommand.GetSuggestions(it) }
             }
+            WAKE -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::Wake)
             GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null
             GET_LINK -> if (argument == null) RemoteCommand.GetLink else null
             OPEN_DEBUGGING -> if (argument == null) RemoteCommand.OpenDebugging else null

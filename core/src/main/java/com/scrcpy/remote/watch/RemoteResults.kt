@@ -59,7 +59,14 @@ enum class DeezerMood(internal val path: String) {
 
 /** Addresses that open a result, except a suggestion, which has none. Built here from a checked id, never received from the watch. */
 object ResultLinks {
-    const val YOUTUBE_HOME = "https://www.youtube.com/"
+    /** Null for the page that has no address: it is wherever YouTube was left. */
+    fun youTubePage(page: VideoPage): String? = when (page) {
+        VideoPage.HOME -> "https://www.youtube.com/"
+        VideoPage.RELATED -> null
+        VideoPage.HISTORY -> "https://www.youtube.com/feed/history"
+        VideoPage.SUBSCRIPTIONS -> "https://www.youtube.com/feed/subscriptions"
+        VideoPage.WATCH_LATER -> "https://www.youtube.com/playlist?list=WL"
+    }
 
     fun app(kind: ResultKind, id: String): String =
         if (kind == ResultKind.VIDEO) video(id) else deezerApp(pathOf(kind, id))

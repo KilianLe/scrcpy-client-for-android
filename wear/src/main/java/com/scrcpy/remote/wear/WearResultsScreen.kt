@@ -60,6 +60,7 @@ import com.scrcpy.remote.watch.RemoteResult
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.ShortcutKind
+import com.scrcpy.remote.watch.VideoPage
 
 /** A black, round-screen list that the crown scrolls. */
 @Composable
@@ -125,9 +126,27 @@ internal fun WearIdleScreen(
     problem: RemoteMessage?,
     onSearch: () -> Unit,
     onMoods: () -> Unit,
-    onSuggestions: () -> Unit,
+    onVideos: (VideoPage) -> Unit,
+    onResume: () -> Unit,
     onOpen: () -> Unit,
+    onHome: () -> Unit,
 ) {
+    if (shortcut.kind == ShortcutKind.YOUTUBE) {
+        RemoteList(onHome) {
+            item {
+                if (problem == null) ListTitle(shortcut.label) else ListTitle(stringResource(problem.text))
+            }
+            item {
+                ActionChip(stringResource(R.string.remote_resume), Icons.Default.PlayArrow, primary = true, onClick = onResume)
+            }
+            item { ActionChip(stringResource(R.string.remote_search), Icons.Default.Search, onClick = onSearch) }
+            items(VideoPage.entries - VideoPage.RELATED) { page ->
+                ActionChip(stringResource(labelOf(page)), pictureOf(page)) { onVideos(page) }
+            }
+            item { ActionChip(stringResource(R.string.remote_open), WearIcons.PhoneAndroid, onClick = onOpen) }
+        }
+        return
+    }
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
@@ -149,9 +168,6 @@ internal fun WearIdleScreen(
         if (shortcut.kind == ShortcutKind.DEEZER) {
             ActionChip(stringResource(R.string.remote_moods), WearIcons.MusicNote, row, onClick = onMoods)
         }
-        if (shortcut.kind == ShortcutKind.YOUTUBE) {
-            ActionChip(stringResource(R.string.remote_suggestions), WearIcons.Video, row, onClick = onSuggestions)
-        }
         CompactChip(
             onClick = onOpen,
             label = { Text(stringResource(R.string.remote_open)) },
@@ -159,6 +175,12 @@ internal fun WearIdleScreen(
             colors = ChipDefaults.secondaryChipColors(),
         )
     }
+}
+
+private fun pictureOf(page: VideoPage): ImageVector = when (page) {
+    VideoPage.HOME, VideoPage.RELATED -> WearIcons.Video
+    VideoPage.HISTORY, VideoPage.WATCH_LATER -> WearIcons.QueueMusic
+    VideoPage.SUBSCRIPTIONS -> WearIcons.Visibility
 }
 
 private val searchable = setOf(ShortcutKind.YOUTUBE, ShortcutKind.DEEZER, ShortcutKind.WEB)
@@ -246,23 +268,28 @@ internal fun WearResultsScreen(
     state: RemoteUiState.Results,
     onPick: (ResultItem) -> Unit,
     onHome: () -> Unit,
-    onSuggestions: (related: Boolean) -> Unit,
+    onSuggestions: (VideoPage) -> Unit,
     onScreen: () -> Unit,
     onPhoneSearch: (String) -> Unit,
 ) {
     RemoteList(onHome) {
         item { ListTitle(state.title) }
         // Above the videos, or it would only be found by going through all of them.
-        if (state.related != null) {
+        val other = if (state.videoPage == VideoPage.RELATED) VideoPage.HOME else VideoPage.RELATED
+        if (state.videoPage != null) {
             item {
                 CompactChip(
-                    onClick = { onSuggestions(!state.related) },
+                    onClick = { onSuggestions(other) },
                     label = {
-                        Text(stringResource(if (state.related) R.string.remote_youtube_home else R.string.remote_related))
+                        Text(
+                            stringResource(
+                                if (other == VideoPage.HOME) R.string.remote_youtube_home else R.string.remote_related,
+                            ),
+                        )
                     },
                     icon = {
                         Icon(
-                            if (state.related) Icons.Default.Home else WearIcons.Video,
+                            if (other == VideoPage.HOME) Icons.Default.Home else WearIcons.Video,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -291,7 +318,10 @@ internal fun WearResultsScreen(
                 }
             }
         }
-        if (state.related != null) {
+        if (state.videoPage != null) {
+            items(VideoPage.entries - setOf(state.videoPage, other, VideoPage.RELATED)) { page ->
+                ActionChip(stringResource(labelOf(page)), pictureOf(page)) { onSuggestions(page) }
+            }
             item {
                 ActionChip(stringResource(R.string.remote_youtube_screen), WearIcons.PhoneAndroid, onClick = onScreen)
             }

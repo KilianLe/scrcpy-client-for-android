@@ -59,6 +59,10 @@
     <string name="remote_ad_waiting">It cannot be skipped yet</string>
     <string name="remote_watch_video">See the video</string>
     <string name="remote_related">After this video</string>
+    <string name="remote_resume">Resume the video</string>
+    <string name="remote_history">History</string>
+    <string name="remote_subscriptions">Subscriptions</string>
+    <string name="remote_watch_later">Watch later</string>
     <string name="remote_youtube_home">YouTube home</string>
     <string name="remote_youtube_screen">YouTube on screen</string>
     <string name="remote_back_to_remote">Back to the remote</string>

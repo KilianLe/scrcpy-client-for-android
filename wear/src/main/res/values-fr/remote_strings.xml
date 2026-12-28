@@ -59,6 +59,10 @@
     <string name="remote_ad_waiting">Pas encore possible de la passer</string>
     <string name="remote_watch_video">Voir la vidéo</string>
     <string name="remote_related">Après cette vidéo</string>
+    <string name="remote_resume">Reprendre la vidéo</string>
+    <string name="remote_history">Historique</string>
+    <string name="remote_subscriptions">Abonnements</string>
+    <string name="remote_watch_later">À regarder plus tard</string>
     <string name="remote_youtube_home">Accueil YouTube</string>
     <string name="remote_youtube_screen">Écran YouTube</string>
     <string name="remote_back_to_remote">Retour à la télécommande</string>

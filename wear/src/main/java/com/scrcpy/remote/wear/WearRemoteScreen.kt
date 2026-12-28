@@ -62,6 +62,7 @@ import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.ShortcutKind
+import com.scrcpy.remote.watch.VideoPage
 import com.scrcpy.remote.watch.Tickets
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -264,7 +265,7 @@ private fun AppPage(
                 onQueue = viewModel::openQueue,
                 onMoods = viewModel::openMoods,
                 // What YouTube proposes after this video; its home page is one tap further.
-                onSuggestions = { viewModel.openSuggestions(related = true) },
+                onSuggestions = { viewModel.openSuggestions(VideoPage.RELATED) },
                 onWatch = { onOpenScreen(MirrorView.VIDEO) },
                 onChapters = viewModel::openChapters,
                 onSkipAd = viewModel::onSkipAd,
@@ -278,7 +279,9 @@ private fun AppPage(
             problem = media.message.takeIf { it != RemoteMessage.NO_MEDIA },
             onSearch = dictate,
             onMoods = viewModel::openMoods,
-            onSuggestions = { viewModel.openSuggestions(related = false) },
+            onVideos = viewModel::openSuggestions,
+            onResume = viewModel::onResume,
+            onHome = viewModel::goHome,
             onOpen = open,
         )
         media is MediaView.Unavailable -> ResultMessage(media.message, onClose = viewModel::goBack)

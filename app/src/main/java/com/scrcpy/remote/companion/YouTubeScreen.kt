@@ -28,6 +28,8 @@ internal object YouTubeScreen {
     /** Only on the screen during an ad. */
     private val adSigns = listOf("ad_progress_text", "ad_countdown", "player_learn_more_button")
 
+    private val playButtons = listOf("player_control_play_pause_replay_button", "player_control_play_pause_replay_button_touch_area")
+
     /** From the text of a button up to what reacts to a touch. */
     private const val MAX_PARENTS = 5
     private const val MAX_NODES = 1_500
@@ -91,6 +93,12 @@ internal object YouTubeScreen {
     fun skipAd() {
         val window = YouTubeAccessService.current?.youTubeWindow() ?: return
         find(window, skipButtons)?.let(::press)
+    }
+
+    /** False when its button is not on the screen. */
+    fun pressPlay(): Boolean {
+        val window = YouTubeAccessService.current?.youTubeWindow() ?: return false
+        return find(window, playButtons)?.let(::press) == true
     }
 
     /**

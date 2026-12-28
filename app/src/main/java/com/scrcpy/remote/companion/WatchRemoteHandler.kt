@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
@@ -58,7 +59,7 @@ internal object RemoteIntents {
             }
             is RemoteCommand.GetSuggestions -> listOf(
                 // The launcher shows YouTube as it was left, with the video and what is under it.
-                if (command.related) null else view(ResultLinks.YOUTUBE_HOME, StoredShortcuts.YOUTUBE_PACKAGE),
+                ResultLinks.youTubePage(command.page)?.let { view(it, StoredShortcuts.YOUTUBE_PACKAGE) },
                 launcher(context, StoredShortcuts.YOUTUBE_PACKAGE),
             )
             is RemoteCommand.OpenMood -> deezer(context, ResultLinks.app(command.mood), ResultLinks.web(command.mood))
@@ -165,7 +166,12 @@ internal object WatchRemoteHandler {
                     ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
                 return RemoteReply(request.requestId, RemoteStatus.ICON, icon = icon)
             }
-            is RemoteCommand.GetMedia, is RemoteCommand.Media, is RemoteCommand.MediaVolume, is RemoteCommand.SeekTo,
+            is RemoteCommand.Wake -> return wake(context, request, command.shortcut)
+            is RemoteCommand.Media -> {
+                if (MediaRemote.needsScreen(context, command)) return resume(context, request, command)
+                return MediaRemote.handle(context, request.requestId, command)
+            }
+            is RemoteCommand.GetMedia, is RemoteCommand.MediaVolume, is RemoteCommand.SeekTo,
             is RemoteCommand.GetLyrics, is RemoteCommand.GetQueue, is RemoteCommand.PlayQueueItem,
             is RemoteCommand.SkipAd, is RemoteCommand.GetChapters ->
                 return MediaRemote.handle(context, request.requestId, command)
@@ -211,6 +217,26 @@ internal object WatchRemoteHandler {
             delay(PAGE_MS)
         }
         return resultsReply(request, YouTubeScreen.suggestions(more))
+    }
+
+    /** Answers as [RemoteCommand.GetMedia] does, or tells why the app could not be shown. */
+    private suspend fun wake(context: Context, request: RemoteRequest, shortcut: String): RemoteReply {
+        val awake = context.getSystemService(PowerManager::class.java)?.isInteractive != false
+        if (!awake && !MediaRemote.isPlaying(context, shortcut)) {
+            val opened = open(context, request.copy(command = RemoteCommand.OpenShortcut(shortcut)))
+            if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
+            delay(PAGE_MS)
+        }
+        return MediaRemote.handle(context, request.requestId, RemoteCommand.GetMedia(shortcut))
+    }
+
+    /** YouTube only plays on a screen that is on: it is shown as it was left, then started. */
+    private suspend fun resume(context: Context, request: RemoteRequest, command: RemoteCommand.Media): RemoteReply {
+        val shortcut = MediaRemote.youTubeShortcut(context) ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
+        val opened = open(context, request.copy(command = RemoteCommand.OpenShortcut(shortcut)))
+        if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
+        MediaRemote.startYouTube(context)
+        return MediaRemote.handle(context, request.requestId, RemoteCommand.GetMedia(command.shortcut))
     }
 
     private suspend fun playSuggestion(context: Context, request: RemoteRequest, id: String): RemoteStatus {

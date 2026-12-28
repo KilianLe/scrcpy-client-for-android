@@ -8,6 +8,7 @@ import android.media.VolumeProvider
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.watch.AdState
@@ -27,6 +28,9 @@ internal object MediaRemote {
 
     /** Apps announce their new state a moment after they obey. */
     private const val SETTLE_MS = 350L
+
+    private const val START_MS = 5_000L
+    private const val START_POLL_MS = 600L
 
     /** Android only names it in its support library. */
     private const val METADATA_KEY_ADVERTISEMENT = "android.media.metadata.ADVERTISEMENT"
@@ -63,6 +67,41 @@ internal object MediaRemote {
             }
         } catch (_: SecurityException) {
             RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
+        }
+    }
+
+    fun youTubeShortcut(context: Context): String? =
+        RemoteShortcutStore(context).load().firstOrNull { it.packageName == StoredShortcuts.YOUTUBE_PACKAGE }?.id
+
+    fun isPlaying(context: Context, shortcut: String): Boolean =
+        hasAccess(context) && isPlaying(findController(context, shortcut)?.playbackState)
+
+    /** To start a video again, YouTube has to be on the screen, and the screen on. */
+    fun needsScreen(context: Context, command: RemoteCommand.Media): Boolean {
+        if (command.action != MediaAction.PLAY_PAUSE || !hasAccess(context)) return false
+        val controller = findController(context, command.shortcut)
+        val youTube = controller?.packageName == StoredShortcuts.YOUTUBE_PACKAGE ||
+            (controller == null && command.shortcut != null && command.shortcut == youTubeShortcut(context))
+        if (!youTube || isPlaying(controller?.playbackState)) return false
+        val awake = context.getSystemService(PowerManager::class.java)?.isInteractive != false
+        return !awake || !YouTubeScreen.isInFront
+    }
+
+    /** Gives up quietly: YouTube may have no video left to go on with. */
+    suspend fun startYouTube(context: Context) {
+        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return
+        val listener = ComponentName(context, RemoteMediaAccessService::class.java)
+        fun session() = manager.getActiveSessions(listener).firstOrNull { it.packageName == StoredShortcuts.YOUTUBE_PACKAGE }
+        fun started() = isPlaying(session()?.playbackState) || YouTubeScreen.ad() != AdState.NONE
+        val end = SystemClock.elapsedRealtime() + START_MS
+        var pressed = false
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(START_POLL_MS)
+            if (started()) return
+            session()?.transportControls?.play()
+            delay(START_POLL_MS)
+            // The button does both: it is pressed once, and only when nothing else worked.
+            if (!started() && !pressed) pressed = YouTubeScreen.pressPlay()
         }
     }
 
