@@ -73,6 +73,26 @@ internal fun ProgressRing(fraction: Float, seekable: Boolean, dragged: Boolean) 
     }
 }
 
+/** The volume, from the bottom left to the top left just inside the progress. */
+@Composable
+internal fun VolumeArc(fraction: Float) {
+    val track = MaterialTheme.colors.surface
+    val color = MaterialTheme.colors.onBackground
+    Canvas(Modifier.fillMaxSize()) {
+        val inset = VOLUME_INSET.toPx()
+        val side = min(size.width, size.height) - 2 * inset
+        val topLeft = Offset((size.width - side) / 2, (size.height - side) / 2)
+        val arc = Size(side, side)
+        // Keeps the bar readable over a long title.
+        drawArc(Color.Black, VOLUME_START, VOLUME_SWEEP, false, topLeft, arc, style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
+        val stroke = Stroke(6.dp.toPx(), cap = StrokeCap.Round)
+        drawArc(track, VOLUME_START, VOLUME_SWEEP, false, topLeft, arc, style = stroke)
+        if (fraction > 0f) {
+            drawArc(color, VOLUME_START, VOLUME_SWEEP * fraction.coerceAtMost(1f), false, topLeft, arc, style = stroke)
+        }
+    }
+}
+
 /**
  * Dragging the handle moves in the song, and swiping up anywhere else leaves for the home page.
  * Followed before the buttons get the touch, so that a tap still reaches the one under the finger.
@@ -133,5 +153,10 @@ internal fun Modifier.playerGestures(
 }
 
 private val RING_INSET = 5.dp
+private val VOLUME_INSET = 15.dp
+
+/** In degrees, clockwise from the right: 180 is the middle of the left side. */
+private const val VOLUME_START = 140f
+private const val VOLUME_SWEEP = 80f
 private val HANDLE_REACH = 24.dp
 private val SWIPE_UP = 40.dp

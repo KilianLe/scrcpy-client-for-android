@@ -34,6 +34,12 @@ class WatchRemoteProtocolTest {
             RemoteCommand.ArtistPage("310260"),
             RemoteCommand.GetLyrics(),
             RemoteCommand.GetLyrics("deezer"),
+            RemoteCommand.SkipAd(),
+            RemoteCommand.SkipAd("youtube"),
+            RemoteCommand.GetSuggestions(),
+            RemoteCommand.GetSuggestions(related = true),
+            RemoteCommand.GetScreen,
+            RemoteCommand.OpenResult(ResultKind.SUGGESTION, "0123456789abcdef"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
             val request = RemoteRequest(id, command)
@@ -67,9 +73,12 @@ class WatchRemoteProtocolTest {
         assertNull("seek before the start", decode("1\n$id\nSEEK_TO\n-5"))
         assertNull("seek without a place", decode("1\n$id\nSEEK_TO"))
         assertNull("queue place", decode("1\n$id\nPLAY_QUEUE_ITEM\nx"))
+        assertNull("ad of a package", decode("1\n$id\nSKIP_AD\ncom.example.app"))
+        assertNull("argument on suggestions", decode("1\n$id\nGET_SUGGESTIONS\nx"))
+        assertNull("argument on the screen", decode("1\n$id\nGET_SCREEN\nx"))
         assertNull("unknown mood", decode("1\n$id\nOPEN_MOOD\nplaylist/5"))
         assertNull("artist address", decode("1\n$id\nARTIST_PAGE\n5/../6"))
-        for (result in listOf("TRACK", "TRACK 0", "TRACK abc", "TRACK 5 6", "VIDEO 5", "VIDEO abc_DEF-12/", "URL 5")) {
+        for (result in listOf("TRACK", "TRACK 0", "TRACK abc", "TRACK 5 6", "VIDEO 5", "VIDEO abc_DEF-12/", "SUGGESTION 5", "URL 5")) {
             assertNull(result, decode("1\n$id\nOPEN_RESULT\n$result"))
         }
         for (steps in listOf("0", "16", "-16", "+1", "1.5", "x", "")) {
@@ -101,7 +110,7 @@ class WatchRemoteProtocolTest {
     }
 
     @Test fun repliesSurviveTheTrip() {
-        for (status in RemoteStatus.entries - RemoteStatus.ICON - RemoteStatus.MEDIA) {
+        for (status in RemoteStatus.entries - RemoteStatus.ICON - RemoteStatus.MEDIA - RemoteStatus.SCREEN) {
             val reply = RemoteReply(id, status)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
         }
@@ -118,7 +127,8 @@ class WatchRemoteProtocolTest {
         val playing = MediaState("Deezer", "Alors on danse", "Stromae", true, 61_000, 206_000, 7, 25,
             setOf(MediaAction.PLAY_PAUSE, MediaAction.NEXT), "deezer", seekable = true, hasQueue = true)
         val live = MediaState("YouTube", "", "", false, 0, 0, 0, 0, emptySet())
-        for (media in listOf(playing, live)) {
+        val ad = live.copy(ad = AdState.SKIPPABLE)
+        for (media in listOf(playing, live, ad)) {
             val reply = RemoteReply(id, RemoteStatus.MEDIA, media = media)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
         }
@@ -133,6 +143,19 @@ class WatchRemoteProtocolTest {
             val reply = RemoteReply(id, RemoteStatus.RESULTS, results = list)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
         }
+    }
+
+    @Test fun aFullListOfSuggestionsSurvivesTheTrip() {
+        val reply = RemoteReply(id, RemoteStatus.RESULTS, results = (1..WatchRemoteProtocol.MAX_SUGGESTIONS).map {
+            RemoteResult(ResultKind.SUGGESTION, "0123456789abcde$it", "\uD83C\uDFB5".repeat(40), "\uD83C\uDFB5".repeat(40),
+                "A".repeat(WatchRemoteProtocol.MAX_SUGGESTION_PICTURE_LENGTH))
+        })
+        assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+    }
+
+    @Test fun theSizeOfTheScreenSurvivesTheTrip() {
+        val reply = RemoteReply(id, RemoteStatus.SCREEN, screen = PhoneScreen(1080, 2400))
+        assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
     }
 
     @Test fun aFullQueueSurvivesTheTrip() {
@@ -160,12 +183,16 @@ class WatchRemoteProtocolTest {
         assertNull(reply("1\n$id\nICON\nnot base64!"))
         assertNull(reply("1\n$id\nMEDIA"))
         assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0"))
-        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t-1\t0\t0\t0\t\t\t0\t0"))
-        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\t\tcom.app\t0\t0"))
-        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\t\tdeezer\tyes\t0"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t-1\t0\t0\t0\t\t\t0\t0\tNONE"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\t\tcom.app\t0\t0\tNONE"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\t\tdeezer\tyes\t0\tNONE"))
         assertNull(reply("1\n$id\nQUEUE\n5\t1\t\t"))
         assertNull(reply("1\n$id\nQUEUE\nx\t1\tTitle\t"))
-        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\tDELETE\t\t0\t0"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\tDELETE\t\t0\t0\tNONE"))
+        assertNull(reply("1\n$id\nMEDIA\nApp\tTitle\tArtist\t1\t0\t0\t0\t0\t\t\t0\t0\tMAYBE"))
+        assertNull(reply("1\n$id\nSCREEN"))
+        assertNull(reply("1\n$id\nSCREEN\n1080"))
+        assertNull(reply("1\n$id\nSCREEN\n1080\t-5"))
         assertNull(reply("1\n$id\nRESULTS\nTRACK\t5\t\t\t"))
         assertNull(reply("1\n$id\nRESULTS\nTRACK\t5\tTitle\t\tnot base64!"))
         assertNull(reply("1\n$id\nRESULTS\nTRACK\tx\tTitle\t\t"))

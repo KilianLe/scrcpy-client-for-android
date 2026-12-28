@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,7 +60,6 @@ import androidx.wear.compose.material.TimeTextDefaults
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteShortcut
-import com.scrcpy.remote.watch.ResultKind
 import com.scrcpy.remote.watch.ShortcutKind
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -75,8 +75,10 @@ internal fun WearRemoteScreen(
     viewModel: WearRemoteViewModel,
     dictateNow: Boolean,
     onDictationStarted: () -> Unit,
-    onOpenScreen: (youTube: Boolean) -> Unit,
+    onOpenScreen: (MirrorView) -> Unit,
 ) {
+    val openScreen by rememberUpdatedState(onOpenScreen)
+    LaunchedEffect(viewModel) { for (view in viewModel.screenRequests) openScreen(view) }
     val state by viewModel.state.collectAsState()
     val shortcuts by viewModel.shortcuts.collectAsState()
     val icons by viewModel.icons.collectAsState()
@@ -124,7 +126,7 @@ private fun accentOf(state: RemoteUiState): RemoteAccent = when (state) {
     is RemoteUiState.Queue -> RemoteAccent.of(state.shortcut?.kind)
     is RemoteUiState.Moods -> RemoteAccent.DEEZER
     is RemoteUiState.Results ->
-        if (state.items.any { it.result.kind == ResultKind.VIDEO }) RemoteAccent.YOUTUBE else RemoteAccent.DEEZER
+        if (state.items.any { it.result.kind.isVideo }) RemoteAccent.YOUTUBE else RemoteAccent.DEEZER
     else -> RemoteAccent.REMOTE
 }
 
@@ -136,7 +138,7 @@ private fun RemotePage(
     icons: Map<String, ImageBitmap>,
     media: MediaView,
     dictate: () -> Unit,
-    onOpenScreen: (youTube: Boolean) -> Unit,
+    onOpenScreen: (MirrorView) -> Unit,
 ) {
     when (state) {
         RemoteUiState.Home -> RemoteRing(
@@ -146,12 +148,18 @@ private fun RemotePage(
             onDictate = dictate,
             onShortcut = { viewModel.openShortcut(it) },
             onOpenMedia = { viewModel.openMedia() },
-            onOpenScreen = { onOpenScreen(false) },
+            onOpenScreen = { onOpenScreen(MirrorView.PHONE) },
         )
         is RemoteUiState.App -> AppPage(viewModel, state.shortcut, media, dictate, onOpenScreen)
         // Each list starts from its own top.
         is RemoteUiState.Results -> key(state) {
-            WearResultsScreen(state, onPick = viewModel::pick, onHome = viewModel::goHome)
+            WearResultsScreen(
+                state,
+                onPick = viewModel::pick,
+                onHome = viewModel::goHome,
+                onYouTubeHome = { viewModel.openSuggestions(related = false) },
+                onScreen = { onOpenScreen(MirrorView.SUGGESTIONS) },
+            )
         }
         is RemoteUiState.Moods ->
             WearMoodsScreen(onMood = { viewModel.send(RemoteCommand.OpenMood(it)) }, onHome = viewModel::goHome)
@@ -186,7 +194,7 @@ private fun AppPage(
     shortcut: RemoteShortcut?,
     media: MediaView,
     dictate: () -> Unit,
-    onOpenScreen: (youTube: Boolean) -> Unit,
+    onOpenScreen: (MirrorView) -> Unit,
 ) {
     val lyrics by viewModel.lyrics.collectAsState()
     val lyricsOn by viewModel.lyricsOn.collectAsState()
@@ -205,7 +213,10 @@ private fun AppPage(
                 onSearch = dictate,
                 onQueue = viewModel::openQueue,
                 onMoods = viewModel::openMoods,
-                onSuggestions = { onOpenScreen(true) },
+                // What YouTube proposes after this video; its home page is one tap further.
+                onSuggestions = { viewModel.openSuggestions(related = true) },
+                onWatch = { onOpenScreen(MirrorView.VIDEO) },
+                onSkipAd = viewModel::onSkipAd,
                 onOpen = open,
                 onHome = viewModel::goHome,
             ),
@@ -216,7 +227,7 @@ private fun AppPage(
             problem = media.message.takeIf { it != RemoteMessage.NO_MEDIA },
             onSearch = dictate,
             onMoods = viewModel::openMoods,
-            onSuggestions = { onOpenScreen(true) },
+            onSuggestions = { viewModel.openSuggestions(related = false) },
             onOpen = open,
         )
         media is MediaView.Unavailable -> ResultMessage(media.message, onClose = viewModel::goBack)

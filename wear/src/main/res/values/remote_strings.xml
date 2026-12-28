@@ -53,4 +53,13 @@
     <string name="remote_screen">Phone screen</string>
     <string name="remote_no_queue">This app does not share what plays next</string>
     <string name="remote_crashed">The app closed by itself</string>
+    <string name="remote_ad">Ad</string>
+    <string name="remote_skip_ad">Skip ad</string>
+    <string name="remote_ad_waiting">It cannot be skipped yet</string>
+    <string name="remote_watch_video">See the video</string>
+    <string name="remote_related">After this video</string>
+    <string name="remote_youtube_home">YouTube home</string>
+    <string name="remote_youtube_screen">YouTube on screen</string>
+    <string name="remote_back_to_remote">Back to the remote</string>
+    <string name="remote_controls">Controls</string>
 </resources>

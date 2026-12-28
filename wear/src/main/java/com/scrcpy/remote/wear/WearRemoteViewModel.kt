@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.wear.tiles.TileService
+import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
@@ -66,7 +67,7 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.INVALID, RemoteStatus.ERROR,
                 RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.RESULTS,
                 RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
-                RemoteStatus.QUEUE,
+                RemoteStatus.QUEUE, RemoteStatus.SCREEN,
                 -> FAILED
             }
         }
@@ -142,6 +143,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private var lyricsSong: Pair<String, String>? = null
     private var lyricsPending = false
     private val mediaWakeUp = Channel<Unit>(Channel.CONFLATED)
+
+    /** How many more answers may say that the video just brought to the phone is paused; 0 when that is fine. */
+    private var pausesToResume = 0
+
+    /** What this page could not show by itself, and the phone's screen can. */
+    val screenRequests = Channel<MirrorView>(Channel.CONFLATED)
 
     init {
         viewModelScope.launch { loadIcons() }
@@ -302,8 +309,48 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
     }
 
-    /** [artist]: whose page is asked for. */
-    fun send(command: RemoteCommand, artist: ResultItem? = null) {
+    /** YouTube's own cards, or its mirrored screen when the phone cannot read them. */
+    fun openSuggestions(related: Boolean) {
+        if (_state.value == RemoteUiState.Sending) return
+        keepPage()
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.GetSuggestions(related))
+            val reply = (outcome as? RemoteOutcome.Answered)?.reply
+            when {
+                reply != null && reply.results.isNotEmpty() -> {
+                    val items = withContext(Dispatchers.Default) {
+                        reply.results.map { ResultItem(it, decodePicture(it.picture)) }
+                    }
+                    pages.removeAll { it is RemoteUiState.Results }
+                    val title = if (related) R.string.remote_related else R.string.remote_suggestions
+                    moveTo(RemoteUiState.Results(getApplication<Application>().getString(title), items, artistPage = false))
+                }
+                reply == null || reply.status == RemoteStatus.NEEDS_TAP ->
+                    moveTo(RemoteUiState.Result(RemoteMessage.of(outcome)))
+                else -> {
+                    moveTo(pages.removeLastOrNull() ?: RemoteUiState.Home)
+                    screenRequests.trySend(MirrorView.SUGGESTIONS)
+                }
+            }
+        }
+    }
+
+    /** A video was started in the mirrored YouTube: it goes on on the phone's own screen. */
+    fun onVideoPicked() {
+        val youTube = _shortcuts.value.firstOrNull { it.kind == ShortcutKind.YOUTUBE } ?: return
+        sendJob?.cancel()
+        if (_state.value == RemoteUiState.Sending) _state.value = RemoteUiState.Home
+        send(RemoteCommand.OpenShortcut(youTube.id), plays = ShortcutKind.YOUTUBE)
+        pausesToResume = PAUSES_TO_RESUME
+    }
+
+    /** What to show of the phone to see its video, or null for all of it. */
+    suspend fun videoCrop(): String? =
+        withTimeoutOrNull(SCREEN_TIMEOUT_MS) { ask(RemoteCommand.GetScreen) }?.screen?.let(WearMirrorDefaults::videoCrop)
+
+    /** [artist]: whose page is asked for. [plays]: the app whose controls are wanted next. */
+    fun send(command: RemoteCommand, artist: ResultItem? = null, plays: ShortcutKind? = playedBy(command)) {
         if (_state.value == RemoteUiState.Sending) return
         val app = currentApp()
         keepPage()
@@ -311,7 +358,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         sendJob = viewModelScope.launch {
             val outcome = WearRemoteClient.send(getApplication(), command)
             val reply = (outcome as? RemoteOutcome.Answered)?.reply
-            val opened = if (reply?.status == RemoteStatus.OPENED) playedBy(command) else null
+            val opened = if (reply?.status == RemoteStatus.OPENED) plays else null
             when {
                 reply != null && reply.results.isNotEmpty() -> {
                     val items = withContext(Dispatchers.Default) {
@@ -347,7 +394,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     private fun playedBy(command: RemoteCommand): ShortcutKind? = when (command) {
         is RemoteCommand.OpenResult ->
-            if (command.kind == ResultKind.VIDEO) ShortcutKind.YOUTUBE else ShortcutKind.DEEZER
+            if (command.kind.isVideo) ShortcutKind.YOUTUBE else ShortcutKind.DEEZER
         is RemoteCommand.OpenMood -> ShortcutKind.DEEZER
         else -> null
     }
@@ -372,7 +419,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         goBack()
     }
 
+    fun onSkipAd() = enqueue(RemoteCommand.SkipAd(currentApp()?.id))
+
     fun onMediaAction(action: MediaAction) {
+        pausesToResume = 0
         // Shown at once; the phone's answer then confirms or corrects it.
         val shown = _media.value as? MediaView.Playing
         if (action == MediaAction.PLAY_PAUSE && shown != null) {
@@ -439,11 +489,26 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                 if (_state.value is RemoteUiState.App) updateLyrics()
                 val pause = when {
                     _state.value is RemoteUiState.Home -> MEDIA_HOME_MS
-                    lyricsPending || SystemClock.elapsedRealtime() < openingUntil -> MEDIA_SOON_MS
+                    adPlays() || lyricsPending || SystemClock.elapsedRealtime() < openingUntil -> MEDIA_SOON_MS
+                    // An ad is to be noticed before the user reaches for a button.
+                    currentApp()?.kind == ShortcutKind.YOUTUBE -> MEDIA_VIDEO_MS
                     else -> MEDIA_REFRESH_MS
                 }
                 withTimeoutOrNull(pause) { mediaWakeUp.receive() }
             }
+        }
+    }
+
+    private fun adPlays() = (_media.value as? MediaView.Playing)?.media?.let { it.ad != AdState.NONE } == true
+
+    /** Moving from one screen to another can pause a video, which was started to be watched. */
+    private fun resumePicked(media: MediaState) {
+        if (pausesToResume == 0) return
+        if (SystemClock.elapsedRealtime() >= openingUntil) {
+            pausesToResume = 0
+        } else if (!media.playing && media.ad == AdState.NONE) {
+            pausesToResume--
+            if (pausesToResume == 0) enqueue(RemoteCommand.Media(MediaAction.PLAY_PAUSE, currentApp()?.id))
         }
     }
 
@@ -460,6 +525,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         val media = (outcome as? RemoteOutcome.Answered)?.reply?.media
         if (media != null) {
             _media.value = MediaView.Playing(media, SystemClock.elapsedRealtime())
+            resumePicked(media)
             // The page opened for whatever plays becomes the page of that app.
             if (_state.value == RemoteUiState.App(null)) {
                 _shortcuts.value.firstOrNull { it.id == media.shortcut }?.let { _state.value = RemoteUiState.App(it) }
@@ -493,7 +559,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private companion object {
         val kindsWithPage = setOf(ShortcutKind.YOUTUBE, ShortcutKind.DEEZER, ShortcutKind.WEB)
         const val MEDIA_REFRESH_MS = 3_000L
+        const val MEDIA_VIDEO_MS = 2_000L
         const val MEDIA_SOON_MS = 1_000L
+
+        /** One pause may only be the video changing screens. */
+        const val PAUSES_TO_RESUME = 2
+        const val SCREEN_TIMEOUT_MS = 4_000L
 
         /** Only there to show which app plays. */
         const val MEDIA_HOME_MS = 10_000L

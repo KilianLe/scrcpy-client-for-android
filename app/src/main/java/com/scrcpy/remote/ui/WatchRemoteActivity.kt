@@ -2,6 +2,8 @@ package com.scrcpy.remote.ui
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -68,6 +70,8 @@ import com.scrcpy.remote.companion.InstalledApp
 import com.scrcpy.remote.companion.MediaRemote
 import com.scrcpy.remote.companion.RemoteMediaAccessService
 import com.scrcpy.remote.companion.RemoteShortcutStore
+import com.scrcpy.remote.companion.YouTubeAccessService
+import com.scrcpy.remote.companion.YouTubeScreen
 import com.scrcpy.remote.watch.StoredShortcut
 import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.WatchRemoteProtocol
@@ -80,6 +84,8 @@ class WatchRemoteActivity : ComponentActivity() {
     private var canOpenApps by mutableStateOf(false)
     private var canNotify by mutableStateOf(false)
     private var canControlMedia by mutableStateOf(false)
+    private var canReadYouTube by mutableStateOf(false)
+    private var youTubeFailure by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,6 +96,8 @@ class WatchRemoteActivity : ComponentActivity() {
                     canOpenApps = canOpenApps,
                     canNotify = canNotify,
                     canControlMedia = canControlMedia,
+                    canReadYouTube = canReadYouTube,
+                    youTubeFailure = youTubeFailure,
                     onPermissionsChanged = ::readPermissions,
                     onBack = ::finish,
                 )
@@ -107,6 +115,8 @@ class WatchRemoteActivity : ComponentActivity() {
         canOpenApps = Settings.canDrawOverlays(this)
         canNotify = NotificationManagerCompat.from(this).areNotificationsEnabled()
         canControlMedia = MediaRemote.hasAccess(this)
+        canReadYouTube = YouTubeAccessService.isAllowed(this)
+        youTubeFailure = YouTubeScreen.lastFailure
     }
 }
 
@@ -143,6 +153,8 @@ private fun WatchRemoteScreen(
     canOpenApps: Boolean,
     canNotify: Boolean,
     canControlMedia: Boolean,
+    canReadYouTube: Boolean,
+    youTubeFailure: String?,
     onPermissionsChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -215,6 +227,15 @@ private fun WatchRemoteScreen(
                 )
             }
             item { SectionTitle("YouTube") }
+            item {
+                PermissionCard(
+                    title = stringResource(R.string.watch_remote_screen_title),
+                    text = stringResource(R.string.watch_remote_screen_text),
+                    granted = canReadYouTube,
+                    onAllow = { context.openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                )
+            }
+            if (youTubeFailure != null) item { YouTubeFailureCard(youTubeFailure) }
             item { YouTubeKeyCard(store) }
             item { SectionTitle(stringResource(R.string.watch_remote_shortcuts)) }
             item {
@@ -288,6 +309,24 @@ private fun PermissionCard(title: String, text: String, granted: Boolean, onAllo
             } else {
                 Button(onClick = onAllow) { Text(stringResource(R.string.watch_remote_allow)) }
             }
+        }
+    }
+}
+
+/** YouTube changes without notice: its new shape is then needed to follow it. */
+@Composable
+private fun YouTubeFailureCard(outline: String) {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.watch_remote_failure_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.watch_remote_failure_text), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(
+                onClick = {
+                    context.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("YouTube", outline))
+                },
+            ) { Text(stringResource(R.string.watch_remote_failure_copy)) }
         }
     }
 }

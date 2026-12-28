@@ -20,6 +20,8 @@ class ScrcpyOptionsTest {
         assertFalse(ScrcpyOptions(newDisplay = "").toServerArgs().contains("flex_display=true"))
         assertTrue(ScrcpyOptions(newDisplay = "", keepDisplayContent = true).toServerArgs().contains("vd_destroy_content=false"))
         assertFalse(ScrcpyOptions(keepDisplayContent = true).toServerArgs().any { it.startsWith("vd_") })
+        val cropped = ScrcpyOptions(newDisplay = "720x960/213", crop = "720:720:0:0").toServerArgs()
+        assertTrue(cropped.toString(), cropped.containsAll(listOf("new_display=720x960/213", "crop=720:720:0:0")))
         val flexible = ScrcpyOptions(newDisplay = "720x1600/280", flexDisplay = true)
         assertTrue(flexible.toServerArgs().contains("flex_display=true"))
         assertTrue(flexible.toServerArgs().contains("display_ime_policy=local"))

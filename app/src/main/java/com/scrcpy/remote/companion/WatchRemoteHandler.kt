@@ -5,12 +5,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Point
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
+import com.scrcpy.remote.watch.PhoneScreen
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteRequest
@@ -23,6 +27,7 @@ import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import com.scrcpy.remote.watch.WatchSearchUrls
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
@@ -42,12 +47,18 @@ internal object RemoteIntents {
             is RemoteCommand.SearchDeezer -> listOf(launcher(context, StoredShortcuts.DEEZER_PACKAGE))
             is RemoteCommand.OpenResult -> {
                 val url = ResultLinks.app(command.kind, command.id)
-                if (command.kind == ResultKind.VIDEO) {
-                    listOf(view(url, StoredShortcuts.YOUTUBE_PACKAGE), view(url, null))
-                } else {
-                    deezer(context, url, ResultLinks.web(command.kind, command.id))
+                when (command.kind) {
+                    ResultKind.VIDEO -> listOf(view(url, StoredShortcuts.YOUTUBE_PACKAGE), view(url, null))
+                    // Back to the list it was read from.
+                    ResultKind.SUGGESTION -> listOf(launcher(context, StoredShortcuts.YOUTUBE_PACKAGE))
+                    else -> deezer(context, url, ResultLinks.web(command.kind, command.id))
                 }
             }
+            is RemoteCommand.GetSuggestions -> listOf(
+                // The launcher shows YouTube as it was left, with the video and what is under it.
+                if (command.related) null else view(ResultLinks.YOUTUBE_HOME, StoredShortcuts.YOUTUBE_PACKAGE),
+                launcher(context, StoredShortcuts.YOUTUBE_PACKAGE),
+            )
             is RemoteCommand.OpenMood -> deezer(context, ResultLinks.app(command.mood), ResultLinks.web(command.mood))
             is RemoteCommand.OpenShortcut -> forShortcut(context, command.id)
             else -> emptyList()
@@ -56,9 +67,9 @@ internal object RemoteIntents {
     }
 
     fun label(context: Context, command: RemoteCommand): String = when (command) {
-        is RemoteCommand.SearchYouTube -> "YouTube"
+        is RemoteCommand.SearchYouTube, is RemoteCommand.GetSuggestions -> "YouTube"
         is RemoteCommand.SearchDeezer, is RemoteCommand.OpenMood -> "Deezer"
-        is RemoteCommand.OpenResult -> if (command.kind == ResultKind.VIDEO) "YouTube" else "Deezer"
+        is RemoteCommand.OpenResult -> if (command.kind.isVideo) "YouTube" else "Deezer"
         is RemoteCommand.SearchWeb -> context.getString(R.string.watch_remote_web)
         is RemoteCommand.OpenShortcut ->
             RemoteShortcutStore(context).load().firstOrNull { it.id == command.id }?.label.orEmpty()
@@ -104,6 +115,12 @@ internal object WatchRemoteHandler {
     /** Longer than [RemoteLaunchActivity] waits before it reports a locked phone. */
     private const val LAUNCH_TIMEOUT_MS = 4_000L
 
+    /** For YouTube to show the page it was asked for instead of the one before. */
+    private const val PAGE_MS = 1_200L
+
+    /** With the time to open YouTube, less than the watch waits for an answer. */
+    private const val PLAY_TIMEOUT_MS = 10_000L
+
     private val pending = ConcurrentHashMap<String, CompletableDeferred<RemoteStatus>>()
 
     /** The reply to send back, or null for a message that cannot even be answered. */
@@ -122,21 +139,60 @@ internal object WatchRemoteHandler {
                 return RemoteReply(request.requestId, RemoteStatus.ICON, icon = icon)
             }
             is RemoteCommand.GetMedia, is RemoteCommand.Media, is RemoteCommand.MediaVolume, is RemoteCommand.SeekTo,
-            is RemoteCommand.GetLyrics, is RemoteCommand.GetQueue, is RemoteCommand.PlayQueueItem ->
+            is RemoteCommand.GetLyrics, is RemoteCommand.GetQueue, is RemoteCommand.PlayQueueItem,
+            is RemoteCommand.SkipAd ->
                 return MediaRemote.handle(context, request.requestId, command)
             is RemoteCommand.ArtistPage -> {
                 val results = SearchCatalogue.artist(command.id)
                     ?: return RemoteReply(request.requestId, RemoteStatus.ERROR)
                 return resultsReply(request, results)
             }
-            is RemoteCommand.SearchYouTube, is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer,
+            RemoteCommand.GetScreen -> {
+                val screen = screenOf(context) ?: return RemoteReply(request.requestId, RemoteStatus.ERROR)
+                return RemoteReply(request.requestId, RemoteStatus.SCREEN, screen = screen)
+            }
+            is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer,
             is RemoteCommand.OpenShortcut, is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit
         }
         if (RemoteIntents.forCommand(context, request.command).isEmpty()) {
             return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
         }
-        search(context, request.command)?.let { return resultsReply(request, it) }
+        val command = request.command
+        if (command is RemoteCommand.GetSuggestions) return suggestions(context, request)
+        if (command is RemoteCommand.OpenResult && command.kind == ResultKind.SUGGESTION) {
+            val status = withTimeoutOrNull(PLAY_TIMEOUT_MS) { playSuggestion(context, request, command.id) }
+            return RemoteReply(request.requestId, status ?: RemoteStatus.ERROR)
+        }
+        search(context, command)?.let { return resultsReply(request, it) }
         return RemoteReply(request.requestId, open(context, request))
+    }
+
+    /** An error tells the watch to show YouTube's own screen instead. */
+    private suspend fun suggestions(context: Context, request: RemoteRequest): RemoteReply {
+        if (!YouTubeScreen.isReadable) return RemoteReply(request.requestId, RemoteStatus.ERROR)
+        val opened = open(context, request)
+        if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
+        delay(PAGE_MS)
+        return resultsReply(request, YouTubeScreen.suggestions())
+    }
+
+    private suspend fun playSuggestion(context: Context, request: RemoteRequest, id: String): RemoteStatus {
+        if (YouTubeScreen.play(id)) return RemoteStatus.OPENED
+        // YouTube may have been left since.
+        val opened = open(context, request)
+        if (opened != RemoteStatus.OPENED) return opened
+        delay(PAGE_MS)
+        return if (YouTubeScreen.play(id)) RemoteStatus.OPENED else RemoteStatus.ERROR
+    }
+
+    private fun screenOf(context: Context): PhoneScreen? {
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: return null
+        val size = Point()
+        // Its replacement needs a screen of this app's own.
+        @Suppress("DEPRECATION")
+        display.getRealSize(size)
+        return PhoneScreen(size.x, size.y)
     }
 
     /** Null when the watch cannot be given a choice: the search is then opened on the phone. */

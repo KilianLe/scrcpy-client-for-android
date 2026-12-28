@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,9 +47,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
+import androidx.wear.compose.material.Chip
+import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.Lyrics
 import com.scrcpy.remote.watch.MediaAction
@@ -66,6 +70,8 @@ internal class PlayerActions(
     val onQueue: () -> Unit,
     val onMoods: () -> Unit,
     val onSuggestions: () -> Unit,
+    val onWatch: () -> Unit,
+    val onSkipAd: () -> Unit,
     val onOpen: () -> Unit,
     val onHome: () -> Unit,
 )
@@ -73,7 +79,8 @@ internal class PlayerActions(
 /**
  * What is playing on the phone, with the words of the song under the buttons when they are known.
  * The progress runs along the edge, where it can be dragged, and the crown is the volume.
- * [kind] is null when the playing app is not one of the shortcuts.
+ * [kind] is null when the playing app is not one of the shortcuts. An ad has a page of its own, so
+ * that ending it cannot be mistaken for leaving the video.
  */
 @Composable
 internal fun WearMediaScreen(
@@ -86,10 +93,19 @@ internal fun WearMediaScreen(
     val media = view.media
     val showLyrics = lyricsOn && lyrics.isNotEmpty()
     val position = currentPosition(view, tickMs = if (showLyrics) 250L else 1_000L)
+    val ad = media.ad != AdState.NONE
     val played = if (media.durationMs > 0) position.toFloat() / media.durationMs else 0f
     var dragged by remember { mutableStateOf<Float?>(null) }
     val focusRequester = remember { FocusRequester() }
     val crown = remember { CrownSteps() }
+    var volumeTurns by remember { mutableIntStateOf(0) }
+    var showVolume by remember { mutableStateOf(false) }
+    LaunchedEffect(volumeTurns) {
+        if (volumeTurns == 0) return@LaunchedEffect
+        showVolume = true
+        delay(VOLUME_SHOWN_MS)
+        showVolume = false
+    }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     if (showLyrics && media.playing) KeepScreenOn()
     Box(
@@ -98,27 +114,84 @@ internal fun WearMediaScreen(
             .background(Color.Black)
             .playerGestures(
                 fraction = played,
-                seekable = media.seekable,
+                seekable = media.seekable && !ad,
                 onDrag = { dragged = it },
                 onSeek = { actions.onSeek((it * media.durationMs).toLong()) },
                 onSwipeUp = actions.onHome,
             )
             .onRotaryScrollEvent { event ->
                 val steps = crown.add(event.verticalScrollPixels)
-                if (steps != 0) actions.onVolume(steps)
+                if (steps != 0) {
+                    volumeTurns++
+                    actions.onVolume(steps)
+                }
                 true
             }
             .focusRequester(focusRequester)
             .focusable(),
     ) {
         val target = dragged
-        if (target == null) {
+        if (ad) {
+            AdPage(media, actions)
+        } else if (target == null) {
             Player(media, position, kind, if (lyricsOn) lyrics else null, actions)
             PageButtons(media, kind, actions)
         } else {
             SeekTarget(media, (target * media.durationMs).toLong())
         }
-        if (media.durationMs > 0) ProgressRing(target ?: played, media.seekable, dragged = target != null)
+        if (media.durationMs > 0 && !ad) ProgressRing(target ?: played, media.seekable, dragged = target != null)
+        // Some apps have a volume that cannot be changed from here.
+        if (showVolume && media.maxVolume > 0) VolumeArc(media.volume.toFloat() / media.maxVolume)
+    }
+}
+
+/** Without what goes to another video, which is not what is meant during an ad. */
+@Composable
+private fun BoxScope.AdPage(media: MediaState, actions: PlayerActions) {
+    Column(
+        modifier = Modifier.align(Alignment.Center),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.remote_ad), style = MaterialTheme.typography.title3)
+        if (media.ad == AdState.SKIPPABLE) {
+            Chip(
+                modifier = Modifier.width(150.dp),
+                onClick = actions.onSkipAd,
+                label = { Text(stringResource(R.string.remote_skip_ad), maxLines = 1) },
+                icon = { Icon(WearIcons.SkipNext, contentDescription = null) },
+                colors = ChipDefaults.primaryChipColors(),
+            )
+        } else {
+            Text(
+                stringResource(R.string.remote_ad_waiting),
+                modifier = Modifier.width(140.dp).height(AD_BUTTON_HEIGHT),
+                style = MaterialTheme.typography.caption1,
+                color = MaterialTheme.colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MediaButton(
+                media,
+                MediaAction.PLAY_PAUSE,
+                if (media.playing) WearIcons.Pause else Icons.Default.PlayArrow,
+                if (media.playing) R.string.remote_pause else R.string.remote_play,
+                38.dp,
+                actions,
+            )
+            Button(
+                onClick = actions.onWatch,
+                modifier = Modifier.size(38.dp),
+                colors = ButtonDefaults.secondaryButtonColors(),
+            ) {
+                Icon(
+                    WearIcons.Visibility,
+                    contentDescription = stringResource(R.string.remote_watch_video),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
@@ -173,8 +246,10 @@ private fun BoxScope.Player(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MediaButton(media, MediaAction.REWIND, WearIcons.FastRewind, R.string.remote_rewind, 32.dp, actions)
-                // Videos have no lyrics to turn back on.
-                if (lyrics == null && kind != ShortcutKind.YOUTUBE) {
+                // Videos have no lyrics to turn back on, but they can be seen.
+                if (kind == ShortcutKind.YOUTUBE) {
+                    PageButton(WearIcons.Visibility, R.string.remote_watch_video, Modifier, actions.onWatch)
+                } else if (lyrics == null) {
                     Text(
                         stringResource(R.string.remote_lyrics),
                         modifier = Modifier
@@ -359,3 +434,7 @@ internal class CrownSteps {
 }
 
 private val LYRICS_HEIGHT = 42.dp
+
+/** The one of a chip, so that nothing moves when the ad can be skipped. */
+private val AD_BUTTON_HEIGHT = 52.dp
+private const val VOLUME_SHOWN_MS = 1_500L

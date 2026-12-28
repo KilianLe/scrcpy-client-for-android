@@ -3,8 +3,10 @@ package com.scrcpy.remote.wear
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -213,12 +215,68 @@ private fun ActionChip(
 
 /** The rows of a search. On an artist's own page, the artist's row plays them instead of leading there. */
 @Composable
-internal fun WearResultsScreen(state: RemoteUiState.Results, onPick: (ResultItem) -> Unit, onHome: () -> Unit) {
+internal fun WearResultsScreen(
+    state: RemoteUiState.Results,
+    onPick: (ResultItem) -> Unit,
+    onHome: () -> Unit,
+    onYouTubeHome: () -> Unit,
+    onScreen: () -> Unit,
+) {
+    val suggested = state.items.any { it.result.kind == ResultKind.SUGGESTION }
     RemoteList(onHome) {
         item { ListTitle(state.title) }
         items(state.items) { item ->
-            ResultChip(item, plays = state.artistPage && item.result.kind == ResultKind.ARTIST) { onPick(item) }
+            if (item.result.kind == ResultKind.SUGGESTION) {
+                SuggestionCard(item) { onPick(item) }
+            } else {
+                ResultChip(item, plays = state.artistPage && item.result.kind == ResultKind.ARTIST) { onPick(item) }
+            }
         }
+        if (suggested) {
+            item {
+                ActionChip(stringResource(R.string.remote_youtube_home), Icons.Default.Home, onClick = onYouTubeHome)
+            }
+            item {
+                ActionChip(stringResource(R.string.remote_youtube_screen), WearIcons.PhoneAndroid, onClick = onScreen)
+            }
+        }
+    }
+}
+
+/** As in YouTube, a video is recognised by its picture first. */
+@Composable
+private fun SuggestionCard(item: ResultItem, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colors.surface)
+            .clickable(onClick = onClick),
+    ) {
+        if (item.picture != null) {
+            Image(
+                item.picture,
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                contentScale = ContentScale.Crop,
+            )
+        }
+        Text(
+            item.result.title,
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp),
+            style = MaterialTheme.typography.caption1,
+            color = MaterialTheme.colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            item.result.subtitle,
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.caption3,
+            color = MaterialTheme.colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -262,7 +320,7 @@ private fun ResultChip(item: ResultItem, plays: Boolean, onClick: () -> Unit) {
 @Composable
 private fun detailOf(result: RemoteResult): String {
     val kind = when (result.kind) {
-        ResultKind.VIDEO -> return result.subtitle
+        ResultKind.VIDEO, ResultKind.SUGGESTION -> return result.subtitle
         ResultKind.ARTIST -> R.string.remote_artist
         ResultKind.TRACK -> R.string.remote_track
         ResultKind.ALBUM -> R.string.remote_album

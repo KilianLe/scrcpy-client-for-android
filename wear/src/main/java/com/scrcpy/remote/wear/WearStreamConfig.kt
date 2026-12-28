@@ -7,6 +7,7 @@ import com.scrcpy.remote.scrcpy.CameraFacing
 import com.scrcpy.remote.scrcpy.CaptureOrientation
 import com.scrcpy.remote.scrcpy.ScrcpyOptions
 import com.scrcpy.remote.scrcpy.VideoCodec
+import com.scrcpy.remote.watch.PhoneScreen
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -185,11 +186,26 @@ data class WearStreamConfig(
 object WearMirrorDefaults {
     const val DEFAULT_ADB_PORT = 5555
 
-    /** A square of 320 dp, the narrowest screen phone apps are made for. */
-    const val APP_DISPLAY = "480x480/240"
+    /**
+     * As wide as phone apps get before they turn into tablet ones, so that whole videos show. Its
+     * bottom quarter, with YouTube's bar and its small player, is left out by [APP_CROP].
+     */
+    const val APP_DISPLAY = "720x960/213"
+    const val APP_CROP = "720:720:0:0"
 
-    /** Leaves out what only makes sense for the phone's own screen. */
-    fun forOwnDisplay(config: WearStreamConfig): WearStreamConfig = config.copy(
+    /**
+     * The top of a phone's screen, with the video of YouTube's page in its middle: it is 16:9 and
+     * comes under the status bar, about an eighth as high as the screen is wide. Null for a phone
+     * held sideways, whose video fills the screen.
+     */
+    fun videoCrop(screen: PhoneScreen): String? {
+        if (screen.width >= screen.height) return null
+        val height = minOf(screen.width * 4 / 5, screen.height) / 2 * 2
+        return "${screen.width}:$height:0:0"
+    }
+
+    /** Leaves out the choices that would show something else than what is framed for YouTube. */
+    fun forYouTube(config: WearStreamConfig): WearStreamConfig = config.copy(
         displayMode = WearDisplayMode.NATIVE,
         orientationLock = WearOrientationLock.AUTO,
         cropMode = WearCropMode.NONE,

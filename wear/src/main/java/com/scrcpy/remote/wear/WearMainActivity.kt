@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -81,6 +82,8 @@ import androidx.wear.compose.material.TimeText
 import com.scrcpy.remote.adb.AdbServiceKind
 import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.data.SavedDevice
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 internal sealed interface WearScreen {
     /** The voice remote, where the app opens. */
@@ -163,22 +166,30 @@ class WearMainActivity : ComponentActivity() {
                             viewModel = remoteViewModel,
                             dictateNow = pendingDictation,
                             onDictationStarted = { pendingDictation = false },
-                            onOpenScreen = { youTube ->
+                            onOpenScreen = { view ->
                                 val last = viewModel.loadLastDevice()
                                 if (last == null) {
                                     // The phone has to be paired and chosen once.
                                     screen = WearScreen.Home
-                                } else {
-                                    launchMirror(
-                                        host = last.host,
-                                        port = last.port,
-                                        deviceId = last.deviceId,
-                                        deviceName = last.deviceName,
-                                        streamConfig = streamConfig,
-                                        directCompanion = last.directCompanion,
-                                        wearNodeId = last.wearNodeId,
-                                        youTube = youTube,
-                                    )
+                                } else if (openingScreen?.isActive != true) {
+                                    openingScreen = lifecycleScope.launch {
+                                        val crop = when (view) {
+                                            MirrorView.PHONE -> null
+                                            MirrorView.SUGGESTIONS -> WearMirrorDefaults.APP_CROP
+                                            MirrorView.VIDEO -> remoteViewModel.videoCrop()
+                                        }
+                                        launchMirror(
+                                            host = last.host,
+                                            port = last.port,
+                                            deviceId = last.deviceId,
+                                            deviceName = last.deviceName,
+                                            streamConfig = streamConfig,
+                                            directCompanion = last.directCompanion,
+                                            wearNodeId = last.wearNodeId,
+                                            view = view,
+                                            crop = crop,
+                                        )
+                                    }
                                 }
                             },
                         )
@@ -372,6 +383,7 @@ class WearMainActivity : ComponentActivity() {
 
     private var pendingDeepLink by mutableStateOf<WearConnectRequest?>(null)
     private var pendingDictation by mutableStateOf(false)
+    private var openingScreen: Job? = null
     private var pendingScreen by mutableStateOf<WearScreen?>(null)
 
     /** What was tapped on a tile or a complication. */
@@ -382,6 +394,7 @@ class WearMainActivity : ComponentActivity() {
         // A tap on the tile starts afresh, whatever page the app was left on.
         if (dictate || media || shortcut != null) remoteViewModel.goHome()
         when {
+            intent.getBooleanExtra(EXTRA_VIDEO_PICKED, false) -> remoteViewModel.onVideoPicked()
             dictate -> pendingDictation = true
             media -> remoteViewModel.openMedia()
             shortcut != null -> remoteViewModel.openShortcut(shortcut)
@@ -415,7 +428,8 @@ class WearMainActivity : ComponentActivity() {
         wearNodeId: String? = null,
         phoneWidth: Int = 0,
         phoneHeight: Int = 0,
-        youTube: Boolean = false,
+        view: MirrorView = MirrorView.PHONE,
+        crop: String? = null,
     ) {
         viewModel.saveLastDevice(host, port, deviceId, deviceName, directCompanion, wearNodeId)
         startActivity(
@@ -430,7 +444,8 @@ class WearMainActivity : ComponentActivity() {
                 wearNodeId = wearNodeId,
                 phoneWidth = phoneWidth,
                 phoneHeight = phoneHeight,
-                youTube = youTube,
+                view = view,
+                crop = crop,
             ),
         )
     }
@@ -442,6 +457,9 @@ class WearMainActivity : ComponentActivity() {
 
         /** The id of a voice remote shortcut to open on the phone. */
         const val EXTRA_SHORTCUT = "shortcut"
+
+        /** From [WearMirrorActivity], when a video was started in the YouTube it showed. */
+        const val EXTRA_VIDEO_PICKED = "video_picked"
         const val EXTRA_OPEN_MIRRORING = "open_mirroring"
     }
 }

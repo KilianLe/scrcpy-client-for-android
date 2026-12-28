@@ -3,6 +3,7 @@ package com.scrcpy.remote.wear
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.WindowManager
@@ -61,7 +62,10 @@ import com.scrcpy.remote.session.MirrorUiState
 import com.scrcpy.remote.session.MirrorViewModel
 import com.scrcpy.remote.session.VideoFrameStats
 import com.scrcpy.remote.ui.ScrcpyMirrorView
+import com.scrcpy.remote.watch.RemoteCommand
+import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.StoredShortcuts
+import kotlinx.coroutines.delay
 
 class WearMirrorActivity : ComponentActivity() {
     private val viewModel: MirrorViewModel by viewModels()
@@ -77,20 +81,22 @@ class WearMirrorActivity : ComponentActivity() {
         val wearNodeId = intent.getStringExtra(EXTRA_WEAR_NODE_ID)?.takeIf { it.isNotBlank() }
         val phoneWidth = intent.getIntExtra(EXTRA_PHONE_WIDTH, 0)
         val phoneHeight = intent.getIntExtra(EXTRA_PHONE_HEIGHT, 0)
-        val youTube = intent.getBooleanExtra(EXTRA_YOUTUBE, false)
+        val view = MirrorView.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_VIEW) } ?: MirrorView.PHONE
+        val suggestions = view == MirrorView.SUGGESTIONS
+        val crop = intent.getStringExtra(EXTRA_CROP)
         val savedConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
             ?.let(::parseWearStreamConfig)
             ?: WearStreamConfig()
-        val streamConfig = if (youTube) WearMirrorDefaults.forOwnDisplay(savedConfig) else savedConfig
+        val streamConfig = if (view == MirrorView.PHONE) savedConfig else WearMirrorDefaults.forYouTube(savedConfig)
 
         if (host == null && wearNodeId == null) {
             finish()
             return
         }
 
-        // YouTube gets a square display of its own, which fills the watch without touching the phone's screen.
+        // To choose a video, YouTube gets a display of its own, which fills the watch without touching the phone's screen.
         val settings = WearMirrorDefaults.toMirrorSettings(streamConfig).let {
-            if (youTube) {
+            if (suggestions) {
                 it.copy(virtualDisplay = WearMirrorDefaults.APP_DISPLAY, startApp = StoredShortcuts.YOUTUBE_PACKAGE)
             } else {
                 it
@@ -98,8 +104,8 @@ class WearMirrorActivity : ComponentActivity() {
         }
         val options = WearMirrorDefaults.toScrcpyOptions(streamConfig, phoneWidth, phoneHeight).copy(
             newDisplay = settings.virtualDisplay,
-            keepDisplayContent = youTube,
-        )
+            keepDisplayContent = suggestions,
+        ).let { if (crop == null) it else it.copy(crop = crop) }
         val wmSize = streamConfig.displayMode.physicalResize
         var transportLabel by mutableStateOf(
             when {
@@ -129,7 +135,8 @@ class WearMirrorActivity : ComponentActivity() {
             videoBitRateKbps = streamConfig.bitRateKbps,
             videoCodecOptions = streamConfig.videoCodecOptions,
             // A video started here goes on playing on the phone once this screen is closed.
-            keepDisplayContent = youTube,
+            keepDisplayContent = suggestions,
+            crop = crop,
             customTransport = customTransport,
         )
 
@@ -142,6 +149,11 @@ class WearMirrorActivity : ComponentActivity() {
                 var precisionCursor by remember { mutableStateOf(false) }
                 var mirrorViewRef by remember { mutableStateOf<ScrcpyMirrorView?>(null) }
                 val focusRequester = remember { FocusRequester() }
+
+                val pick = remember { VideoPick() }
+                val crown = remember { CrownSteps() }
+                val connectedNow = state is MirrorUiState.Connected
+                if (suggestions) LaunchedEffect(connectedNow) { if (connectedNow) waitForVideo(pick) }
 
                 val adaptive = streamConfig.adaptiveBitrate
                 LaunchedEffect(showControls, adaptive) {
@@ -184,11 +196,17 @@ class WearMirrorActivity : ComponentActivity() {
                             val connected = state as? MirrorUiState.Connected ?: return@onRotaryScrollEvent false
                             if (zoomLevel > 1f) {
                                 mirrorViewRef?.panBy(0f, -event.verticalScrollPixels)
+                            } else if (view == MirrorView.VIDEO) {
+                                // There is nothing to scroll in a video.
+                                val steps = crown.add(event.verticalScrollPixels)
+                                val key = if (steps > 0) KeyEvent.KEYCODE_VOLUME_UP else KeyEvent.KEYCODE_VOLUME_DOWN
+                                repeat(kotlin.math.abs(steps)) { viewModel.sendKey(key) }
                             } else {
                                 val scrollV = (-event.verticalScrollPixels / 120f).coerceIn(-4f, 4f)
                                 viewModel.sendScroll(
                                     x = connected.videoWidth / 2,
-                                    y = connected.videoHeight / 2,
+                                    // Under the video, when YouTube shows one with others below it.
+                                    y = connected.videoHeight * (if (suggestions) 3 else 2) / 4,
                                     horizontal = 0f,
                                     vertical = scrollV,
                                     screenWidth = connected.videoWidth,
@@ -227,6 +245,7 @@ class WearMirrorActivity : ComponentActivity() {
                                     },
                                 )
                                 onTouch = { action, pointerId, x, y, pressure, w, h, rawX, rawY ->
+                                    pick.onTouch(action, x, y, w, SystemClock.elapsedRealtime())
                                     viewModel.sendTouch(action, pointerId, x, y, pressure, w, h, rawX, rawY)
                                 }
                                 onScroll = { x, y, hScroll, vScroll, w, h ->
@@ -322,23 +341,18 @@ class WearMirrorActivity : ComponentActivity() {
 
                         is MirrorUiState.Connected -> {
                             if (!showControls) {
-                                Button(
-                                    onClick = { showControls = true },
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = 6.dp)
-                                        .size(width = 44.dp, height = 24.dp),
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        backgroundColor = Color.Black.copy(alpha = 0.55f),
-                                        contentColor = Color.White,
-                                    ),
+                                Row(
+                                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Icon(
+                                    TopButton(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        stringResource(R.string.remote_back_to_remote),
+                                    ) { if (suggestions && pick.playing) finishWithVideo() else finish() }
+                                    TopButton(
                                         WearIcons.MoreHoriz,
-                                        contentDescription = "Controls",
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                        stringResource(R.string.remote_controls),
+                                    ) { showControls = true }
                                 }
                             } else {
                                 WearControlOverlay(
@@ -349,7 +363,15 @@ class WearMirrorActivity : ComponentActivity() {
                                     zoomLevel = zoomLevel,
                                     precisionCursor = precisionCursor,
                                     onBackKey = { viewModel.sendKey(KeyEvent.KEYCODE_BACK) },
-                                    onHomeKey = { viewModel.sendKey(KeyEvent.KEYCODE_HOME) },
+                                    onHomeKey = {
+                                        // YouTube's display has no launcher to open it again from.
+                                        if (suggestions) {
+                                            viewModel.launchApp(StoredShortcuts.YOUTUBE_PACKAGE)
+                                            showControls = false
+                                        } else {
+                                            viewModel.sendKey(KeyEvent.KEYCODE_HOME)
+                                        }
+                                    },
                                     onRecentsKey = { viewModel.sendKey(KeyEvent.KEYCODE_APP_SWITCH) },
                                     onPowerKey = { viewModel.sendKey(KeyEvent.KEYCODE_POWER) },
                                     onCycleZoom = {
@@ -374,6 +396,30 @@ class WearMirrorActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Follows what the phone plays until a video has been chosen here. */
+    private suspend fun waitForVideo(pick: VideoPick) {
+        val youTube = WearRemoteStore(this).shortcuts().firstOrNull { it.kind == ShortcutKind.YOUTUBE } ?: return
+        while (true) {
+            val outcome = WearRemoteClient.send(this, RemoteCommand.GetMedia(youTube.id))
+            // No answer says nothing about the video.
+            if (outcome is RemoteOutcome.Answered && pick.isPicked(outcome.reply.media, SystemClock.elapsedRealtime())) {
+                finishWithVideo()
+                return
+            }
+            delay(PICK_POLL_MS)
+        }
+    }
+
+    /** Hands the video over to the remote, which has the phone show it on its own screen. */
+    private fun finishWithVideo() {
+        startActivity(
+            Intent(this, WearMainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(WearMainActivity.EXTRA_VIDEO_PICKED, true),
+        )
+        finish()
     }
 
     private var adaptedIntent: Intent? = null
@@ -403,7 +449,8 @@ class WearMirrorActivity : ComponentActivity() {
             wearNodeId = wearNodeId,
             phoneWidth = intent.getIntExtra(EXTRA_PHONE_WIDTH, 0),
             phoneHeight = intent.getIntExtra(EXTRA_PHONE_HEIGHT, 0),
-            youTube = intent.getBooleanExtra(EXTRA_YOUTUBE, false),
+            view = MirrorView.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_VIEW) } ?: MirrorView.PHONE,
+            crop = intent.getStringExtra(EXTRA_CROP),
         )
         finish()
     }
@@ -447,9 +494,11 @@ class WearMirrorActivity : ComponentActivity() {
         private const val EXTRA_STREAM_CONFIG_JSON = "stream_config_json"
         private const val EXTRA_PHONE_WIDTH = "phone_width"
         private const val EXTRA_PHONE_HEIGHT = "phone_height"
-        private const val EXTRA_YOUTUBE = "youtube"
+        private const val EXTRA_VIEW = "view"
+        private const val EXTRA_CROP = "crop"
+        private const val PICK_POLL_MS = 1_200L
 
-        fun createIntent(
+        internal fun createIntent(
             context: Context,
             host: String,
             port: Int,
@@ -460,8 +509,9 @@ class WearMirrorActivity : ComponentActivity() {
             wearNodeId: String? = null,
             phoneWidth: Int = 0,
             phoneHeight: Int = 0,
-            /** Shows YouTube on a display of its own instead of the phone's screen. */
-            youTube: Boolean = false,
+            view: MirrorView = MirrorView.PHONE,
+            /** The only part to show, see [WearMirrorDefaults.videoCrop]. */
+            crop: String? = null,
         ): Intent = Intent(context, WearMirrorActivity::class.java).apply {
             putExtra(EXTRA_HOST, host)
             putExtra(EXTRA_PORT, port)
@@ -471,9 +521,25 @@ class WearMirrorActivity : ComponentActivity() {
             putExtra(EXTRA_DIRECT_COMPANION, directCompanion)
             putExtra(EXTRA_PHONE_WIDTH, phoneWidth)
             putExtra(EXTRA_PHONE_HEIGHT, phoneHeight)
-            putExtra(EXTRA_YOUTUBE, youTube)
+            putExtra(EXTRA_VIEW, view.name)
+            if (crop != null) putExtra(EXTRA_CROP, crop)
             if (wearNodeId != null) putExtra(EXTRA_WEAR_NODE_ID, wearNodeId)
         }
+    }
+}
+
+@Composable
+private fun TopButton(picture: ImageVector, label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.size(width = 38.dp, height = 26.dp),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            backgroundColor = Color.Black.copy(alpha = 0.55f),
+            contentColor = Color.White,
+        ),
+    ) {
+        Icon(picture, contentDescription = label, modifier = Modifier.size(16.dp))
     }
 }
 

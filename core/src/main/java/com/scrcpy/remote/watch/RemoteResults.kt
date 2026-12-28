@@ -12,12 +12,22 @@ import java.util.Locale
 
 private val deezerIdPattern = Regex("[1-9][0-9]{0,14}")
 private val videoIdPattern = Regex("[A-Za-z0-9_-]{11}")
+private val suggestionIdPattern = Regex("[0-9a-f]{16}")
 
-/** What a search can find: a YouTube video, or one of the four things Deezer has a link for. */
+/**
+ * What a list can hold: a YouTube video, one of the four things Deezer has a link for, or a video
+ * that YouTube itself suggests, which has no address, see [Suggestions].
+ */
 enum class ResultKind {
-    ARTIST, TRACK, ALBUM, PLAYLIST, VIDEO;
+    ARTIST, TRACK, ALBUM, PLAYLIST, VIDEO, SUGGESTION;
 
-    fun isValidId(id: String): Boolean = (if (this == VIDEO) videoIdPattern else deezerIdPattern).matches(id)
+    val isVideo: Boolean get() = this == VIDEO || this == SUGGESTION
+
+    fun isValidId(id: String): Boolean = when (this) {
+        VIDEO -> videoIdPattern
+        SUGGESTION -> suggestionIdPattern
+        else -> deezerIdPattern
+    }.matches(id)
 }
 
 /** One row of a search as the watch shows it. */
@@ -46,8 +56,10 @@ enum class DeezerMood(internal val path: String) {
     MELANCHOLY("playlist/1075547691"),
 }
 
-/** Addresses that open a result. Built here from a checked id, never received from the watch. */
+/** Addresses that open a result, except a suggestion, which has none. Built here from a checked id, never received from the watch. */
 object ResultLinks {
+    const val YOUTUBE_HOME = "https://www.youtube.com/"
+
     fun app(kind: ResultKind, id: String): String =
         if (kind == ResultKind.VIDEO) video(id) else deezerApp(pathOf(kind, id))
 

@@ -39,9 +39,21 @@ sealed interface RemoteCommand {
 
     /** Jumps to a [QueueItem]. */
     data class PlayQueueItem(val id: Long, val shortcut: String? = null) : RemoteCommand
+
+    /** Presses the button that ends the ad on the phone's screen. */
+    data class SkipAd(val shortcut: String? = null) : RemoteCommand
+
+    /** Asks for the videos of YouTube's own home page, or for the ones under the video being watched. */
+    data class GetSuggestions(val related: Boolean = false) : RemoteCommand
+
+    /** Asks for the size of the phone's screen. */
+    data object GetScreen : RemoteCommand
 }
 
 enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, FORWARD, REWIND }
+
+/** Whether an ad is on the phone's screen, and whether it can already be ended. */
+enum class AdState { NONE, PLAYING, SKIPPABLE }
 
 /** What is playing on the phone. [actions] only holds what the playing app says it supports. */
 data class MediaState(
@@ -60,10 +72,14 @@ data class MediaState(
     val seekable: Boolean = false,
     /** True when the app shares what plays next. */
     val hasQueue: Boolean = false,
+    val ad: AdState = AdState.NONE,
 )
 
 /** [id] is the playing app's own number for this place in its queue. */
 data class QueueItem(val id: Long, val title: String, val subtitle: String, val current: Boolean)
+
+/** In pixels, the way the phone is held now. */
+data class PhoneScreen(val width: Int, val height: Int)
 
 data class RemoteRequest(val requestId: String, val command: RemoteCommand)
 
@@ -106,6 +122,9 @@ enum class RemoteStatus {
     /** Answers to [RemoteCommand.GetQueue]. */
     QUEUE,
     NO_QUEUE,
+
+    /** Answer to [RemoteCommand.GetScreen]. */
+    SCREEN,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -128,6 +147,8 @@ data class RemoteReply(
     val lyrics: List<LyricLine> = emptyList(),
     /** Only with [RemoteStatus.QUEUE]. */
     val queue: List<QueueItem> = emptyList(),
+    /** Only with [RemoteStatus.SCREEN]. */
+    val screen: PhoneScreen? = null,
 )
 
 /**
@@ -150,6 +171,10 @@ object WatchRemoteProtocol {
 
     /** In Base64; twelve of them still fit in one reply. */
     const val MAX_PICTURE_LENGTH = 4_200
+
+    /** Suggestions are fewer, which leaves room for larger pictures. */
+    const val MAX_SUGGESTIONS = 8
+    const val MAX_SUGGESTION_PICTURE_LENGTH = 6_800
 
     /** In Base64. The Data Layer carries messages of up to 100 KB. */
     const val MAX_ICON_LENGTH = 60_000
@@ -176,6 +201,10 @@ object WatchRemoteProtocol {
     private const val SEEK_TO = "SEEK_TO"
     private const val GET_QUEUE = "GET_QUEUE"
     private const val PLAY_QUEUE_ITEM = "PLAY_QUEUE_ITEM"
+    private const val SKIP_AD = "SKIP_AD"
+    private const val GET_SUGGESTIONS = "GET_SUGGESTIONS"
+    private const val RELATED = "RELATED"
+    private const val GET_SCREEN = "GET_SCREEN"
 
     /** The media commands with something to say before the shortcut's id. */
     private val mediaWithValue = setOf(MEDIA, MEDIA_VOLUME, SEEK_TO, PLAY_QUEUE_ITEM)
@@ -185,6 +214,7 @@ object WatchRemoteProtocol {
     private val iconPattern = Regex("[A-Za-z0-9+/]+={0,2}")
     private val stepsPattern = Regex("-?[1-9][0-9]?")
     private val numberPattern = Regex("-?[0-9]{1,18}")
+    private val pixelsPattern = Regex("[1-9][0-9]{1,4}")
 
     fun isValidShortcutId(id: String): Boolean = shortcutIdPattern.matches(id)
 
@@ -213,6 +243,9 @@ object WatchRemoteProtocol {
             is RemoteCommand.GetLyrics -> GET_LYRICS to command.shortcut
             is RemoteCommand.GetQueue -> GET_QUEUE to command.shortcut
             is RemoteCommand.PlayQueueItem -> PLAY_QUEUE_ITEM to words(command.id, command.shortcut)
+            is RemoteCommand.SkipAd -> SKIP_AD to command.shortcut
+            is RemoteCommand.GetSuggestions -> GET_SUGGESTIONS to if (command.related) RELATED else null
+            RemoteCommand.GetScreen -> GET_SCREEN to null
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
@@ -234,8 +267,14 @@ object WatchRemoteProtocol {
             SEARCH_DEEZER -> validQuery(argument)?.let(RemoteCommand::SearchDeezer)
             OPEN_SHORTCUT -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::OpenShortcut)
             LIST_SHORTCUTS -> if (argument == null) RemoteCommand.ListShortcuts else null
+            GET_SUGGESTIONS -> when (argument) {
+                null -> RemoteCommand.GetSuggestions()
+                RELATED -> RemoteCommand.GetSuggestions(related = true)
+                else -> null
+            }
+            GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
-            GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM ->
+            GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD ->
                 parseMediaCommand(name, argument)
             OPEN_RESULT -> argument?.let(::parseOpenResult)
             ARTIST_PAGE -> argument?.takeIf(ResultKind.ARTIST::isValidId)?.let(RemoteCommand::ArtistPage)
@@ -258,6 +297,7 @@ object WatchRemoteProtocol {
             GET_MEDIA -> RemoteCommand.GetMedia(shortcut)
             GET_LYRICS -> RemoteCommand.GetLyrics(shortcut)
             GET_QUEUE -> RemoteCommand.GetQueue(shortcut)
+            SKIP_AD -> RemoteCommand.SkipAd(shortcut)
             MEDIA -> MediaAction.entries.firstOrNull { it.name == value }?.let { RemoteCommand.Media(it, shortcut) }
             MEDIA_VOLUME -> value.takeIf(stepsPattern::matches)?.toInt()
                 ?.takeIf { it in -MAX_VOLUME_STEPS..MAX_VOLUME_STEPS }
@@ -286,6 +326,7 @@ object WatchRemoteProtocol {
             RemoteStatus.QUEUE -> reply.queue.take(MAX_QUEUE_ITEMS).map {
                 "${it.id}\t${flag(it.current)}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}"
             }
+            RemoteStatus.SCREEN -> listOfNotNull(reply.screen?.let { "${it.width}\t${it.height}" })
             else -> emptyList()
         }
         return (listOf(VERSION, reply.requestId, reply.status.name) + rows)
@@ -324,6 +365,10 @@ object WatchRemoteProtocol {
                 if (rows.size > MAX_QUEUE_ITEMS) return null
                 RemoteReply(requestId, status, queue = rows.map { parseQueueItem(it) ?: return null })
             }
+            RemoteStatus.SCREEN -> {
+                val screen = rows.singleOrNull()?.let(::parseScreen) ?: return null
+                RemoteReply(requestId, status, screen = screen)
+            }
             else -> if (rows.isEmpty()) RemoteReply(requestId, status) else null
         }
     }
@@ -341,11 +386,12 @@ object WatchRemoteProtocol {
         media.shortcut,
         flag(media.seekable),
         flag(media.hasQueue),
+        media.ad.name,
     ).joinToString("\t")
 
     private fun parseMedia(row: String): MediaState? {
         val fields = row.split('\t')
-        if (fields.size != 12) return null
+        if (fields.size != 13) return null
         val texts = fields.take(3)
         if (texts.any { cleanMediaText(it) != it }) return null
         if (fields[9].isNotEmpty() && !isValidShortcutId(fields[9])) return null
@@ -364,6 +410,7 @@ object WatchRemoteProtocol {
             shortcut = fields[9],
             seekable = parseFlag(fields[10]) ?: return null,
             hasQueue = parseFlag(fields[11]) ?: return null,
+            ad = AdState.entries.firstOrNull { it.name == fields[12] } ?: return null,
         )
     }
 
@@ -374,6 +421,15 @@ object WatchRemoteProtocol {
         "0" -> false
         else -> null
     }
+
+    private fun parseScreen(row: String): PhoneScreen? {
+        val fields = row.split('\t')
+        if (fields.size != 2 || !fields.all(pixelsPattern::matches)) return null
+        return PhoneScreen(fields[0].toInt(), fields[1].toInt())
+    }
+
+    fun maxPictureLength(kind: ResultKind): Int =
+        if (kind == ResultKind.SUGGESTION) MAX_SUGGESTION_PICTURE_LENGTH else MAX_PICTURE_LENGTH
 
     private fun parseQueueItem(row: String): QueueItem? {
         val fields = row.split('\t')
@@ -398,7 +454,7 @@ object WatchRemoteProtocol {
         val kind = ResultKind.entries.firstOrNull { it.name == kindName } ?: return null
         if (!kind.isValidId(id) || title.isEmpty()) return null
         if (cleanMediaText(title) != title || cleanMediaText(subtitle) != subtitle) return null
-        if (picture.isNotEmpty() && (picture.length > MAX_PICTURE_LENGTH || !iconPattern.matches(picture))) return null
+        if (picture.isNotEmpty() && (picture.length > maxPictureLength(kind) || !iconPattern.matches(picture))) return null
         return RemoteResult(kind, id, title, subtitle, picture.ifEmpty { null })
     }
 

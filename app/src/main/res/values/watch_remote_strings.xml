@@ -30,4 +30,9 @@
     <string name="watch_remote_youtube_saved">Key saved</string>
     <string name="watch_remote_youtube_refused">YouTube refused the last search: the key is wrong, or today\'s searches are used up.</string>
     <string name="watch_remote_youtube_remove">Remove the key</string>
+    <string name="watch_remote_screen_title">Skip ads and choose suggestions</string>
+    <string name="watch_remote_screen_text">Lets the watch press YouTube\'s “Skip ad” button and list the videos YouTube suggests to you. In the accessibility settings, choose Watch remote. Android will warn that the service can see the screen: this app only looks at YouTube, only when the watch asks, and sends the titles and pictures to your watch and nowhere else. If the switch is greyed out, open App info for this app, then ⋮ and Allow restricted settings.</string>
+    <string name="watch_remote_failure_title">Suggestions not found</string>
+    <string name="watch_remote_failure_text">The last time, no video was recognised in YouTube. Copy this report to have it fixed: it describes the layout of the screen, with every letter and digit hidden.</string>
+    <string name="watch_remote_failure_copy">Copy the report</string>
 </resources>

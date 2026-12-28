@@ -10,6 +10,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
+import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.QueueItem
@@ -27,6 +28,9 @@ internal object MediaRemote {
     /** Apps announce their new state a moment after they obey. */
     private const val SETTLE_MS = 350L
 
+    /** Android only names it in its support library. */
+    private const val METADATA_KEY_ADVERTISEMENT = "android.media.metadata.ADVERTISEMENT"
+
     fun hasAccess(context: Context): Boolean =
         context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
 
@@ -34,9 +38,13 @@ internal object MediaRemote {
         if (!hasAccess(context)) return RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
         return try {
             val target = findController(context, shortcutOf(command))
+            if (command is RemoteCommand.SkipAd) {
+                YouTubeScreen.skipAd()
+                delay(SETTLE_MS)
+            }
             if (command is RemoteCommand.GetLyrics) return lyrics(requestId, target)
             if (command is RemoteCommand.GetQueue) return queue(requestId, target)
-            if (target != null && command !is RemoteCommand.GetMedia) {
+            if (target != null && command !is RemoteCommand.GetMedia && command !is RemoteCommand.SkipAd) {
                 when (command) {
                     is RemoteCommand.Media -> act(target, command.action)
                     is RemoteCommand.MediaVolume -> changeVolume(target, command.steps)
@@ -46,7 +54,7 @@ internal object MediaRemote {
                 }
                 delay(SETTLE_MS)
             }
-            val media = target?.let { describe(context, it) }
+            val media = if (target != null) describe(context, target) else adAlone(context, shortcutOf(command))
             if (media == null) {
                 RemoteReply(requestId, RemoteStatus.NO_MEDIA)
             } else {
@@ -65,6 +73,7 @@ internal object MediaRemote {
         is RemoteCommand.GetLyrics -> command.shortcut
         is RemoteCommand.GetQueue -> command.shortcut
         is RemoteCommand.PlayQueueItem -> command.shortcut
+        is RemoteCommand.SkipAd -> command.shortcut
         else -> null
     }
 
@@ -125,6 +134,8 @@ internal object MediaRemote {
     private fun act(controller: MediaController, action: MediaAction) {
         val state = controller.playbackState ?: return
         if (action !in supported(state)) return
+        // Meant for the ad, on a watch that did not know about it yet, it would leave the video.
+        if ((action == MediaAction.NEXT || action == MediaAction.PREVIOUS) && adOf(controller) != AdState.NONE) return
         val controls = controller.transportControls
         when (action) {
             MediaAction.PLAY_PAUSE -> if (isPlaying(state)) controls.pause() else controls.play()
@@ -185,7 +196,28 @@ internal object MediaRemote {
             shortcut = RemoteShortcutStore(context).load().firstOrNull { it.packageName == controller.packageName }?.id.orEmpty(),
             seekable = state.announces(PlaybackState.ACTION_SEEK_TO) && durationOf(controller) > 0,
             hasQueue = controller.queue.orEmpty().size > 1,
+            ad = adOf(controller),
         )
+    }
+
+    /** YouTube may count as playing nothing while an ad runs before the video. */
+    private fun adAlone(context: Context, shortcut: String?): MediaState? {
+        val youTube = RemoteShortcutStore(context).load()
+            .firstOrNull { it.packageName == StoredShortcuts.YOUTUBE_PACKAGE } ?: return null
+        if (shortcut != null && shortcut != youTube.id) return null
+        val ad = YouTubeScreen.ad().takeIf { it != AdState.NONE } ?: return null
+        return MediaState(
+            app = youTube.label, title = "", artist = "", playing = true, positionMs = 0, durationMs = 0,
+            volume = 0, maxVolume = 0, actions = emptySet(), shortcut = youTube.id, ad = ad,
+        )
+    }
+
+    /** What is on the screen knows best; without access to it, the app may still say so itself. */
+    private fun adOf(controller: MediaController): AdState {
+        if (controller.packageName != StoredShortcuts.YOUTUBE_PACKAGE) return AdState.NONE
+        val seen = YouTubeScreen.ad()
+        val told = controller.metadata?.getLong(METADATA_KEY_ADVERTISEMENT) ?: 0L
+        return if (seen == AdState.NONE && told != 0L) AdState.PLAYING else seen
     }
 
     private fun supported(state: PlaybackState): Set<MediaAction> {

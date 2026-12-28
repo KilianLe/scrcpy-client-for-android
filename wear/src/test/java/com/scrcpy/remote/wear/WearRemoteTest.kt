@@ -1,11 +1,14 @@
 package com.scrcpy.remote.wear
 
+import com.scrcpy.remote.session.MirrorViewModel
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.PhoneScreen
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -88,6 +91,38 @@ class WearRemoteTest {
         assertEquals("0:00", clock(-5))
         assertEquals("3:04", clock(184_900))
         assertEquals("1:02:07", clock(3_727_000))
+    }
+
+    @Test fun theVideoIsInTheMiddleOfTheTopOfTheScreen() {
+        assertEquals("1080:864:0:0", WearMirrorDefaults.videoCrop(PhoneScreen(1080, 2400)))
+        assertNull("held sideways", WearMirrorDefaults.videoCrop(PhoneScreen(2400, 1080)))
+    }
+
+    private fun video(title: String, playing: Boolean = true) = media(playing, 0, 60_000).copy(title = title)
+
+    private fun VideoPick.tap(now: Long) {
+        onTouch(MirrorViewModel.ACTION_DOWN, 300, 300, 720, now)
+        onTouch(MirrorViewModel.ACTION_UP, 305, 298, 720, now + 100)
+    }
+
+    @Test fun aVideoIsPickedByATap() {
+        val pick = VideoPick()
+        assertFalse(pick.isPicked(video("Avant"), 0))
+        pick.tap(1_000)
+        assertFalse("still the one before", pick.isPicked(video("Avant"), 1_500))
+        assertFalse("not started yet", pick.isPicked(video("Apr\u00E8s", playing = false), 2_000))
+        assertTrue(pick.isPicked(video("Apr\u00E8s"), 3_000))
+    }
+
+    @Test fun aPreviewThatPlaysByItselfIsNotPicked() {
+        val pick = VideoPick()
+        assertFalse(pick.isPicked(null, 0))
+        pick.onTouch(MirrorViewModel.ACTION_DOWN, 300, 600, 720, 1_000)
+        pick.onTouch(MirrorViewModel.ACTION_UP, 300, 200, 720, 1_300)
+        assertFalse(pick.isPicked(video("Aper\u00E7u"), 2_000))
+        pick.tap(20_000)
+        assertFalse(pick.isPicked(video("Aper\u00E7u"), 20_500))
+        assertTrue(pick.isPicked(video("Choisie"), 22_000))
     }
 
     @Test fun aCrashIsToldWithoutItsMessage() {
