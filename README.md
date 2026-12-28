@@ -4,7 +4,7 @@ An open-source Android client for low-latency screen mirroring, audio streaming,
 
 Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy) **5.2** server (built from the `third_party/scrcpy` submodule), Android `MediaCodec`, Jetpack Compose, and a hardened local `:libadb` transport stack (TLS 1.3 + BoringSSL-derived SPAKE2 pairing).
 
-- **Current version:** `3.9.2-montre9` (`versionCode` 98)
+- **Current version:** `3.9.2-montre10` (`versionCode` 99)
 - **Minimum Android version (controller):** Android 8.0 (API 26)
 - **Target / compile SDK:** Android 16 (API 36), 16 KB page-size aligned
 - **License:** [Apache-2.0](LICENSE)

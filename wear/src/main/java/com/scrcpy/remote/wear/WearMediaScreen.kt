@@ -208,42 +208,50 @@ private fun BoxScope.Player(
     actions: PlayerActions,
 ) {
     Column(
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         MovingTitle(media.title.ifEmpty { stringResource(R.string.remote_untitled) })
         Line(
             listOf(media.artist, media.app).filter { it.isNotEmpty() }.joinToString(" · "),
-            146.dp,
+            134.dp,
             MaterialTheme.typography.caption3,
             MaterialTheme.colors.primaryVariant,
         )
-        Spacer(Modifier.height(3.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MediaButton(media, MediaAction.PREVIOUS, WearIcons.SkipPrevious, R.string.remote_previous, 38.dp, actions)
-            MediaButton(
-                media,
-                MediaAction.PLAY_PAUSE,
-                if (media.playing) WearIcons.Pause else Icons.Default.PlayArrow,
-                if (media.playing) R.string.remote_pause else R.string.remote_play,
-                42.dp,
-                actions,
-            )
-            MediaButton(media, MediaAction.NEXT, WearIcons.SkipNext, R.string.remote_next, 38.dp, actions)
-        }
-        Spacer(Modifier.height(3.dp))
+    }
+    // Each row has its own place, so that the space is shared out over the whole height.
+    Row(
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 53.dp).height(44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        MediaButton(
+            media, MediaAction.PREVIOUS, WearIcons.SkipPrevious, R.string.remote_previous, BUTTON, actions,
+            pairedWith = MediaAction.NEXT,
+        )
+        MediaButton(
+            media,
+            MediaAction.PLAY_PAUSE,
+            if (media.playing) WearIcons.Pause else Icons.Default.PlayArrow,
+            if (media.playing) R.string.remote_pause else R.string.remote_play,
+            44.dp,
+            actions,
+        )
+        MediaButton(
+            media, MediaAction.NEXT, WearIcons.SkipNext, R.string.remote_next, BUTTON, actions,
+            pairedWith = MediaAction.PREVIOUS,
+        )
+    }
+    Box(Modifier.align(Alignment.TopCenter).padding(top = 97.dp)) {
         if (!lyrics.isNullOrEmpty()) {
             LyricsLines(lyrics, position, onClick = { actions.onLyrics(false) })
         } else {
             Row(
                 modifier = Modifier.height(LYRICS_HEIGHT),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                MediaButton(media, MediaAction.REWIND, WearIcons.FastRewind, R.string.remote_rewind, 32.dp, actions)
+                MediaButton(media, MediaAction.REWIND, WearIcons.FastRewind, R.string.remote_rewind, BUTTON, actions)
                 // Videos have no lyrics to turn back on, but they can be seen.
                 if (kind == ShortcutKind.YOUTUBE) {
                     PageButton(WearIcons.Visibility, R.string.remote_watch_video, Modifier, actions.onWatch)
@@ -257,14 +265,14 @@ private fun BoxScope.Player(
                             .clip(CircleShape)
                             .background(MaterialTheme.colors.surface)
                             .clickable { actions.onLyrics(true) }
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.caption3,
                         maxLines = 1,
                     )
                 } else {
                     Spacer(Modifier.width(12.dp))
                 }
-                MediaButton(media, MediaAction.FORWARD, WearIcons.FastForward, R.string.remote_forward, 32.dp, actions)
+                MediaButton(media, MediaAction.FORWARD, WearIcons.FastForward, R.string.remote_forward, BUTTON, actions)
             }
         }
     }
@@ -274,10 +282,10 @@ private fun BoxScope.Player(
 @Composable
 private fun BoxScope.PageButtons(media: MediaState, kind: ShortcutKind?, actions: PlayerActions) {
     Row(
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val raised = Modifier.offset(y = (-8).dp)
+        val raised = Modifier.offset(y = (-10).dp)
         if (kind == ShortcutKind.YOUTUBE || kind == ShortcutKind.DEEZER || kind == ShortcutKind.WEB) {
             PageButton(Icons.Default.Search, R.string.remote_search, raised, actions.onSearch)
         }
@@ -296,10 +304,10 @@ private fun BoxScope.PageButtons(media: MediaState, kind: ShortcutKind?, actions
 private fun PageButton(picture: ImageVector, @StringRes label: Int, modifier: Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = modifier.size(32.dp),
+        modifier = modifier.size(BUTTON),
         colors = ButtonDefaults.secondaryButtonColors(),
     ) {
-        Icon(picture, contentDescription = stringResource(label), modifier = Modifier.size(17.dp))
+        Icon(picture, contentDescription = stringResource(label), modifier = Modifier.size(BUTTON * 0.55f))
     }
 }
 
@@ -387,7 +395,7 @@ private fun Line(text: String, width: Dp, style: TextStyle, color: Color) {
 private fun MovingTitle(text: String) {
     Text(
         text,
-        modifier = Modifier.width(108.dp).basicMarquee(iterations = Int.MAX_VALUE),
+        modifier = Modifier.width(98.dp).basicMarquee(iterations = Int.MAX_VALUE),
         style = MaterialTheme.typography.button,
         color = MaterialTheme.colors.onBackground,
         textAlign = TextAlign.Center,
@@ -396,7 +404,10 @@ private fun MovingTitle(text: String) {
     )
 }
 
-/** Leaves its place empty when the playing app does not offer [action], so nothing else moves. */
+/**
+ * An [action] the playing app does not offer is not shown, unless the one it is [pairedWith] is: it
+ * is then dimmed, or the row would have a hole on one side.
+ */
 @Composable
 private fun MediaButton(
     media: MediaState,
@@ -405,13 +416,13 @@ private fun MediaButton(
     @StringRes label: Int,
     size: Dp,
     actions: PlayerActions,
+    pairedWith: MediaAction? = null,
 ) {
-    if (action !in media.actions) {
-        Spacer(Modifier.size(size))
-        return
-    }
+    val offered = action in media.actions
+    if (!offered && pairedWith !in media.actions) return
     Button(
         onClick = { actions.onAction(action) },
+        enabled = offered,
         modifier = Modifier.size(size),
         colors = if (action == MediaAction.PLAY_PAUSE) {
             ButtonDefaults.primaryButtonColors()
@@ -450,6 +461,9 @@ internal class CrownSteps {
 }
 
 private val LYRICS_HEIGHT = 42.dp
+
+/** All but the one that plays and pauses. */
+private val BUTTON = 34.dp
 
 /** The one of a chip, so that nothing moves when the ad can be skipped. */
 private val AD_BUTTON_HEIGHT = 52.dp

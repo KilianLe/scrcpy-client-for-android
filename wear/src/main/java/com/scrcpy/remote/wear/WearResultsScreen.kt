@@ -147,6 +147,17 @@ internal fun WearIdleScreen(
         }
         return
     }
+    AsDrawn { IdleChips(shortcut, problem, onSearch, onMoods, onOpen) }
+}
+
+@Composable
+private fun IdleChips(
+    shortcut: RemoteShortcut,
+    problem: RemoteMessage?,
+    onSearch: () -> Unit,
+    onMoods: () -> Unit,
+    onOpen: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),

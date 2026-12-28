@@ -251,28 +251,30 @@ private fun AppPage(
     val lyricsOn by viewModel.lyricsOn.collectAsState()
     val open = { if (shortcut != null) viewModel.openApp(shortcut) }
     when {
-        media is MediaView.Playing -> WearMediaScreen(
-            view = media,
-            kind = shortcut?.kind,
-            lyrics = lyrics,
-            lyricsOn = lyricsOn,
-            actions = PlayerActions(
-                onAction = viewModel::onMediaAction,
-                onVolume = viewModel::onVolume,
-                onSeek = viewModel::onSeek,
-                onLyrics = viewModel::onLyrics,
-                onSearch = dictate,
-                onQueue = viewModel::openQueue,
-                onMoods = viewModel::openMoods,
-                // What YouTube proposes after this video; its home page is one tap further.
-                onSuggestions = { viewModel.openSuggestions(VideoPage.RELATED) },
-                onWatch = { onOpenScreen(MirrorView.VIDEO) },
-                onChapters = viewModel::openChapters,
-                onSkipAd = viewModel::onSkipAd,
-                onOpen = open,
-                onHome = viewModel::goHome,
-            ),
-        )
+        media is MediaView.Playing -> AsDrawn {
+            WearMediaScreen(
+                view = media,
+                kind = shortcut?.kind,
+                lyrics = lyrics,
+                lyricsOn = lyricsOn,
+                actions = PlayerActions(
+                    onAction = viewModel::onMediaAction,
+                    onVolume = viewModel::onVolume,
+                    onSeek = viewModel::onSeek,
+                    onLyrics = viewModel::onLyrics,
+                    onSearch = dictate,
+                    onQueue = viewModel::openQueue,
+                    onMoods = viewModel::openMoods,
+                    // What YouTube proposes after this video; its home page is one tap further.
+                    onSuggestions = { viewModel.openSuggestions(VideoPage.RELATED) },
+                    onWatch = { onOpenScreen(MirrorView.VIDEO) },
+                    onChapters = viewModel::openChapters,
+                    onSkipAd = viewModel::onSkipAd,
+                    onOpen = open,
+                    onHome = viewModel::goHome,
+                ),
+            )
+        }
         media is MediaView.Unavailable && shortcut != null -> WearIdleScreen(
             shortcut = shortcut,
             // Nothing playing is the reason for this page, not a problem to report.
