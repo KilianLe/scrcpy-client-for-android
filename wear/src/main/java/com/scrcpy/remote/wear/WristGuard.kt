@@ -101,6 +101,6 @@ internal fun WristGuarded(guard: WristGuard, content: @Composable () -> Unit) {
 @Composable
 private fun LoweredCover() {
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        ClockText(height = 40.dp)
+        PixelClock(digitHeight = 56.dp)
     }
 }

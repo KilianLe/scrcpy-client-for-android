@@ -14,7 +14,6 @@ gradlew text eol=lf
 *.jar binary
 *.apk binary
 *.bin binary
-*.ttf binary
 *.png binary
 *.jpg binary
 *.zip binary

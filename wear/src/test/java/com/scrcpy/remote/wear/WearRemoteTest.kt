@@ -136,6 +136,13 @@ class WearRemoteTest {
         assertFalse(hanging.update(false, 1_301))
     }
 
+    @Test fun theClockAlwaysHasFourDigits() {
+        assertEquals(listOf(1, 0, 0, 9), clockDigits("10:09"))
+        assertEquals(listOf(0, 9, 4, 1), clockDigits("9:41"))
+        assertEquals(listOf(1, 0, 0, 9), clockDigits("\u0661\u0660:\u0660\u0669"))
+        assertEquals(listOf(0, 0, 0, 0), clockDigits(""))
+    }
+
     @Test fun aCrashIsToldWithoutItsMessage() {
         val text = LastCrash.describe(RuntimeException("outer", IllegalStateException("ma recherche")))
         assertTrue(text, text.startsWith("IllegalStateException\nWearRemoteTest."))

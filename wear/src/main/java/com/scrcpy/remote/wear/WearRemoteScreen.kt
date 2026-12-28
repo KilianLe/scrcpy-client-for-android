@@ -38,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -46,9 +45,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,7 +58,6 @@ import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
-import androidx.wear.compose.material.TimeTextDefaults
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteShortcut
@@ -331,22 +326,8 @@ private fun SpeakingClock(onDictate: () -> Unit) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        ClockText(CLOCK_TEXT_SIZE)
+        PixelClock(CLOCK_DIGIT_HEIGHT)
     }
-}
-
-/** The time, [height] high whatever the size chosen for the texts of the watch. */
-@Composable
-internal fun ClockText(height: Dp) {
-    Text(
-        text = TimeTextDefaults.timeSource(TimeTextDefaults.timeFormat()).currentTime,
-        color = Sand,
-        fontSize = with(LocalDensity.current) { height.toSp() },
-        fontFamily = ClockFont,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        softWrap = false,
-    )
 }
 
 @Composable
@@ -477,9 +458,5 @@ private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit) {
 private val RING_BUTTON_SIZE = 48.dp
 private val RING_MARGIN = 4.dp
 private val CLOCK_SIZE = 86.dp
-private val CLOCK_TEXT_SIZE = 28.dp
-private val Sand = Color(0xFFE6CFA3)
-
-/** Google Sans, with nothing but what writes the time. */
-private val ClockFont = FontFamily(Font(R.font.google_sans_digits_bold, FontWeight.Bold))
+private val CLOCK_DIGIT_HEIGHT = 32.dp
 private const val RESULT_DISPLAY_MS = 2_000L
