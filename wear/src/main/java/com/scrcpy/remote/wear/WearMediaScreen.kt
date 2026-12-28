@@ -107,7 +107,7 @@ internal fun WearMediaScreen(
         showVolume = false
     }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    if (showLyrics && media.playing) KeepScreenOn()
+    if (showLyrics && media.playing && LocalWristGuard.current?.mayKeepScreenOn != false) KeepScreenOn()
     Box(
         modifier = Modifier
             .fillMaxSize()

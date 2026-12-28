@@ -62,4 +62,5 @@
     <string name="remote_youtube_screen">Écran YouTube</string>
     <string name="remote_back_to_remote">Retour à la télécommande</string>
     <string name="remote_controls">Commandes</string>
+    <string name="remote_raise_wrist">Relevez le poignet</string>
 </resources>

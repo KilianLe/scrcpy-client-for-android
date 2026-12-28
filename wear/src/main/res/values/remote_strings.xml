@@ -62,4 +62,5 @@
     <string name="remote_youtube_screen">YouTube on screen</string>
     <string name="remote_back_to_remote">Back to the remote</string>
     <string name="remote_controls">Controls</string>
+    <string name="remote_raise_wrist">Raise your wrist</string>
 </resources>

@@ -125,6 +125,16 @@ class WearRemoteTest {
         assertTrue(pick.isPicked(video("Choisie"), 22_000))
     }
 
+    @Test fun aShortSwingOfTheArmBlocksNothing() {
+        val hanging = Lasting(600)
+        assertFalse(hanging.update(true, 0))
+        assertFalse(hanging.update(true, 500))
+        assertFalse(hanging.update(false, 550))
+        assertFalse(hanging.update(true, 700))
+        assertTrue(hanging.update(true, 1_300))
+        assertFalse(hanging.update(false, 1_301))
+    }
+
     @Test fun aCrashIsToldWithoutItsMessage() {
         val text = LastCrash.describe(RuntimeException("outer", IllegalStateException("ma recherche")))
         assertTrue(text, text.startsWith("IllegalStateException\nWearRemoteTest."))
