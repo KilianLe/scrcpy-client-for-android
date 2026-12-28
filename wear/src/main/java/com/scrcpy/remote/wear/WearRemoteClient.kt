@@ -1,6 +1,7 @@
 package com.scrcpy.remote.wear
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.MessageClient
@@ -35,8 +36,20 @@ internal object WearRemoteClient {
     /** The phone may look a song up, then wait to find out that Android refused to open it. */
     private const val REPLY_TIMEOUT_MS = 15_000L
 
+    /** Looked for again after a while, or as soon as it cannot be reached. */
+    private const val KNOWN_MS = 60_000L
+
+    @Volatile private var known: Pair<PairedPhoneNode, Long>? = null
+
+    /** Playback is asked for every few seconds, which is no reason to look for the phone each time. */
+    private suspend fun pairedPhone(context: Context): PairedPhoneNode? {
+        val now = SystemClock.elapsedRealtime()
+        known?.takeIf { (_, since) -> now - since < KNOWN_MS }?.let { return it.first }
+        return WearDataLayerTransport.findPairedPhone(context).also { phone -> known = phone?.let { it to now } }
+    }
+
     suspend fun send(context: Context, command: RemoteCommand): RemoteOutcome = withContext(Dispatchers.IO) {
-        val phone = WearDataLayerTransport.findPairedPhone(context) ?: return@withContext RemoteOutcome.Unreachable
+        val phone = pairedPhone(context) ?: return@withContext RemoteOutcome.Unreachable
         val request = RemoteRequest(newRequestId(), command)
         val answer = CompletableDeferred<RemoteReply>()
         val messages = Wearable.getMessageClient(context)
@@ -60,9 +73,11 @@ internal object WearRemoteClient {
                 )
             } catch (e: ExecutionException) {
                 Log.w(TAG, "The phone could not be reached", e)
+                known = null
                 return@withContext RemoteOutcome.Unreachable
             } catch (e: TimeoutException) {
                 Log.w(TAG, "The phone could not be reached in time", e)
+                known = null
                 return@withContext RemoteOutcome.Unreachable
             }
             withTimeoutOrNull(REPLY_TIMEOUT_MS) { answer.await() }
