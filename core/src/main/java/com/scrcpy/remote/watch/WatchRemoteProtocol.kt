@@ -85,6 +85,36 @@ sealed interface RemoteCommand {
 
     /** Writes [text] in Claude's app, where the user still has to send it. */
     data class AskClaude(val page: ClaudePage, val text: String) : RemoteCommand
+
+    /** Asks for the conversations of the apps the user chose. */
+    data object ListChats : RemoteCommand
+    data class GetChat(val id: String) : RemoteCommand
+
+    /** Asks for the picture of one message, small enough for the watch. */
+    data class ChatPicture(val id: String, val line: String) : RemoteCommand
+    data class ReplyToChat(val id: String, val text: String) : RemoteCommand
+
+    /** Puts a reaction on the message itself. [later]: as soon as the user unlocks the phone. */
+    data class React(val id: String, val line: String, val reaction: Reaction, val later: Boolean = false) : RemoteCommand
+
+    /**
+     * The user has seen the conversation: its notification can go. [read] also tells the app so, and
+     * with it the other people of the conversation.
+     */
+    data class ChatSeen(val id: String, val read: Boolean = false) : RemoteCommand
+
+    /** Shows the conversation in its own app, on the phone. */
+    data class OpenChat(val id: String) : RemoteCommand
+
+    /** Asks for the texts and the buttons on the phone's screen, if it shows Claude or an app of [ListChats]. */
+    data object ReadPage : RemoteCommand
+    data class ScrollPage(val down: Boolean) : RemoteCommand
+
+    /** Presses a [PageRow]. */
+    data class PressOnPage(val row: String) : RemoteCommand
+
+    /** Writes in the field of the page. Sending it is one more press, on the app's own button. */
+    data class WriteOnPage(val text: String) : RemoteCommand
 }
 
 /** Lists of videos in YouTube's app. [RELATED]: the ones under the video being watched. */
@@ -206,6 +236,27 @@ enum class RemoteStatus {
 
     /** Answer to [RemoteCommand.ListTickets]. The phone also sends it by itself when they change. */
     TICKETS,
+
+    /** Answers to [RemoteCommand.ListChats] and [RemoteCommand.GetChat]. The phone also sends the latter by itself. */
+    CHATS,
+    CHAT,
+
+    /** The user has not allowed this app to read messages, or has chosen no app. */
+    NO_MESSAGE_ACCESS,
+
+    /** The app that sent the message did not take the answer. */
+    NOT_SENT,
+
+    /** Answers to [RemoteCommand.React], besides [DONE] and [LOCKED]. */
+    NO_REACTION,
+    WAITING,
+
+    /** The user has not allowed this app to look at the phone's screen. */
+    NO_SCREEN_ACCESS,
+
+    /** Answers to [RemoteCommand.ReadPage] and to what acts on the page. */
+    PAGE,
+    NO_PAGE,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -238,6 +289,12 @@ data class RemoteReply(
     val relay: PhoneRelay? = null,
     /** Only with [RemoteStatus.TICKETS]. */
     val tickets: List<Ticket> = emptyList(),
+    /** Only with [RemoteStatus.CHATS]. */
+    val chats: List<Chat> = emptyList(),
+    /** Only with [RemoteStatus.CHAT]. */
+    val chat: Chat? = null,
+    /** Only with [RemoteStatus.PAGE]. */
+    val page: List<PageRow> = emptyList(),
 )
 
 /**
@@ -255,6 +312,10 @@ object WatchRemoteProtocol {
     /** What plays on the phone, kept up to date on the watch as an answer to [RemoteCommand.GetMedia]. */
     const val PATH_PLAYING = "/scrcpy/remote/playing"
 
+    /** A conversation with a new message in it, then one where only something else has changed. */
+    const val PATH_CHAT_NEW = "/scrcpy/remote/chat/new"
+    const val PATH_CHAT_CHANGED = "/scrcpy/remote/chat/changed"
+
     /** The request id of a message that answers no request. */
     const val NO_REQUEST = "0000000000000000"
 
@@ -262,6 +323,7 @@ object WatchRemoteProtocol {
 
     /** A request to Claude is longer than a search, and still fits in one message. */
     const val MAX_PROMPT_LENGTH = 1_000
+    const val MAX_MESSAGE_LENGTH = 600
     const val MAX_LABEL_LENGTH = 30
     const val MAX_MEDIA_TEXT_LENGTH = 100
     const val MAX_VOLUME_STEPS = 15
@@ -317,6 +379,21 @@ object WatchRemoteProtocol {
     private const val LIST_TICKETS = "LIST_TICKETS"
     private const val OPEN_CLAUDE = "OPEN_CLAUDE"
     private const val ASK_CLAUDE = "ASK_CLAUDE"
+    private const val LIST_CHATS = "LIST_CHATS"
+    private const val GET_CHAT = "GET_CHAT"
+    private const val CHAT_PICTURE = "CHAT_PICTURE"
+    private const val REPLY_TO_CHAT = "REPLY_TO_CHAT"
+    private const val REACT = "REACT"
+    private const val REACT_LATER = "REACT_LATER"
+    private const val CHAT_SEEN = "CHAT_SEEN"
+    private const val CHAT_READ = "CHAT_READ"
+    private const val OPEN_CHAT = "OPEN_CHAT"
+    private const val READ_PAGE = "READ_PAGE"
+    private const val SCROLL_PAGE = "SCROLL_PAGE"
+    private const val PRESS_ON_PAGE = "PRESS_ON_PAGE"
+    private const val WRITE_ON_PAGE = "WRITE_ON_PAGE"
+    private const val UP = "UP"
+    private const val DOWN = "DOWN"
 
     /** The media commands with something to say before the shortcut's id. */
     private val mediaWithValue = setOf(MEDIA, MEDIA_VOLUME, SEEK_TO, PLAY_QUEUE_ITEM)
@@ -337,6 +414,9 @@ object WatchRemoteProtocol {
 
     /** One line of printable text of at most [MAX_PROMPT_LENGTH] characters, or null if empty. */
     fun cleanPrompt(raw: String): String? = cleanLine(raw, MAX_PROMPT_LENGTH)
+
+    /** One message of a conversation, its line breaks turned into spaces, or null if empty. */
+    fun cleanMessage(raw: String): String? = cleanLine(raw, MAX_MESSAGE_LENGTH)
 
     fun cleanLabel(raw: String): String? = cleanLine(raw, MAX_LABEL_LENGTH)
 
@@ -377,6 +457,18 @@ object WatchRemoteProtocol {
             RemoteCommand.ListTickets -> LIST_TICKETS to null
             is RemoteCommand.OpenClaude -> OPEN_CLAUDE to command.page.name
             is RemoteCommand.AskClaude -> ASK_CLAUDE to "${command.page.name} ${command.text}"
+            RemoteCommand.ListChats -> LIST_CHATS to null
+            is RemoteCommand.GetChat -> GET_CHAT to command.id
+            is RemoteCommand.ChatPicture -> CHAT_PICTURE to "${command.id} ${command.line}"
+            is RemoteCommand.ReplyToChat -> REPLY_TO_CHAT to "${command.id} ${command.text}"
+            is RemoteCommand.React ->
+                (if (command.later) REACT_LATER else REACT) to "${command.id} ${command.line} ${command.reaction.name}"
+            is RemoteCommand.ChatSeen -> (if (command.read) CHAT_READ else CHAT_SEEN) to command.id
+            is RemoteCommand.OpenChat -> OPEN_CHAT to command.id
+            RemoteCommand.ReadPage -> READ_PAGE to null
+            is RemoteCommand.ScrollPage -> SCROLL_PAGE to if (command.down) DOWN else UP
+            is RemoteCommand.PressOnPage -> PRESS_ON_PAGE to command.row
+            is RemoteCommand.WriteOnPage -> WRITE_ON_PAGE to command.text
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
@@ -416,6 +508,21 @@ object WatchRemoteProtocol {
                 val text = argument.orEmpty().substringAfter(' ', "")
                 if (cleanPrompt(text) == text) RemoteCommand.AskClaude(page, text) else null
             }
+            LIST_CHATS -> if (argument == null) RemoteCommand.ListChats else null
+            GET_CHAT -> argument?.takeIf(Chats::isValidId)?.let(RemoteCommand::GetChat)
+            CHAT_SEEN, CHAT_READ ->
+                argument?.takeIf(Chats::isValidId)?.let { RemoteCommand.ChatSeen(it, read = name == CHAT_READ) }
+            OPEN_CHAT -> argument?.takeIf(Chats::isValidId)?.let(RemoteCommand::OpenChat)
+            CHAT_PICTURE, REACT, REACT_LATER -> argument?.let { parseOnMessage(name, it) }
+            REPLY_TO_CHAT -> argument?.let(::parseReplyToChat)
+            READ_PAGE -> if (argument == null) RemoteCommand.ReadPage else null
+            SCROLL_PAGE -> when (argument) {
+                UP -> RemoteCommand.ScrollPage(down = false)
+                DOWN -> RemoteCommand.ScrollPage(down = true)
+                else -> null
+            }
+            PRESS_ON_PAGE -> argument?.takeIf(Chats::isValidLineId)?.let(RemoteCommand::PressOnPage)
+            WRITE_ON_PAGE -> argument?.takeIf { cleanPrompt(it) == it }?.let(RemoteCommand::WriteOnPage)
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
             GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD, GET_CHAPTERS ->
                 parseMediaCommand(name, argument)
@@ -428,6 +535,21 @@ object WatchRemoteProtocol {
     }
 
     private fun claudePage(name: String?): ClaudePage? = ClaudePage.entries.firstOrNull { it.name == name }
+
+    private fun parseOnMessage(name: String, argument: String): RemoteCommand? {
+        val fields = argument.split(' ')
+        if (fields.size != if (name == CHAT_PICTURE) 2 else 3) return null
+        if (!Chats.isValidId(fields[0]) || !Chats.isValidLineId(fields[1])) return null
+        if (name == CHAT_PICTURE) return RemoteCommand.ChatPicture(fields[0], fields[1])
+        val reaction = Chats.reaction(fields[2]) ?: return null
+        return RemoteCommand.React(fields[0], fields[1], reaction, later = name == REACT_LATER)
+    }
+
+    private fun parseReplyToChat(argument: String): RemoteCommand? {
+        val id = argument.substringBefore(' ')
+        val text = argument.substringAfter(' ', "")
+        return if (Chats.isValidId(id) && cleanPrompt(text) == text) RemoteCommand.ReplyToChat(id, text) else null
+    }
 
     private fun words(value: Any, other: String?): String = if (other == null) "$value" else "$value $other"
 
@@ -488,6 +610,11 @@ object WatchRemoteProtocol {
                 "${it.id}\t${flag(it.current)}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}"
             }
             RemoteStatus.TICKETS -> reply.tickets.take(Tickets.MAX_TICKETS).map(Tickets::formatRow)
+            RemoteStatus.CHATS -> reply.chats.take(Chats.MAX_CHATS).mapNotNull(Chats::formatSummary)
+            RemoteStatus.CHAT -> reply.chat?.let { chat ->
+                listOf(Chats.formatHeader(chat)) + chat.lines.takeLast(Chats.MAX_LINES).map(Chats::formatLine)
+            }.orEmpty()
+            RemoteStatus.PAGE -> reply.page.takeLast(PhonePages.MAX_ROWS).map(PhonePages::format)
             RemoteStatus.SCREEN -> listOfNotNull(reply.screen?.let { "${it.width}\t${it.height}" })
             RemoteStatus.RELAY -> listOfNotNull(reply.relay?.let { "${flag(it.running)}\t${it.secret}" })
             RemoteStatus.LINK ->
@@ -541,6 +668,15 @@ object WatchRemoteProtocol {
             RemoteStatus.TICKETS -> {
                 if (rows.size > Tickets.MAX_TICKETS) return null
                 RemoteReply(requestId, status, tickets = rows.map { Tickets.parseRow(it) ?: return null })
+            }
+            RemoteStatus.CHATS -> {
+                if (rows.size > Chats.MAX_CHATS) return null
+                RemoteReply(requestId, status, chats = rows.map { Chats.parseSummary(it) ?: return null })
+            }
+            RemoteStatus.CHAT -> RemoteReply(requestId, status, chat = Chats.parseChat(rows) ?: return null)
+            RemoteStatus.PAGE -> {
+                if (rows.size > PhonePages.MAX_ROWS) return null
+                RemoteReply(requestId, status, page = rows.map { PhonePages.parse(it) ?: return null })
             }
             RemoteStatus.RELAY -> {
                 val relay = rows.singleOrNull()?.let(::parseRelay) ?: return null

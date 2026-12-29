@@ -58,6 +58,20 @@ class WatchRemoteProtocolTest {
             RemoteCommand.AskClaude(ClaudePage.CHAT, "Pourquoi le ciel est-il bleu ?"),
             RemoteCommand.AskClaude(ClaudePage.CODE, "\u00E9".repeat(WatchRemoteProtocol.MAX_PROMPT_LENGTH)),
             RemoteCommand.OpenResult(ResultKind.SUGGESTION, "0123456789abcdef"),
+            RemoteCommand.ListChats,
+            RemoteCommand.GetChat("0123456789abcdef"),
+            RemoteCommand.ChatPicture("0123456789abcdef", "0123abcd"),
+            RemoteCommand.ReplyToChat("0123456789abcdef", "J'arrive dans 5 min \uD83D\uDE09"),
+            RemoteCommand.React("0123456789abcdef", "0123abcd", Reaction.HEART),
+            RemoteCommand.React("0123456789abcdef", "0123abcd", Reaction.LIKE, later = true),
+            RemoteCommand.ChatSeen("0123456789abcdef"),
+            RemoteCommand.ChatSeen("0123456789abcdef", read = true),
+            RemoteCommand.OpenChat("0123456789abcdef"),
+            RemoteCommand.ReadPage,
+            RemoteCommand.ScrollPage(down = true),
+            RemoteCommand.ScrollPage(down = false),
+            RemoteCommand.PressOnPage("0123abcd"),
+            RemoteCommand.WriteOnPage("Continue, mais plus simplement"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
             val request = RemoteRequest(id, command)
@@ -71,6 +85,12 @@ class WatchRemoteProtocolTest {
         assertNull(decode("1\n$id\n"))
         assertNull(decode("1\n$id"))
         assertNull(decode("2\n$id\nLIST_SHORTCUTS"))
+        assertNull(decode("1\n$id\nREACT\n$id 0123abcd KISS"))
+        assertNull(decode("1\n$id\nREACT\n$id 0123abcd"))
+        assertNull(decode("1\n$id\nREPLY_TO_CHAT\n$id"))
+        assertNull(decode("1\n$id\nREPLY_TO_CHAT\nlea Coucou"))
+        assertNull(decode("1\n$id\nPRESS_ON_PAGE\nAutoriser"))
+        assertNull(decode("1\n$id\nSCROLL_PAGE\nLEFT"))
         assertNull(decode(""))
     }
 
