@@ -182,6 +182,7 @@ object MessageFinder {
     /** What Messenger adds for screen readers after some messages, longer than many of them. */
     private val hint = Regex(
         "[,.] ((appuye|touche)[zr] (deux fois|longuement|et maintenez|de mani\u00E8re)|double[- ]tap|tap (twice|and hold)).*$",
+        RegexOption.IGNORE_CASE,
     )
 
     /** Above the message an answer is about, which Messenger shows again there. */
@@ -208,6 +209,9 @@ object MessageFinder {
         if (at < 0) return false
         return !isInWord(seen, at - 1, at) && !isInWord(seen, at + wanted.length - 1, at + wanted.length)
     }
+
+    /** [label] without what Messenger adds for screen readers. */
+    fun withoutHint(label: String): String = label.replace(hint, "")
 
     /** "Léa a répondu à Tom". A message itself is read out after its sender and a comma. */
     fun isAnswerTitle(label: String): Boolean {
@@ -250,44 +254,5 @@ object ReactionWords {
         if (text.length > MAX_LENGTH) return null
         val plain = text.lowercase(Locale.ROOT).replace('\u2019', '\'')
         return words.filterValues { it.containsMatchIn(plain) }.keys.singleOrNull()
-    }
-}
-
-enum class PageRowKind { TEXT, BUTTON, FIELD }
-
-/** Something an app shows on the phone: a text, a button with its name, or a field to write in. */
-data class PageRow(val id: String, val kind: PageRowKind, val text: String)
-
-/** The texts and the buttons of an app's page, light enough for Bluetooth where a picture is not. */
-object PhonePages {
-    const val MAX_ROWS = 60
-
-    /** With accents in every letter, the message still stays below the limit of the Data Layer. */
-    private const val MAX_TOTAL = 15_000
-
-    /** Gives each row its id. The end is kept when there is too much: conversations grow at the bottom. */
-    fun rowsOf(shown: List<Pair<PageRowKind, String>>): List<PageRow> {
-        val seen = mutableMapOf<Pair<PageRowKind, String>, Int>()
-        val rows = shown.mapNotNull { (kind, raw) ->
-            val text = WatchRemoteProtocol.cleanMessage(raw).orEmpty()
-            if (text.isEmpty() && kind != PageRowKind.FIELD) return@mapNotNull null
-            val count = seen.merge(kind to text, 1, Int::plus)
-            PageRow(Chats.hash("$count\n$kind\n$text", 8), kind, text)
-        }
-        var total = 0
-        return rows.takeLastWhile { row -> (total + row.text.length <= MAX_TOTAL).also { total += row.text.length } }
-            .takeLast(MAX_ROWS)
-    }
-
-    internal fun format(row: PageRow): String = "${row.id}\t${row.kind.name}\t${row.text}"
-
-    internal fun parse(row: String): PageRow? {
-        val fields = row.split('\t')
-        if (fields.size != 3 || !Chats.isValidLineId(fields[0])) return null
-        val kind = PageRowKind.entries.firstOrNull { it.name == fields[1] } ?: return null
-        val text = fields[2]
-        if (WatchRemoteProtocol.cleanMessage(text).orEmpty() != text) return null
-        if (text.isEmpty() && kind != PageRowKind.FIELD) return null
-        return PageRow(fields[0], kind, text)
     }
 }

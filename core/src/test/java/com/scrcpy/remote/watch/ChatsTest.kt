@@ -173,11 +173,11 @@ class ChatsTest {
     @Test fun aPageSurvivesTheTrip() {
         val rows = PhonePages.rowsOf(
             listOf(
-                PageRowKind.TEXT to "Voici la\nréponse",
-                PageRowKind.BUTTON to "Autoriser",
-                PageRowKind.BUTTON to "Autoriser",
-                PageRowKind.TEXT to " ",
-                PageRowKind.FIELD to "",
+                ShownRow(PageRowKind.TEXT, "Voici la\nréponse", RowPlace.START, "Léa"),
+                ShownRow(PageRowKind.BUTTON, "Autoriser"),
+                ShownRow(PageRowKind.BUTTON, "Autoriser", RowPlace.WIDE),
+                ShownRow(PageRowKind.TEXT, " "),
+                ShownRow(PageRowKind.FIELD, ""),
             ),
         )
         assertEquals(listOf("Voici la réponse", "Autoriser", "Autoriser", ""), rows.map { it.text })
@@ -188,7 +188,7 @@ class ChatsTest {
 
     @Test fun theEndOfALongPageIsKept() {
         val text = "\u20AC".repeat(WatchRemoteProtocol.MAX_MESSAGE_LENGTH - 3)
-        val rows = PhonePages.rowsOf((100..199).map { PageRowKind.TEXT to "$it$text" })
+        val rows = PhonePages.rowsOf((100..199).map { ShownRow(PageRowKind.TEXT, "$it$text") })
         assertTrue(rows.last().text.startsWith("199"))
         assertTrue(rows.size in 10..PhonePages.MAX_ROWS)
         val sent = RemoteReply(WatchRemoteProtocol.NO_REQUEST, RemoteStatus.PAGE, page = rows)

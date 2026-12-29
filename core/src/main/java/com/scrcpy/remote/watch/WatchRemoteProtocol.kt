@@ -115,6 +115,15 @@ sealed interface RemoteCommand {
 
     /** Writes in the field of the page. Sending it is one more press, on the app's own button. */
     data class WriteOnPage(val text: String) : RemoteCommand
+
+    /**
+     * The conversation is not read on the watch any more. Its app leaves the phone's screen, or the
+     * messages to come would be taken for read, unless someone has touched it since.
+     */
+    data object ClosePage : RemoteCommand
+
+    /** Keeps the shapes of the page on the phone, without its texts, for the user to send them. */
+    data object ReportPage : RemoteCommand
 }
 
 /** Lists of videos in YouTube's app. [RELATED]: the ones under the video being watched. */
@@ -395,6 +404,8 @@ object WatchRemoteProtocol {
     private const val SCROLL_PAGE = "SCROLL_PAGE"
     private const val PRESS_ON_PAGE = "PRESS_ON_PAGE"
     private const val WRITE_ON_PAGE = "WRITE_ON_PAGE"
+    private const val CLOSE_PAGE = "CLOSE_PAGE"
+    private const val REPORT_PAGE = "REPORT_PAGE"
     private const val UP = "UP"
     private const val DOWN = "DOWN"
 
@@ -472,6 +483,8 @@ object WatchRemoteProtocol {
             is RemoteCommand.ScrollPage -> SCROLL_PAGE to if (command.down) DOWN else UP
             is RemoteCommand.PressOnPage -> PRESS_ON_PAGE to command.row
             is RemoteCommand.WriteOnPage -> WRITE_ON_PAGE to command.text
+            RemoteCommand.ClosePage -> CLOSE_PAGE to null
+            RemoteCommand.ReportPage -> REPORT_PAGE to null
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
@@ -526,6 +539,8 @@ object WatchRemoteProtocol {
             }
             PRESS_ON_PAGE -> argument?.takeIf(Chats::isValidLineId)?.let(RemoteCommand::PressOnPage)
             WRITE_ON_PAGE -> argument?.takeIf { cleanPrompt(it) == it }?.let(RemoteCommand::WriteOnPage)
+            CLOSE_PAGE -> if (argument == null) RemoteCommand.ClosePage else null
+            REPORT_PAGE -> if (argument == null) RemoteCommand.ReportPage else null
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
             GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD, GET_CHAPTERS ->
                 parseMediaCommand(name, argument)

@@ -37,6 +37,8 @@
     <string name="watch_remote_messages_twice">Pour ne pas être prévenu deux fois, désactivez ces mêmes applis dans l\'appli Pixel Watch : Notifications, puis Notifications des applis.</string>
     <string name="watch_remote_reaction_title">La réaction n\'a pas pu être mise</string>
     <string name="watch_remote_reaction_text">La dernière fois, le message ou les réactions n\'ont pas été trouvés dans Messenger. Copiez ce rapport pour le faire corriger : il décrit la disposition de l\'écran, avec les textes de vos messages masqués.</string>
+    <string name="watch_remote_page_title">La page signalée depuis la montre</string>
+    <string name="watch_remote_page_text">Copiez ce rapport pour que cette page s\'affiche mieux sur la montre : il décrit la disposition de l\'écran, avec les textes masqués.</string>
     <string name="watch_remote_screen_section">YouTube, réactions et Claude</string>
     <string name="watch_remote_screen_title">Agir dans YouTube, Messenger et Claude</string>
     <string name="watch_remote_screen_text">Permet à la montre d\'appuyer sur le bouton « Passer » des pubs YouTube, d\'afficher les vidéos que YouTube vous propose, d\'en garder pour plus tard et de les aimer, de mettre une réaction sur un message Messenger et d\'afficher le texte des pages de Claude sans Wi-Fi. Dans les réglages d\'accessibilité, choisissez Télécommande montre. Android prévient que le service peut voir l\'écran et agir dessus : cette appli ne regarde que YouTube, Claude et les applis ajoutées dans Messages, seulement quand la montre le demande, et n\'envoie ce qu\'elle lit qu\'à votre montre. Si le bouton est grisé, ouvrez Infos de l\'appli, puis ⋮ et Autoriser les paramètres restreints.</string>

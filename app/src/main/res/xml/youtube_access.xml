@@ -2,9 +2,10 @@
 <!-- Told of nothing but the windows of YouTube, of Claude and, once the user has chosen them, of the
      apps whose messages go to the watch; no text typed anywhere is ever reported to it.
      YouTube's pages carry no text at all, and so no titles, unless a service follows their content:
-     that is the only reason for typeWindowContentChanged, and what it tells is ignored. -->
+     that is the only reason for typeWindowContentChanged, and what it tells is ignored.
+     typeViewClicked tells that someone is using the app on the phone: the watch then leaves it open. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
     android:canPerformGestures="true"

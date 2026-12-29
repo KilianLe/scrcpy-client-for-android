@@ -37,6 +37,8 @@
     <string name="watch_remote_messages_twice">To avoid being told twice, turn these same apps off in the Pixel Watch app: Notifications, then App notifications.</string>
     <string name="watch_remote_reaction_title">The reaction could not be put</string>
     <string name="watch_remote_reaction_text">The last time, the message or the reactions were not found in Messenger. Copy this report to have it fixed: it describes the layout of the screen, with the texts of your messages hidden.</string>
+    <string name="watch_remote_page_title">The page you reported from the watch</string>
+    <string name="watch_remote_page_text">Copy this report to have the page shown better on the watch: it describes the layout of the screen, with its texts hidden.</string>
     <string name="watch_remote_screen_section">YouTube, reactions and Claude</string>
     <string name="watch_remote_screen_title">Act in YouTube, Messenger and Claude</string>
     <string name="watch_remote_screen_text">Lets the watch press YouTube\'s “Skip ad” button, list the videos YouTube suggests to you, keep them for later and like them, put a reaction on a Messenger message, and show the text of Claude\'s pages without Wi-Fi. In the accessibility settings, choose Watch remote. Android will warn that the service can see the screen and act on it: this app only looks at YouTube, Claude and the apps you added under Messages, only when the watch asks, and sends what it reads to your watch and nowhere else. If the switch is greyed out, open App info for this app, then ⋮ and Allow restricted settings.</string>

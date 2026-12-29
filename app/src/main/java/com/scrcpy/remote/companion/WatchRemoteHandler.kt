@@ -216,7 +216,8 @@ internal object WatchRemoteHandler {
             RemoteCommand.ListChats, is RemoteCommand.GetChat, is RemoteCommand.ChatPicture,
             is RemoteCommand.ReplyToChat, is RemoteCommand.React, is RemoteCommand.ChatSeen,
             RemoteCommand.ReadPage, is RemoteCommand.ScrollPage, is RemoteCommand.PressOnPage,
-            is RemoteCommand.WriteOnPage -> return ChatHandler.handle(context, request)
+            is RemoteCommand.WriteOnPage, RemoteCommand.ClosePage, RemoteCommand.ReportPage,
+            -> return ChatHandler.handle(context, request)
             is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude,
             is RemoteCommand.OpenChat, RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions,
             is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
@@ -365,6 +366,7 @@ internal object WatchRemoteHandler {
         if (!Settings.canDrawOverlays(context)) return askForTap(context, request)
         val result = CompletableDeferred<RemoteStatus>()
         pending[request.requestId] = result
+        YouTubeAccessService.current?.isTouched = false
         try {
             try {
                 context.startActivity(RemoteLaunchActivity.intent(context, request))

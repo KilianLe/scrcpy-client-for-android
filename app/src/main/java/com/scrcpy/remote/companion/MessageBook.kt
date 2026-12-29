@@ -112,6 +112,12 @@ internal object MessageBook {
 
     fun chat(id: String): Chat? = synchronized(book) { book[id]?.chat }
 
+    /** Those who wrote in the conversations of an app. */
+    fun names(packageName: String): Set<String> = synchronized(book) {
+        book.values.filter { it.packageName == packageName }.flatMap { known -> known.chat.lines.map { it.sender } + known.chat.title }
+            .filterTo(mutableSetOf()) { it.isNotEmpty() }
+    }
+
     fun picture(id: String, line: String): String? = synchronized(book) { book[id]?.pictures?.get(line) }
 
     fun packageOf(id: String): String? = synchronized(book) { book[id]?.packageName }

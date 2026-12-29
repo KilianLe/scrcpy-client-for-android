@@ -68,6 +68,8 @@ class WatchRemoteProtocolTest {
             RemoteCommand.ChatSeen("0123456789abcdef", read = true),
             RemoteCommand.OpenChat("0123456789abcdef"),
             RemoteCommand.ReadPage,
+            RemoteCommand.ClosePage,
+            RemoteCommand.ReportPage,
             RemoteCommand.ScrollPage(down = true),
             RemoteCommand.ScrollPage(down = false),
             RemoteCommand.PressOnPage("0123abcd"),

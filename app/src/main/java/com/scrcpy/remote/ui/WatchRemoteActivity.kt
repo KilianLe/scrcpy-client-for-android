@@ -75,6 +75,7 @@ import com.scrcpy.remote.companion.InstalledApp
 import com.scrcpy.remote.companion.MediaRemote
 import com.scrcpy.remote.companion.MessageAccessService
 import com.scrcpy.remote.companion.MessageBook
+import com.scrcpy.remote.companion.PhonePage
 import com.scrcpy.remote.companion.RelayLink
 import com.scrcpy.remote.companion.RemoteMediaAccessService
 import com.scrcpy.remote.companion.RemoteShortcutStore
@@ -100,6 +101,7 @@ class WatchRemoteActivity : ComponentActivity() {
     private var youTubeFailure by mutableStateOf<String?>(null)
     private var canReadMessages by mutableStateOf(false)
     private var reactionFailure by mutableStateOf<String?>(null)
+    private var pageReport by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,6 +117,7 @@ class WatchRemoteActivity : ComponentActivity() {
                     youTubeFailure = youTubeFailure,
                     canReadMessages = canReadMessages,
                     reactionFailure = reactionFailure,
+                    pageReport = pageReport,
                     onPermissionsChanged = ::readPermissions,
                     onBack = ::finish,
                 )
@@ -139,6 +142,7 @@ class WatchRemoteActivity : ComponentActivity() {
         canReadMessages = MessageAccessService.isAllowed(this)
         MessageAccessService.keepGoing(this)
         reactionFailure = ChatScreen.lastFailure
+        pageReport = PhonePage.lastReport
     }
 }
 
@@ -180,6 +184,7 @@ private fun WatchRemoteScreen(
     youTubeFailure: String?,
     canReadMessages: Boolean,
     reactionFailure: String?,
+    pageReport: String?,
     onPermissionsChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -295,6 +300,9 @@ private fun WatchRemoteScreen(
             }
             if (reactionFailure != null) {
                 item { FailureCard(R.string.watch_remote_reaction_title, R.string.watch_remote_reaction_text, reactionFailure) }
+            }
+            if (pageReport != null) {
+                item { FailureCard(R.string.watch_remote_page_title, R.string.watch_remote_page_text, pageReport) }
             }
             item { SectionTitle(stringResource(R.string.watch_remote_screen_section)) }
             item {

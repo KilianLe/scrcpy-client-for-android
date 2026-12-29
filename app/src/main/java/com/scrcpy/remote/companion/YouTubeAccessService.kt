@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.os.Build
+import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -20,8 +21,8 @@ import kotlin.coroutines.resume
 
 /**
  * Lets [YouTubeScreen], [ChatScreen] and [PhonePage] look at YouTube, at Claude and at the apps whose
- * messages the user wants on the watch, when the watch asks. It acts on nothing by itself: what
- * Android tells it is ignored, and the content of any other app is left alone.
+ * messages the user wants on the watch, when the watch asks. It acts on nothing by itself: of what
+ * Android tells it, only the touches are noticed, and the content of any other app is left alone.
  */
 class YouTubeAccessService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -41,7 +42,28 @@ class YouTubeAccessService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    /** Whether one of these apps was used on the phone itself since the watch last opened something. */
+    @Volatile
+    internal var isTouched = false
+
+    /** What is pressed until then is pressed for the watch. */
+    @Volatile
+    private var actingUntilMs = 0L
+
+    internal suspend fun <T> acting(action: suspend () -> T): T {
+        actingUntilMs = Long.MAX_VALUE
+        try {
+            return action()
+        } finally {
+            // Android tells about it a little later.
+            actingUntilMs = SystemClock.elapsedRealtime() + TOLD_LATER_MS
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val isClick = event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED
+        if (isClick && SystemClock.elapsedRealtime() > actingUntilMs) isTouched = true
+    }
 
     override fun onInterrupt() = Unit
 
@@ -113,6 +135,7 @@ class YouTubeAccessService : AccessibilityService() {
 
     companion object {
         private const val HOLD_MS = 700L
+        private const val TOLD_LATER_MS = 2_000L
 
         /** Null while the user has not turned the service on. */
         @Volatile

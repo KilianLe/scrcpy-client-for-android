@@ -46,9 +46,12 @@ internal object ChatHandler {
                 RemoteReply(id, status)
             }
             RemoteCommand.ReadPage -> PhonePage.read(context, id)
-            is RemoteCommand.ScrollPage -> PhonePage.scroll(context, id, command.down)
-            is RemoteCommand.PressOnPage -> PhonePage.press(context, id, command.row)
-            is RemoteCommand.WriteOnPage -> PhonePage.write(context, id, command.text)
+            is RemoteCommand.ScrollPage -> acting { PhonePage.scroll(context, id, command.down) }
+            is RemoteCommand.PressOnPage -> acting { PhonePage.press(context, id, command.row) }
+            is RemoteCommand.WriteOnPage -> acting { PhonePage.write(context, id, command.text) }
+            // Not in the middle of a reaction that is being put.
+            RemoteCommand.ClosePage -> screen.withLock { PhonePage.close(context, id) }
+            RemoteCommand.ReportPage -> PhonePage.report(context, id)
             else -> null
         }
     }
@@ -61,13 +64,18 @@ internal object ChatHandler {
         // Said at once, without turning the screen on for nothing: the watch then offers to wait.
         if (context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) return RemoteStatus.LOCKED
         return screen.withLock {
-            val status = ChatScreen.react(line, chat.lines, command.reaction, MessageBook.buttonsOf(command.id)) {
-                WatchRemoteHandler.open(context, request.copy(command = RemoteCommand.OpenChat(command.id)))
+            val status = acting {
+                ChatScreen.react(line, chat.lines, command.reaction, MessageBook.buttonsOf(command.id)) {
+                    WatchRemoteHandler.open(context, request.copy(command = RemoteCommand.OpenChat(command.id)))
+                }
             }
             if (status == RemoteStatus.DONE) MessageBook.reacted(context, command.id, command.line, command.reaction)
             status
         }
     }
+
+    private suspend fun <T> acting(action: suspend () -> T): T =
+        YouTubeAccessService.current?.acting(action) ?: action()
 
     private class Waiting(val request: RemoteRequest, val command: RemoteCommand.React, val untilMs: Long)
 
