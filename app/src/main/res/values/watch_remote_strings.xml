@@ -15,7 +15,7 @@
     <string name="watch_remote_notifications_title">Notifications</string>
     <string name="watch_remote_notifications_text">Used when Android refuses to open an app directly: you tap the notification instead.</string>
     <string name="watch_remote_shortcuts">Shortcuts on the watch</string>
-    <string name="watch_remote_shortcuts_text">Up to %1$d, shown around the microphone. The watch reads this list each time its app opens.</string>
+    <string name="watch_remote_shortcuts_text">Up to %1$d. The first ones are around the time on the watch, the others behind its More button. The watch reads this list each time its app opens.</string>
     <string name="watch_remote_add">Add an app</string>
     <string name="watch_remote_reset">Default list</string>
     <string name="watch_remote_cancel">Cancel</string>

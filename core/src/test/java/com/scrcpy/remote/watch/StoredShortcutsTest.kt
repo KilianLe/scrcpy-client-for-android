@@ -35,9 +35,12 @@ class StoredShortcutsTest {
     @Test fun anAppIsAddedOnceAndTheListIsLimited() {
         assertSame(defaults, StoredShortcuts.add(defaults, defaults[2]))
         val notes = StoredShortcut("app_1", ShortcutKind.APP, "Notes", "com.example.notes")
-        val full = StoredShortcuts.add(defaults, notes)
+        assertEquals(defaults + notes, StoredShortcuts.add(defaults, notes))
+        val full = (1..WatchRemoteProtocol.MAX_SHORTCUTS).fold(emptyList<StoredShortcut>()) { list, number ->
+            StoredShortcuts.add(list, notes.copy(id = "app_$number", packageName = "com.example.a$number"))
+        }
         assertEquals(WatchRemoteProtocol.MAX_SHORTCUTS, full.size)
-        assertSame(full, StoredShortcuts.add(full, notes.copy(id = "app_2", packageName = "com.example.other")))
+        assertSame(full, StoredShortcuts.add(full, notes.copy(id = "app_other", packageName = "com.example.other")))
         val single = listOf(notes)
         assertSame(single, StoredShortcuts.add(single, notes.copy(id = "app_2")))
     }

@@ -445,8 +445,11 @@ class WearMainActivity : ComponentActivity() {
         val tickets = intent.getBooleanExtra(EXTRA_TICKETS, false)
         val chat = intent.getStringExtra(EXTRA_CHAT)?.takeIf(Chats::isValidId)
         val messages = intent.component?.className == MESSAGES_ALIAS || intent.getBooleanExtra(EXTRA_MESSAGES, false)
+        val screen = intent.getBooleanExtra(EXTRA_SCREEN, false)
+        val more = intent.getBooleanExtra(EXTRA_MORE, false)
         // A tap on the tile starts afresh, whatever page the app was left on.
-        if (dictate || media || tickets || messages || chat != null || shortcut != null) remoteViewModel.goHome()
+        val afresh = listOf(dictate, media, tickets, messages, screen, more, chat != null, shortcut != null)
+        if (afresh.any { it }) remoteViewModel.goHome()
         when {
             intent.getBooleanExtra(EXTRA_VIDEO_PICKED, false) -> remoteViewModel.onVideoPicked()
             dictate -> pendingDictation = true
@@ -455,6 +458,8 @@ class WearMainActivity : ComponentActivity() {
             chat != null ->
                 remoteViewModel.openChat(chat, intent.getStringExtra(EXTRA_REACT), intent.getStringExtra(EXTRA_CHAT_TEXT))
             messages -> remoteViewModel.openChats()
+            screen -> remoteViewModel.openScreen()
+            more -> remoteViewModel.openMore()
             shortcut != null -> remoteViewModel.openShortcut(shortcut)
             intent.getBooleanExtra(EXTRA_OPEN_MIRRORING, false) -> {
                 pendingScreen = WearScreen.Home
@@ -521,6 +526,10 @@ class WearMainActivity : ComponentActivity() {
         const val EXTRA_MEDIA = "media"
         const val EXTRA_TICKETS = "tickets"
         const val EXTRA_MESSAGES = "messages"
+
+        /** The phone's screen, then the second menu. */
+        const val EXTRA_SCREEN = "screen"
+        const val EXTRA_MORE = "more"
 
         /** The id of a conversation, then of the message to react to in it, or an answer to send again. */
         const val EXTRA_CHAT = "chat"

@@ -105,7 +105,7 @@
         <item>Explain more simply</item>
     </string-array>
     <string name="remote_messages">Messages</string>
-    <string name="remote_unread">%1$s, unread: %2$d</string>
+    <string name="remote_more">More</string>
     <string name="remote_my_messages">My messages</string>
     <string name="remote_message_prompt">Your message</string>
     <string name="remote_chats_none">The messages your phone receives from now on will be here.</string>

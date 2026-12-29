@@ -24,6 +24,7 @@ class TicketListenerService : WearableListenerService() {
         } else if (reply.status == RemoteStatus.TICKETS) {
             TicketStore(this).save(reply.tickets)
             RemoteComplicationService.refresh(this)
+            RemoteTileService.refresh(this)
         }
     }
 
@@ -32,6 +33,9 @@ class TicketListenerService : WearableListenerService() {
             it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == WatchRemoteProtocol.PATH_PLAYING
         }?.dataItem?.data ?: return
         val reply = WatchRemoteProtocol.decodeReply(news) ?: return
-        if (PlayingStore(this).save(reply.media)) RemoteComplicationService.refresh(this)
+        if (PlayingStore(this).save(reply.media)) {
+            RemoteComplicationService.refresh(this)
+            RemoteTileService.refresh(this)
+        }
     }
 }

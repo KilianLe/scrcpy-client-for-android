@@ -5,7 +5,9 @@ import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.PhoneScreen
 import com.scrcpy.remote.watch.RemoteReply
+import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.RemoteStatus
+import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.Ticket
 import com.scrcpy.remote.watch.TicketCode
 import org.junit.Assert.assertEquals
@@ -202,15 +204,42 @@ class WearRemoteTest {
         assertFalse(text, "recherche" in text)
     }
 
-    @Test fun theTileKeepsTheMicrophoneInTheMiddle() {
-        assertEquals(
-            listOf(listOf("1", "2"), listOf("3", "mic", "4"), listOf("5", "6")),
-            aroundCenter(listOf("1", "2", "3", "4", "5", "6"), "mic"),
-        )
-        assertEquals(
-            listOf(listOf("1", "2"), listOf("3", "mic", null)),
-            aroundCenter(listOf("1", "2", "3"), "mic"),
-        )
-        assertEquals(listOf(listOf(null, "mic", null)), aroundCenter(emptyList(), "mic"))
+    private fun apps(count: Int) =
+        (1..count).map { RemoteShortcut("app_$it", if (it == 5) ShortcutKind.SNCF else ShortcutKind.APP, "App $it") }
+
+    @Test fun theRingHasSixPlacesAtMost() {
+        val small = Ring.of(apps(4), hasMessages = true, otherPlays = false)
+        assertEquals(apps(4).map { RingPlace.App(it) } + RingPlace.Messages + RingPlace.Screen, small.around)
+        assertEquals(emptyList<RingPlace>(), small.more)
+        val full = Ring.of(apps(5), hasMessages = true, otherPlays = true)
+        assertEquals(apps(4).map { RingPlace.App(it) } + RingPlace.Messages + RingPlace.More, full.around)
+        assertEquals(listOf(RingPlace.App(apps(5)[4]), RingPlace.Screen, RingPlace.Playing), full.more)
+        assertEquals(listOf(RingPlace.Screen), Ring.of(emptyList(), hasMessages = false, otherPlays = false).around)
     }
+
+    @Test fun moreTellsWhatIsNewBehindIt() {
+        val ring = Ring.of(apps(5), hasMessages = true, otherPlays = false)
+        val quiet = RingNews(playing = null, hasTicket = false, unread = false)
+        assertNull(ring.haloOf(RingPlace.More, quiet))
+        assertNull(ring.haloOf(RingPlace.Messages, quiet))
+        assertEquals(RemoteAccent.REMOTE, ring.haloOf(RingPlace.More, RingNews(null, hasTicket = true, unread = false)))
+        assertEquals(RemoteAccent.REMOTE, ring.haloOf(RingPlace.Messages, RingNews(null, hasTicket = false, unread = true)))
+    }
+
+    @Test fun theFirstPlaceIsAtTheTop() {
+        val (right, down) = Ring.offsetOf(0, 6, page = 200f)
+        assertEquals(0f, right, 0.01f)
+        assertEquals(-72f, down, 0.01f)
+    }
+
+    @Test fun theClockOfTheTileStaysInItsPlace() {
+        for (time in listOf("00:00", "10:08", "16:49", "23:59")) {
+            val places = digitPlaces(time, 32f)
+            assertEquals(clockDigits(time), places.map { it.digit })
+            assertEquals(listOf(false, true, true, false), places.map { it.dark })
+            // The tile leaves about twelve dp around the clock.
+            assertTrue(time, places.all { it.x > -12 && it.y > -12 && it.x + it.width < 73 && it.y + it.height < 73 })
+        }
+    }
+
 }

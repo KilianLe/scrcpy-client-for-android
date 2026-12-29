@@ -347,7 +347,7 @@ object WatchRemoteProtocol {
     const val MAX_ICON_LENGTH = 60_000
 
     /** The watch adds its own playback button, which makes seven around the microphone. */
-    const val MAX_SHORTCUTS = 6
+    const val MAX_SHORTCUTS = 12
 
     private const val VERSION = "1"
     private const val MAX_REQUEST_BYTES = 4096

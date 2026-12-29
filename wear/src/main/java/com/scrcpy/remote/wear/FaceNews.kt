@@ -56,6 +56,14 @@ internal sealed interface FaceNews {
     }
 }
 
+/** What plays on the phone, as far as the watch knows without asking. */
+internal fun playingNow(context: Context): MediaState? {
+    val store = PlayingStore(context)
+    val media = store.load()
+    val news = FaceNews.of(media, store.sinceMs(media), emptyList(), LocalDateTime.now())
+    return (news as? FaceNews.Playing)?.media?.takeIf { it.playing }
+}
+
 /** What played on the phone the last time it was heard of. */
 internal class PlayingStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("playing", Context.MODE_PRIVATE)

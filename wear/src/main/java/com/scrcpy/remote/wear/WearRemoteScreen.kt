@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -47,7 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.wear.compose.material.Button
@@ -68,9 +68,6 @@ import com.scrcpy.remote.watch.Tickets
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Voice remote: the time in the middle, tapped to speak, with the shortcuts and the phone's screen
@@ -170,21 +167,30 @@ private fun RemotePage(
 ) {
     val chats by viewModel.chats.collectAsState()
     when (state) {
-        RemoteUiState.Home -> {
+        RemoteUiState.Home, RemoteUiState.More -> {
             val tickets by viewModel.tickets.collectAsState()
             val hasMessages by viewModel.hasMessages.collectAsState()
-            RemoteRing(
-                shortcuts = shortcuts,
-                icons = icons,
-                playing = (media as? MediaView.Playing)?.media?.takeIf { it.playing },
+            val playing = (media as? MediaView.Playing)?.media?.takeIf { it.playing }
+            val ring = Ring.of(shortcuts, hasMessages, playing != null && shortcuts.none { it.id == playing.shortcut })
+            val news = RingNews(
+                playing = playing?.shortcut,
                 hasTicket = LocalDateTime.now().let { now -> tickets.any { Tickets.isToday(it, now) } },
-                unread = if (hasMessages) chats.values.any { it.unread > 0 } else null,
-                onDictate = dictate,
-                onMessages = viewModel::openChats,
-                onShortcut = { viewModel.openShortcut(it) },
-                onOpenMedia = { viewModel.openMedia() },
-                onOpenScreen = { onOpenScreen(MirrorView.PHONE) },
+                unread = chats.values.any { it.unread > 0 },
             )
+            val open: (RingPlace) -> Unit = { place ->
+                when (place) {
+                    is RingPlace.App -> viewModel.openShortcut(place.shortcut)
+                    RingPlace.Messages -> viewModel.openChats()
+                    RingPlace.Screen -> onOpenScreen(MirrorView.PHONE)
+                    RingPlace.Playing -> viewModel.openMedia()
+                    RingPlace.More -> viewModel.openMore()
+                }
+            }
+            if (state == RemoteUiState.Home) {
+                RemoteRing(ring, news, icons, dictate, open)
+            } else {
+                MoreMenu(ring, news, icons, open, onHome = viewModel::goHome)
+            }
         }
         is RemoteUiState.App -> AppPage(viewModel, state.shortcut, media, dictate, onOpenScreen)
         // Each list starts from its own top.
@@ -412,73 +418,89 @@ private fun CrashNote(crash: String, onClose: () -> Unit) {
     }
 }
 
+/** Drawn by [RemoteTileService] too: what changes here has to change there. */
 @Composable
 private fun RemoteRing(
-    shortcuts: List<RemoteShortcut>,
+    ring: Ring,
+    news: RingNews,
     icons: Map<String, ImageBitmap>,
-    playing: MediaState?,
-    /** For today. */
-    hasTicket: Boolean,
-    /** Whether a message waits to be read, or null when the phone gives none. */
-    unread: Boolean?,
     onDictate: () -> Unit,
-    onMessages: () -> Unit,
-    onShortcut: (RemoteShortcut) -> Unit,
-    onOpenMedia: () -> Unit,
-    onOpenScreen: () -> Unit,
+    onOpen: (RingPlace) -> Unit,
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        val radius = (min(maxWidth, maxHeight) - RING_BUTTON_SIZE) / 2 - RING_MARGIN
-        // An app that plays without being a shortcut is reached by a button of its own.
-        val otherPlays = playing != null && shortcuts.none { it.id == playing.shortcut }
-        val count = shortcuts.size + 1 + (if (unread != null) 1 else 0) + (if (otherPlays) 1 else 0)
-        shortcuts.forEachIndexed { index, shortcut ->
+        val page = min(maxWidth, maxHeight).value
+        ring.around.forEachIndexed { index, place ->
+            val (right, down) = Ring.offsetOf(index, ring.around.size, page)
             RingButton(
-                label = shortcut.label,
-                logo = icons[shortcut.id],
-                picture = pictureFor(shortcut.kind),
-                modifier = ringOffset(index, count, radius),
-                halo = when {
-                    shortcut.id == playing?.shortcut -> RemoteAccent.of(shortcut.kind).text
-                    hasTicket && shortcut.kind == ShortcutKind.SNCF -> RemoteAccent.REMOTE.text
-                    else -> null
-                },
-                onClick = { onShortcut(shortcut) },
-            )
-        }
-        RingButton(
-            label = stringResource(R.string.remote_screen),
-            logo = null,
-            picture = WearIcons.PhoneAndroid,
-            modifier = ringOffset(shortcuts.size, count, radius),
-            onClick = onOpenScreen,
-        )
-        if (unread != null) {
-            RingButton(
-                label = stringResource(R.string.remote_messages),
-                logo = null,
-                picture = WearIcons.Chat,
-                modifier = ringOffset(shortcuts.size + 1, count, radius),
-                halo = RemoteAccent.REMOTE.text.takeIf { unread },
-                onClick = onMessages,
-            )
-        }
-        if (otherPlays) {
-            RingButton(
-                label = stringResource(R.string.remote_media),
-                logo = null,
-                picture = WearIcons.MusicNote,
-                modifier = ringOffset(count - 1, count, radius),
-                halo = RemoteAccent.REMOTE.text,
-                onClick = onOpenMedia,
+                label = labelOf(place),
+                logo = (place as? RingPlace.App)?.let { icons[it.shortcut.id] },
+                picture = pictureFor(place),
+                modifier = Modifier.offset(x = right.dp, y = down.dp),
+                halo = ring.haloOf(place, news)?.text,
+                onClick = { onOpen(place) },
             )
         }
 
         SpeakingClock(onDictate)
     }
+}
+
+/** The places the ring has no room for. */
+@Composable
+private fun MoreMenu(
+    ring: Ring,
+    news: RingNews,
+    icons: Map<String, ImageBitmap>,
+    onOpen: (RingPlace) -> Unit,
+    onHome: () -> Unit,
+) {
+    RemoteList(onHome) {
+        item { ListTitle(stringResource(R.string.remote_more)) }
+        for (place in ring.more) {
+            item {
+                val logo = (place as? RingPlace.App)?.let { icons[it.shortcut.id] }
+                val picture = pictureFor(place)
+                Chip(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onOpen(place) },
+                    label = { Text(labelOf(place), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = {
+                        if (logo != null) {
+                            Image(logo, contentDescription = null, modifier = Modifier.size(32.dp).clip(CircleShape))
+                        } else if (picture != null) {
+                            Icon(picture, contentDescription = null)
+                        }
+                    },
+                    colors = if (ring.haloOf(place, news) == null) {
+                        ChipDefaults.secondaryChipColors()
+                    } else {
+                        ChipDefaults.primaryChipColors()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun labelOf(place: RingPlace): String = when (place) {
+    is RingPlace.App -> place.shortcut.label
+    RingPlace.Messages -> stringResource(R.string.remote_messages)
+    RingPlace.Screen -> stringResource(R.string.remote_screen)
+    RingPlace.Playing -> stringResource(R.string.remote_media)
+    RingPlace.More -> stringResource(R.string.remote_more)
+}
+
+@Composable
+private fun pictureFor(place: RingPlace): ImageVector? = when (place) {
+    is RingPlace.App -> pictureFor(place.shortcut.kind)
+    RingPlace.Messages -> ImageVector.vectorResource(R.drawable.ic_face_chat)
+    RingPlace.Screen -> WearIcons.PhoneAndroid
+    RingPlace.Playing -> WearIcons.MusicNote
+    RingPlace.More -> ImageVector.vectorResource(R.drawable.ic_remote_more)
 }
 
 /** The time, which is also the button to speak: nothing shows it, so that the page stays plain. */
@@ -523,12 +545,6 @@ private fun RingButton(
             Text(monogram(label), Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.button)
         }
     }
-}
-
-/** Places button [index] of [count] on the circle, the first one at the top, then clockwise. */
-private fun ringOffset(index: Int, count: Int, radius: Dp): Modifier {
-    val angle = 2 * PI * index / count - PI / 2
-    return Modifier.offset(x = radius * cos(angle).toFloat(), y = radius * sin(angle).toFloat())
 }
 
 /** Until the phone has sent the app's own icon. */
@@ -636,8 +652,7 @@ private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit, action: P
     }
 }
 
-private val RING_BUTTON_SIZE = 48.dp
-private val RING_MARGIN = 4.dp
+private val RING_BUTTON_SIZE = Ring.BUTTON.dp
 private val CLOCK_SIZE = 86.dp
 private val CLOCK_DIGIT_HEIGHT = 32.dp
 private const val RESULT_DISPLAY_MS = 2_000L

@@ -117,6 +117,9 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
 internal sealed interface RemoteUiState {
     data object Home : RemoteUiState
 
+    /** What has no place around the time. */
+    data object More : RemoteUiState
+
     /** An app's page: its controls while it plays, or else what it can do. Null is for whatever plays. */
     data class App(val shortcut: RemoteShortcut?) : RemoteUiState
 
@@ -643,6 +646,15 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         moveTo(RemoteUiState.Result(RemoteMessage.NO_DICTATION))
     }
 
+    fun openMore() {
+        keepPage()
+        moveTo(RemoteUiState.More)
+    }
+
+    fun openScreen() {
+        screenRequests.trySend(MirrorView.PHONE)
+    }
+
     /** For a shortcut chosen on the tile. */
     fun openShortcut(id: String) {
         val shortcut = _shortcuts.value.firstOrNull { it.id == id }
@@ -1120,10 +1132,3 @@ internal fun monogram(label: String): String {
         else -> first(words[0], 1) + first(words[1], 1)
     }
 }
-
-/** Rows of two, three and two with [center] in the middle; null keeps a place empty. */
-internal fun <T : Any> aroundCenter(items: List<T>, center: T): List<List<T?>> = listOf(
-    items.take(2),
-    listOf(items.getOrNull(2), center, items.getOrNull(3)),
-    items.drop(4).take(2),
-).filter { it.isNotEmpty() }

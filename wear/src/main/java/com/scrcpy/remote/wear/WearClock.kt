@@ -1,5 +1,7 @@
 package com.scrcpy.remote.wear
 
+import android.graphics.Bitmap
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -9,14 +11,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.wear.compose.material.TimeTextDefaults
+import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
+import android.graphics.Canvas as BitmapCanvas
 
 /**
  * The hours above the minutes, in thick digits that overlap, as on Pixel watch faces. Meant for a
@@ -47,6 +54,55 @@ private fun DrawScope.drawDigit(digit: Digit, at: Offset, ratio: Float, color: C
     drawPath(digit.path, color)
 }
 
+/** Where a picture of a digit goes in the clock, from its top left corner. All in the unit asked for. */
+internal class DigitPlace(val digit: Int, val dark: Boolean, val x: Float, val y: Float, val width: Float, val height: Float)
+
+/** The width and the height of [PixelClock]. */
+internal fun clockSize(digitHeight: Float): Float = digitHeight * (2 - OVERLAP)
+
+/** [PixelClock] for a tile, which cannot draw: its [digitPicture]s, each one over those before it. */
+internal fun digitPlaces(time: String, digitHeight: Float): List<DigitPlace> {
+    val ratio = digitHeight / DIGIT_HEIGHT
+    return clockDigits(time).chunked(2).flatMapIndexed { row, (left, right) ->
+        val step = DIGITS[left].width - OVERLAP * DIGIT_HEIGHT
+        val start = clockSize(digitHeight) / 2 - (step + DIGITS[right].width) * ratio / 2
+        val top = row * (1 - OVERLAP) * digitHeight
+        fun place(digit: Int, dark: Boolean, x: Float) = DigitPlace(
+            digit,
+            dark,
+            x = x - PICTURE_MARGIN * ratio,
+            y = top - PICTURE_MARGIN * ratio,
+            width = (DIGITS[digit].width + 2 * PICTURE_MARGIN) * ratio,
+            height = (DIGIT_HEIGHT + 2 * PICTURE_MARGIN) * ratio,
+        )
+        listOf(place(left, row == 1, start), place(right, row == 0, start + step * ratio))
+    }
+}
+
+/** A PNG of [digit] with its black outline. */
+internal fun digitPicture(digit: Int, dark: Boolean, heightPx: Int): ByteArray {
+    val shape = DIGITS[digit]
+    val ratio = heightPx / (DIGIT_HEIGHT + 2 * PICTURE_MARGIN)
+    val widthPx = ((shape.width + 2 * PICTURE_MARGIN) * ratio).roundToInt()
+    val picture = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+    val canvas = BitmapCanvas(picture)
+    canvas.scale(ratio, ratio)
+    canvas.translate(PICTURE_MARGIN, PICTURE_MARGIN + shape.top)
+    val path = shape.path.asAndroidPath()
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = OUTLINE
+    paint.strokeJoin = Paint.Join.ROUND
+    paint.color = Color.Black.toArgb()
+    canvas.drawPath(path, paint)
+    paint.style = Paint.Style.FILL
+    paint.color = (if (dark) DarkSand else Sand).toArgb()
+    canvas.drawPath(path, paint)
+    val png = ByteArrayOutputStream()
+    picture.compress(Bitmap.CompressFormat.PNG, 100, png)
+    return png.toByteArray()
+}
+
 /** The four digits of [time], which has only three before ten when it is written on 12 hours. */
 internal fun clockDigits(time: String): List<Int> {
     val digits = time.filter { it.isDigit() }.map { it.digitToInt() }.takeLast(4)
@@ -67,6 +123,9 @@ private const val OVERLAP = 0.1f
 /** Of the zero, in the unit of the outlines below, as [OUTLINE] whose outer half shows. */
 private const val DIGIT_HEIGHT = 1480f
 private const val OUTLINE = 190f
+
+/** Leaves room for the outline, and for the six, which is taller than the others. */
+private const val PICTURE_MARGIN = 140f
 
 /** Google Sans Flex at its thickest (wght 1000, wdth 112, opsz 144), under the SIL OFL 1.1. */
 private val DIGITS = listOf(

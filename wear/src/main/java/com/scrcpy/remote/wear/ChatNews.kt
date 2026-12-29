@@ -34,8 +34,8 @@ internal object ChatBook {
     @Volatile
     var shown: String? = null
 
-    /** The conversations with something to read. */
-    val unread: Int get() = _chats.value.values.count { it.unread > 0 }
+    /** Whether a message waits to be read. */
+    val unread: Boolean get() = _chats.value.values.any { it.unread > 0 }
 
     fun save(chat: Chat) {
         if (chat.lines.isNotEmpty()) _chats.update { it + (chat.id to chat) }
