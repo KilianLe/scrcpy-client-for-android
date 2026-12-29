@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
 import com.scrcpy.remote.watch.ClaudePage
+import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.PhoneRelay
 import com.scrcpy.remote.watch.PhoneScreen
 import com.scrcpy.remote.watch.RemoteCommand
@@ -50,12 +51,14 @@ internal object RemoteIntents {
             // Deezer's app has no link for a search: this is only for when its catalogue is out of reach.
             is RemoteCommand.SearchDeezer -> listOf(launcher(context, StoredShortcuts.DEEZER_PACKAGE))
             is RemoteCommand.OpenResult -> {
-                val url = ResultLinks.app(command.kind, command.id)
                 when (command.kind) {
-                    ResultKind.VIDEO -> listOf(view(url, StoredShortcuts.YOUTUBE_PACKAGE), view(url, null))
+                    ResultKind.VIDEO -> ResultLinks.video(command.id, LastVideo.startOf(command.id))
+                        .let { listOf(view(it, StoredShortcuts.YOUTUBE_PACKAGE), view(it, null)) }
                     // Back to the list it was read from.
                     ResultKind.SUGGESTION -> listOf(launcher(context, StoredShortcuts.YOUTUBE_PACKAGE))
-                    else -> deezer(context, url, ResultLinks.web(command.kind, command.id))
+                    else -> deezer(
+                        context, ResultLinks.app(command.kind, command.id), ResultLinks.web(command.kind, command.id),
+                    )
                 }
             }
             is RemoteCommand.GetSuggestions -> listOf(
@@ -154,6 +157,9 @@ internal object WatchRemoteHandler {
     /** With the time to open YouTube, less than the watch waits for an answer. */
     private const val PLAY_TIMEOUT_MS = 10_000L
 
+    /** Leaves the time to open the video, then to see it start. */
+    private const val FIND_TIMEOUT_MS = 4_000L
+
     /** Buttons may be looked for on two pages, then in YouTube's lists. */
     private const val BUTTON_TIMEOUT_MS = 12_000L
 
@@ -226,7 +232,11 @@ internal object WatchRemoteHandler {
             val status = withTimeoutOrNull(PLAY_TIMEOUT_MS) { playSuggestion(context, request, command.id) }
             return RemoteReply(request.requestId, status ?: RemoteStatus.ERROR)
         }
-        if (command is RemoteCommand.OpenResult && command.kind == ResultKind.VIDEO) SearchCatalogue.lastVideoId = command.id
+        if (command is RemoteCommand.OpenResult && command.kind == ResultKind.VIDEO) {
+            SearchCatalogue.lastVideoId = command.id
+            // Chosen in a list, it starts from the beginning.
+            LastVideo.forgetStart()
+        }
         search(context, command)?.let { return resultsReply(request, it) }
         return RemoteReply(request.requestId, open(context, request))
     }
@@ -274,10 +284,29 @@ internal object WatchRemoteHandler {
     /** YouTube only plays on a screen that is on: it is shown as it was left, then started. */
     private suspend fun resume(context: Context, request: RemoteRequest, command: RemoteCommand.Media): RemoteReply {
         val shortcut = MediaRemote.youTubeShortcut(context) ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
+        val left = if (MediaRemote.hasYouTubeVideo(context)) null else LastVideo.load(context)
+        if (left != null) return openAgain(context, request, left, shortcut)
         val opened = open(context, request.copy(command = RemoteCommand.OpenShortcut(shortcut)))
         if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
         MediaRemote.startYouTube(context)
         return MediaRemote.handle(context, request.requestId, RemoteCommand.GetMedia(command.shortcut))
+    }
+
+    /** YouTube has closed the video, and never told its address: its title finds it again. */
+    private suspend fun openAgain(context: Context, request: RemoteRequest, left: MediaState, shortcut: String): RemoteReply {
+        val store = RemoteShortcutStore(context)
+        val video = RemoteResult(ResultKind.VIDEO, "", left.title, left.artist)
+        val id = store.youTubeKey?.let { key -> withTimeoutOrNull(FIND_TIMEOUT_MS) { SearchCatalogue.videoCalled(video, key, store) } }
+        if (id == null) {
+            val query = WatchRemoteProtocol.cleanQuery(left.title) ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
+            return RemoteReply(request.requestId, open(context, request.copy(command = RemoteCommand.OpenYouTubeSearch(query))))
+        }
+        SearchCatalogue.lastVideoId = id
+        LastVideo.startAt(id, left.positionMs)
+        val opened = open(context, request.copy(command = RemoteCommand.OpenResult(ResultKind.VIDEO, id)))
+        if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
+        MediaRemote.awaitYouTube(context)
+        return MediaRemote.handle(context, request.requestId, RemoteCommand.GetMedia(shortcut))
     }
 
     private suspend fun playSuggestion(context: Context, request: RemoteRequest, id: String): RemoteStatus {

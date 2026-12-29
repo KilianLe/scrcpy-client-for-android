@@ -63,11 +63,13 @@ internal object MediaRemote {
                 }
                 delay(SETTLE_MS)
             }
-            val media = if (target != null) describe(context, target) else adAlone(context, shortcutOf(command))
-            if (media == null) {
+            val media = if (target != null) shown(context, target) else adAlone(context, shortcutOf(command))
+            if (media != null) return RemoteReply(requestId, RemoteStatus.MEDIA, media = media)
+            val last = shortcutOf(command)?.takeIf { it == youTubeShortcut(context) }?.let { LastVideo.load(context) }
+            if (last == null) {
                 RemoteReply(requestId, RemoteStatus.NO_MEDIA)
             } else {
-                RemoteReply(requestId, RemoteStatus.MEDIA, media = media)
+                RemoteReply(requestId, RemoteStatus.LAST_VIDEO, media = last)
             }
         } catch (_: SecurityException) {
             RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)
@@ -77,10 +79,32 @@ internal object MediaRemote {
     fun forFace(context: Context): MediaState? {
         if (!hasAccess(context)) return null
         return try {
-            findController(context, null)?.let { describe(context, it) }?.forFace()
+            findController(context, null)?.let { shown(context, it) }?.forFace()
         } catch (e: SecurityException) {
             Log.w(TAG, "What plays cannot be read", e)
             null
+        }
+    }
+
+    /** Whether YouTube itself still has a video to go on with. Also remembers which one, for later. */
+    fun hasYouTubeVideo(context: Context): Boolean {
+        if (!hasAccess(context)) return false
+        val shortcut = youTubeShortcut(context) ?: return false
+        return try {
+            findController(context, shortcut)?.let { shown(context, it) } != null
+        } catch (e: SecurityException) {
+            Log.w(TAG, "YouTube's video cannot be read", e)
+            false
+        }
+    }
+
+    /** YouTube starts by itself the video it was given: pressing its button would stop it. */
+    suspend fun awaitYouTube(context: Context) {
+        val shortcut = youTubeShortcut(context) ?: return
+        val end = SystemClock.elapsedRealtime() + START_MS
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(START_POLL_MS)
+            if (isPlaying(context, shortcut) || YouTubeScreen.ad() != AdState.NONE) return
         }
     }
 
@@ -262,6 +286,15 @@ internal object MediaRemote {
         val info = controller.playbackInfo ?: return
         if (info.volumeControl == VolumeProvider.VOLUME_CONTROL_FIXED) return
         controller.setVolumeTo((info.currentVolume + steps).coerceIn(0, info.maxVolume), 0)
+    }
+
+    /** Null for YouTube when it is only open: it then counts as paused, on no video at all. */
+    private fun shown(context: Context, controller: MediaController): MediaState? {
+        val media = describe(context, controller) ?: return null
+        if (controller.packageName != StoredShortcuts.YOUTUBE_PACKAGE) return media
+        if (!media.playing && media.title.isEmpty() && media.ad == AdState.NONE) return null
+        LastVideo.keep(context, media)
+        return media
     }
 
     private fun describe(context: Context, controller: MediaController): MediaState? {

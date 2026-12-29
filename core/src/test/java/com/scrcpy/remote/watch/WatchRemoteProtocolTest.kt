@@ -159,7 +159,7 @@ class WatchRemoteProtocolTest {
 
     @Test fun repliesSurviveTheTrip() {
         val withRow = setOf(RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.SCREEN, RemoteStatus.LINK,
-            RemoteStatus.RELAY, RemoteStatus.CHAT)
+            RemoteStatus.RELAY, RemoteStatus.CHAT, RemoteStatus.LAST_VIDEO)
         for (status in RemoteStatus.entries - withRow) {
             val reply = RemoteReply(id, status)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
@@ -179,8 +179,10 @@ class WatchRemoteProtocolTest {
         val live = MediaState("YouTube", "", "", false, 0, 0, 0, 0, emptySet())
         val ad = live.copy(ad = AdState.SKIPPABLE)
         for (media in listOf(playing, live, ad)) {
-            val reply = RemoteReply(id, RemoteStatus.MEDIA, media = media)
-            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+            for (status in listOf(RemoteStatus.MEDIA, RemoteStatus.LAST_VIDEO)) {
+                val reply = RemoteReply(id, status, media = media)
+                assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+            }
         }
     }
 

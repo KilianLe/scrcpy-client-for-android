@@ -199,6 +199,9 @@ enum class RemoteStatus {
     MEDIA,
     NO_MEDIA,
 
+    /** YouTube plays nothing, but this is the video it was left on. */
+    LAST_VIDEO,
+
     /** The user has not allowed this app to control playback. */
     NO_MEDIA_ACCESS,
 
@@ -271,7 +274,7 @@ data class RemoteReply(
     val shortcuts: List<RemoteShortcut> = emptyList(),
     /** A PNG picture in Base64, only with [RemoteStatus.ICON]. */
     val icon: String? = null,
-    /** Only with [RemoteStatus.MEDIA]. */
+    /** Only with [RemoteStatus.MEDIA] and [RemoteStatus.LAST_VIDEO]. */
     val media: MediaState? = null,
     /** Only with [RemoteStatus.RESULTS]. */
     val results: List<RemoteResult> = emptyList(),
@@ -600,7 +603,7 @@ object WatchRemoteProtocol {
             RemoteStatus.SHORTCUTS ->
                 reply.shortcuts.take(MAX_SHORTCUTS).map { "${it.id}\t${it.kind.name}\t${it.label}" }
             RemoteStatus.ICON -> listOfNotNull(reply.icon)
-            RemoteStatus.MEDIA -> listOfNotNull(reply.media?.let(::formatMedia))
+            RemoteStatus.MEDIA, RemoteStatus.LAST_VIDEO -> listOfNotNull(reply.media?.let(::formatMedia))
             RemoteStatus.RESULTS -> reply.results.take(MAX_RESULTS).map {
                 "${it.kind.name}\t${it.id}\t${cleanMediaText(it.title)}\t${cleanMediaText(it.subtitle)}\t${it.picture.orEmpty()}"
             }
@@ -641,7 +644,7 @@ object WatchRemoteProtocol {
                     ?: return null
                 RemoteReply(requestId, status, icon = icon)
             }
-            RemoteStatus.MEDIA -> {
+            RemoteStatus.MEDIA, RemoteStatus.LAST_VIDEO -> {
                 val media = rows.singleOrNull()?.let(::parseMedia) ?: return null
                 RemoteReply(requestId, status, media = media)
             }

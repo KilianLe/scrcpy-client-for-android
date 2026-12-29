@@ -1,5 +1,6 @@
 package com.scrcpy.remote.wear
 
+import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,6 +59,7 @@ import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import com.scrcpy.remote.watch.DeezerMood
+import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.QueueItem
 import com.scrcpy.remote.watch.RemoteResult
@@ -129,6 +131,8 @@ internal fun ListTitle(text: String) {
 internal fun WearIdleScreen(
     shortcut: RemoteShortcut,
     problem: RemoteMessage?,
+    /** The video to go on with; null when there is none. */
+    last: MediaState?,
     onSearch: () -> Unit,
     onMoods: () -> Unit,
     onVideos: (VideoPage) -> Unit,
@@ -141,10 +145,10 @@ internal fun WearIdleScreen(
             item {
                 if (problem == null) ListTitle(shortcut.label) else ListTitle(stringResource(problem.text))
             }
+            if (last != null) item { ResumeChip(last, onResume) }
             item {
-                ActionChip(stringResource(R.string.remote_resume), Icons.Default.PlayArrow, primary = true, onClick = onResume)
+                ActionChip(stringResource(R.string.remote_search), Icons.Default.Search, primary = last == null, onClick = onSearch)
             }
-            item { ActionChip(stringResource(R.string.remote_search), Icons.Default.Search, onClick = onSearch) }
             items(VideoPage.entries - VideoPage.RELATED) { page ->
                 ActionChip(stringResource(labelOf(page)), pictureOf(page)) { onVideos(page) }
             }
@@ -153,6 +157,25 @@ internal fun WearIdleScreen(
         return
     }
     AsDrawn { IdleChips(shortcut, problem, onSearch, onMoods, onOpen) }
+}
+
+/** Which video, and from where: YouTube's own screen is not there to tell. */
+@Composable
+private fun ResumeChip(video: MediaState, onClick: () -> Unit) {
+    val seconds = video.positionMs / 1_000
+    val from = if (seconds == 0L) {
+        stringResource(R.string.remote_resume)
+    } else {
+        stringResource(R.string.remote_resume_at, DateUtils.formatElapsedTime(seconds))
+    }
+    Chip(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        label = { Text(video.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
+        secondaryLabel = { Text(from, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+        colors = ChipDefaults.primaryChipColors(),
+    )
 }
 
 @Composable

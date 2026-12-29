@@ -372,6 +372,7 @@ private fun AppPage(
             shortcut = shortcut,
             // Nothing playing is the reason for this page, not a problem to report.
             problem = media.message.takeIf { it != RemoteMessage.NO_MEDIA },
+            last = media.last?.takeIf { it.shortcut == shortcut.id },
             onSearch = dictate,
             onMoods = viewModel::openMoods,
             onVideos = viewModel::openSuggestions,

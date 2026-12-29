@@ -2,8 +2,12 @@ package com.scrcpy.remote.companion
 
 import android.content.Context
 import android.content.Intent
+import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.RemoteReply
+import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.StoredShortcut
 import com.scrcpy.remote.watch.StoredShortcuts
+import com.scrcpy.remote.watch.WatchRemoteProtocol
 import java.text.Collator
 
 internal data class InstalledApp(val packageName: String, val label: String)
@@ -43,6 +47,16 @@ internal class RemoteShortcutStore(context: Context) {
         get() = prefs.getInt(KEY_DEBUG_PORT, 0)
         set(value) = prefs.edit().putInt(KEY_DEBUG_PORT, value).apply()
 
+    /** See [LastVideo]. */
+    var lastVideo: MediaState?
+        get() = prefs.getString(KEY_LAST_VIDEO, null)
+            ?.let { WatchRemoteProtocol.decodeReply(it.toByteArray(Charsets.UTF_8)) }?.media
+        set(value) {
+            val row = value?.let { RemoteReply(WatchRemoteProtocol.NO_REQUEST, RemoteStatus.LAST_VIDEO, media = it) }
+                ?.let { WatchRemoteProtocol.encodeReply(it).toString(Charsets.UTF_8) }
+            prefs.edit().putString(KEY_LAST_VIDEO, row).apply()
+        }
+
     /** The saved list, or the default one, without the apps this phone does not have. */
     fun load(): List<StoredShortcut> {
         val stored = prefs.getString(KEY_SHORTCUTS, null)?.let(StoredShortcuts::decode) ?: StoredShortcuts.defaults
@@ -77,6 +91,7 @@ internal class RemoteShortcutStore(context: Context) {
         private const val KEY_RELAY_SECRET = "relay_secret"
         private const val KEY_DEBUG_PORT = "debug_port"
         private const val KEY_MESSAGE_APPS = "message_apps"
+        private const val KEY_LAST_VIDEO = "last_video"
         private val youTubeKeyPattern = Regex("[A-Za-z0-9._-]{20,200}")
 
         fun isYouTubeKey(text: String): Boolean = youTubeKeyPattern.matches(text)

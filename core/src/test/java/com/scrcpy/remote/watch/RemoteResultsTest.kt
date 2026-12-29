@@ -75,6 +75,8 @@ class RemoteResultsTest {
         assertEquals("deezer://www.deezer.com/track/6297555?autoplay=true", ResultLinks.app(ResultKind.TRACK, "6297555"))
         assertEquals("https://www.deezer.com/artist/2908", ResultLinks.web(ResultKind.ARTIST, "2908"))
         assertEquals("https://www.youtube.com/watch?v=abc_DEF-123", ResultLinks.app(ResultKind.VIDEO, "abc_DEF-123"))
+        assertEquals("https://www.youtube.com/watch?v=abc_DEF-123&t=754s", ResultLinks.video("abc_DEF-123", 754_900))
+        assertEquals("https://www.youtube.com/watch?v=abc_DEF-123", ResultLinks.video("abc_DEF-123", 900))
         assertEquals("deezer://www.deezer.com/user/me/flow?autoplay=true", ResultLinks.app(DeezerMood.FLOW))
         assertTrue((DeezerMood.entries - DeezerMood.FLOW).all { Regex("playlist/[1-9][0-9]+").matches(it.path) })
     }

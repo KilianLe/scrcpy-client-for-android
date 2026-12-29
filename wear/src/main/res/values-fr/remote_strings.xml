@@ -60,6 +60,7 @@
     <string name="remote_watch_video">Voir la vidéo</string>
     <string name="remote_related">Après cette vidéo</string>
     <string name="remote_resume">Reprendre la vidéo</string>
+    <string name="remote_resume_at">Reprendre à %1$s</string>
     <string name="remote_history">Historique</string>
     <string name="remote_subscriptions">Abonnements</string>
     <string name="remote_watch_later">À regarder plus tard</string>

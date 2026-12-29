@@ -80,7 +80,11 @@ object ResultLinks {
 
     private fun pathOf(kind: ResultKind, id: String) = "${kind.name.lowercase(Locale.ROOT)}/$id"
 
-    private fun video(id: String) = "https://www.youtube.com/watch?v=$id"
+    /** Starts at [fromMs] when it is a whole second or more. */
+    fun video(id: String, fromMs: Long = 0): String {
+        val seconds = fromMs / 1_000
+        return "https://www.youtube.com/watch?v=$id" + if (seconds > 0) "&t=${seconds}s" else ""
+    }
 
     /** The form Deezer's own app registers for. */
     private fun deezerApp(path: String) = "deezer://www.deezer.com/$path?autoplay=true"

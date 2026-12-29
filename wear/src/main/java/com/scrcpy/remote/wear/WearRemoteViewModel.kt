@@ -88,7 +88,7 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.NO_PERMISSION -> NO_PERMISSION
                 RemoteStatus.LOCKED -> LOCKED
                 RemoteStatus.NOT_FOUND -> NOT_FOUND
-                RemoteStatus.NO_MEDIA -> NO_MEDIA
+                RemoteStatus.NO_MEDIA, RemoteStatus.LAST_VIDEO -> NO_MEDIA
                 RemoteStatus.NO_MEDIA_ACCESS -> NO_MEDIA_ACCESS
                 RemoteStatus.NO_RESULTS -> NO_RESULTS
                 RemoteStatus.NO_QUEUE -> NO_QUEUE
@@ -197,7 +197,9 @@ internal sealed interface MediaView {
 
     /** [receivedAt] is on the clock of [SystemClock.elapsedRealtime]. */
     data class Playing(val media: MediaState, val receivedAt: Long) : MediaView
-    data class Unavailable(val message: RemoteMessage) : MediaView
+
+    /** [last] is the video that YouTube was left on, if there is one. */
+    data class Unavailable(val message: RemoteMessage, val last: MediaState? = null) : MediaView
 }
 
 internal class WearRemoteViewModel(application: Application) : AndroidViewModel(application) {
@@ -216,6 +218,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     private val _media = MutableStateFlow<MediaView>(MediaView.Loading)
     val media: StateFlow<MediaView> = _media.asStateFlow()
+
+    /** What YouTube was left on, as the phone last said. */
+    private var lastVideo: MediaState? = null
 
     private val _lyrics = MutableStateFlow<List<LyricLine>>(emptyList())
     val lyrics: StateFlow<List<LyricLine>> = _lyrics.asStateFlow()
@@ -1016,7 +1021,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     }
 
     private fun showMedia(outcome: RemoteOutcome) {
-        val media = (outcome as? RemoteOutcome.Answered)?.reply?.media
+        val reply = (outcome as? RemoteOutcome.Answered)?.reply
+        // A phone that is locked or out of reach has not forgotten it.
+        if (reply?.status == RemoteStatus.LAST_VIDEO || reply?.status == RemoteStatus.NO_MEDIA) lastVideo = reply?.media
+        val media = reply?.takeIf { it.status == RemoteStatus.MEDIA }?.media
         if (media != null) {
             _media.value = MediaView.Playing(media, SystemClock.elapsedRealtime())
             // The page of an app that is paused says nothing of another one that may play.
@@ -1032,7 +1040,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
         val message = RemoteMessage.of(outcome)
         if (message == RemoteMessage.NO_MEDIA && SystemClock.elapsedRealtime() < openingUntil) return
-        _media.value = MediaView.Unavailable(message)
+        _media.value = MediaView.Unavailable(message, lastVideo)
     }
 
     /** Asked once per song, then again only while the phone is still fetching them. */

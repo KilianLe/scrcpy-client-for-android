@@ -81,6 +81,8 @@ internal class PlayingNews private constructor(private val context: Context) {
 
     @Synchronized
     private fun tell() {
+        // Something else may play while YouTube is paused, and YouTube may be closed next.
+        MediaRemote.hasYouTubeVideo(context)
         val media = MediaRemote.forFace(context)
         val status = if (media == null) RemoteStatus.NO_MEDIA else RemoteStatus.MEDIA
         val news = WatchRemoteProtocol.encodeReply(RemoteReply(WatchRemoteProtocol.NO_REQUEST, status, media = media))

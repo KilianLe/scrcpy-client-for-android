@@ -28,6 +28,7 @@ class WearRemoteTest {
         assertEquals(RemoteMessage.NO_PERMISSION, messageFor(RemoteStatus.NO_PERMISSION))
         assertEquals(RemoteMessage.NOT_FOUND, messageFor(RemoteStatus.NOT_FOUND))
         assertEquals(RemoteMessage.NO_MEDIA, messageFor(RemoteStatus.NO_MEDIA))
+        assertEquals(RemoteMessage.NO_MEDIA, messageFor(RemoteStatus.LAST_VIDEO))
         assertEquals(RemoteMessage.NO_MEDIA_ACCESS, messageFor(RemoteStatus.NO_MEDIA_ACCESS))
         assertEquals(RemoteMessage.NO_RESULTS, messageFor(RemoteStatus.NO_RESULTS))
         assertEquals(RemoteMessage.NO_QUEUE, messageFor(RemoteStatus.NO_QUEUE))
