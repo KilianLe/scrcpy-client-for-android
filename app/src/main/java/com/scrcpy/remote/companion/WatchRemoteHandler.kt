@@ -67,9 +67,12 @@ internal object RemoteIntents {
             is RemoteCommand.OpenShortcut -> forShortcut(context, command.id)
             RemoteCommand.OpenDebugging -> listOf(DebugLink.settings())
             is RemoteCommand.OpenClaude -> listOf(
+                if (command.page == ClaudePage.CODE) view(CLAUDE_CODE_URL, StoredShortcuts.CLAUDE_PACKAGE) else null,
                 if (command.page == ClaudePage.CODE) view(CLAUDE_CODE_LINK, StoredShortcuts.CLAUDE_PACKAGE) else null,
                 launcher(context, StoredShortcuts.CLAUDE_PACKAGE),
             )
+            // Only for when the notification that leads to the conversation is of no use any more.
+            is RemoteCommand.OpenChat -> listOf(MessageBook.packageOf(command.id)?.let { launcher(context, it) })
             is RemoteCommand.AskClaude -> when (command.page) {
                 ClaudePage.CODE -> WatchSearchUrls.claudeCode(command.text)
                     .let { listOf(view(it, StoredShortcuts.CLAUDE_PACKAGE), view(it, null)) }
@@ -90,6 +93,7 @@ internal object RemoteIntents {
             RemoteShortcutStore(context).load().firstOrNull { it.id == command.id }?.label.orEmpty()
         RemoteCommand.OpenDebugging -> context.getString(R.string.watch_remote_settings)
         is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude -> "Claude"
+        is RemoteCommand.OpenChat -> MessageBook.chat(command.id)?.app.orEmpty()
         else -> ""
     }
 
@@ -203,8 +207,13 @@ internal object WatchRemoteHandler {
             RemoteCommand.ListTickets ->
                 return RemoteReply(request.requestId, RemoteStatus.TICKETS, tickets = TicketStore(context).load())
             RemoteCommand.GetLink -> return DebugLink.find(context, request.requestId)
+            RemoteCommand.ListChats, is RemoteCommand.GetChat, is RemoteCommand.ChatPicture,
+            is RemoteCommand.ReplyToChat, is RemoteCommand.React, is RemoteCommand.ChatSeen,
+            RemoteCommand.ReadPage, is RemoteCommand.ScrollPage, is RemoteCommand.PressOnPage,
+            is RemoteCommand.WriteOnPage -> return ChatHandler.handle(context, request)
             is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude,
-            RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions, is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
+            is RemoteCommand.OpenChat, RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions,
+            is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
             is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer, is RemoteCommand.OpenShortcut,
             is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit
         }
@@ -321,7 +330,8 @@ internal object WatchRemoteHandler {
         context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
     }
 
-    private suspend fun open(context: Context, request: RemoteRequest): RemoteStatus {
+    /** Shows on the phone what [request] asks for, through [RemoteLaunchActivity]. */
+    suspend fun open(context: Context, request: RemoteRequest): RemoteStatus {
         // Android lets an app in the background open a screen only with the overlay permission.
         if (!Settings.canDrawOverlays(context)) return askForTap(context, request)
         val result = CompletableDeferred<RemoteStatus>()

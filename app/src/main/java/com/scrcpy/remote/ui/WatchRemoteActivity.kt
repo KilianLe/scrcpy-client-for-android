@@ -11,11 +11,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,9 +69,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
+import com.scrcpy.remote.companion.ChatScreen
 import com.scrcpy.remote.companion.DebugLink
 import com.scrcpy.remote.companion.InstalledApp
 import com.scrcpy.remote.companion.MediaRemote
+import com.scrcpy.remote.companion.MessageAccessService
+import com.scrcpy.remote.companion.MessageBook
 import com.scrcpy.remote.companion.RelayLink
 import com.scrcpy.remote.companion.RemoteMediaAccessService
 import com.scrcpy.remote.companion.RemoteShortcutStore
@@ -93,6 +98,8 @@ class WatchRemoteActivity : ComponentActivity() {
     private var canReadYouTube by mutableStateOf(false)
     private var canSwitchDebugging by mutableStateOf(false)
     private var youTubeFailure by mutableStateOf<String?>(null)
+    private var canReadMessages by mutableStateOf(false)
+    private var reactionFailure by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,6 +113,8 @@ class WatchRemoteActivity : ComponentActivity() {
                     canReadYouTube = canReadYouTube,
                     canSwitchDebugging = canSwitchDebugging,
                     youTubeFailure = youTubeFailure,
+                    canReadMessages = canReadMessages,
+                    reactionFailure = reactionFailure,
                     onPermissionsChanged = ::readPermissions,
                     onBack = ::finish,
                 )
@@ -127,6 +136,9 @@ class WatchRemoteActivity : ComponentActivity() {
         canReadYouTube = YouTubeAccessService.isAllowed(this)
         canSwitchDebugging = DebugLink.canSwitch(this)
         youTubeFailure = YouTubeScreen.lastFailure
+        canReadMessages = MessageAccessService.isAllowed(this)
+        MessageAccessService.keepGoing(this)
+        reactionFailure = ChatScreen.lastFailure
     }
 }
 
@@ -166,6 +178,8 @@ private fun WatchRemoteScreen(
     canReadYouTube: Boolean,
     canSwitchDebugging: Boolean,
     youTubeFailure: String?,
+    canReadMessages: Boolean,
+    reactionFailure: String?,
     onPermissionsChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -173,6 +187,8 @@ private fun WatchRemoteScreen(
     val store = remember(context) { RemoteShortcutStore(context) }
     var shortcuts by remember(store) { mutableStateOf(store.load()) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var messageApps by remember(store) { mutableStateOf(store.messageApps) }
+    var pickingMessages by rememberSaveable { mutableStateOf(false) }
     val notificationRequest = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -184,6 +200,14 @@ private fun WatchRemoteScreen(
     fun update(changed: List<StoredShortcut>) {
         store.save(changed)
         shortcuts = changed
+    }
+
+    fun updateMessageApps(changed: Set<String>) {
+        store.messageApps = changed
+        (messageApps - changed).forEach(MessageBook::forget)
+        messageApps = changed
+        YouTubeAccessService.current?.follow(changed)
+        MessageAccessService.current?.readAll()
     }
 
     Scaffold(
@@ -220,7 +244,7 @@ private fun WatchRemoteScreen(
                     title = stringResource(R.string.watch_remote_media_title),
                     text = stringResource(R.string.watch_remote_media_text),
                     granted = canControlMedia,
-                    onAllow = { context.openSettings(mediaAccessSettings(context)) },
+                    onAllow = { context.openSettings(listenerSettings(context, RemoteMediaAccessService::class.java)) },
                 )
             }
             item {
@@ -242,7 +266,37 @@ private fun WatchRemoteScreen(
             item { RelayCard(store) }
             item { SectionTitle(stringResource(R.string.ticket_section)) }
             item { TicketsCard() }
-            item { SectionTitle("YouTube") }
+            item { SectionTitle(stringResource(R.string.watch_remote_messages)) }
+            item {
+                PermissionCard(
+                    title = stringResource(R.string.watch_remote_messages_title),
+                    text = stringResource(R.string.watch_remote_messages_text),
+                    granted = canReadMessages,
+                    onAllow = { context.openSettings(listenerSettings(context, MessageAccessService::class.java)) },
+                )
+            }
+            items(messageApps.sorted(), key = { "messages $it" }) { packageName ->
+                ShortcutRow(
+                    label = remember(packageName) { MessageBook.appName(context, packageName) },
+                    onRemove = { updateMessageApps(messageApps - packageName) },
+                )
+            }
+            item {
+                Button(onClick = { pickingMessages = true }) { Text(stringResource(R.string.watch_remote_add)) }
+            }
+            if (messageApps.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.watch_remote_messages_twice),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (reactionFailure != null) {
+                item { FailureCard(R.string.watch_remote_reaction_title, R.string.watch_remote_reaction_text, reactionFailure) }
+            }
+            item { SectionTitle(stringResource(R.string.watch_remote_screen_section)) }
             item {
                 PermissionCard(
                     title = stringResource(R.string.watch_remote_screen_title),
@@ -251,7 +305,9 @@ private fun WatchRemoteScreen(
                     onAllow = { context.openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 )
             }
-            if (youTubeFailure != null) item { YouTubeFailureCard(youTubeFailure) }
+            if (youTubeFailure != null) {
+                item { FailureCard(R.string.watch_remote_failure_title, R.string.watch_remote_failure_text, youTubeFailure) }
+            }
             item { YouTubeKeyCard(store) }
             item { SectionTitle(stringResource(R.string.watch_remote_shortcuts)) }
             item {
@@ -296,6 +352,18 @@ private fun WatchRemoteScreen(
             onPick = { shortcut ->
                 picking = false
                 update(StoredShortcuts.add(shortcuts, shortcut))
+            },
+        )
+    }
+    if (pickingMessages) {
+        AppPicker(
+            store = store,
+            showWeb = false,
+            hidden = messageApps,
+            onDismiss = { pickingMessages = false },
+            onPick = { app ->
+                pickingMessages = false
+                updateMessageApps(messageApps + listOfNotNull(app.packageName))
             },
         )
     }
@@ -412,18 +480,18 @@ private fun TicketsCard() {
     }
 }
 
-/** YouTube changes without notice: its new shape is then needed to follow it. */
+/** YouTube and Messenger change without notice: their new shape is then needed to follow them. */
 @Composable
-private fun YouTubeFailureCard(outline: String) {
+private fun FailureCard(@StringRes title: Int, @StringRes text: Int, outline: String) {
     val context = LocalContext.current
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.watch_remote_failure_title), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.watch_remote_failure_text), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(
                 onClick = {
                     context.getSystemService(ClipboardManager::class.java)
-                        ?.setPrimaryClip(ClipData.newPlainText("YouTube", outline))
+                        ?.setPrimaryClip(ClipData.newPlainText("", outline))
                 },
             ) { Text(stringResource(R.string.watch_remote_failure_copy)) }
         }
@@ -491,18 +559,21 @@ private fun YouTubeKeyCard(store: RemoteShortcutStore) {
 @Composable
 private fun ShortcutRow(
     label: String,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onMove: (Int) -> Unit,
     onRemove: () -> Unit,
+    canMoveUp: Boolean = false,
+    canMoveDown: Boolean = false,
+    /** Null for a list whose order does not matter. */
+    onMove: ((Int) -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
-            Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.watch_remote_move_up, label))
-        }
-        IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
-            Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.watch_remote_move_down, label))
+        if (onMove != null) {
+            IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
+                Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.watch_remote_move_up, label))
+            }
+            IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
+                Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.watch_remote_move_down, label))
+            }
         }
         IconButton(onClick = onRemove) {
             Icon(Icons.Default.Close, stringResource(R.string.watch_remote_remove, label))
@@ -574,11 +645,11 @@ private fun overlaySettings(context: Context) =
 private fun notificationSettings(context: Context) =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
-private fun mediaAccessSettings(context: Context): Intent {
+private fun listenerSettings(context: Context, listener: Class<out NotificationListenerService>): Intent {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
     return Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
         Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-        ComponentName(context, RemoteMediaAccessService::class.java).flattenToString(),
+        ComponentName(context, listener).flattenToString(),
     )
 }
 

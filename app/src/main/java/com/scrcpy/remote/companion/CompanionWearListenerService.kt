@@ -32,6 +32,7 @@ class CompanionWearListenerService : WearableListenerService() {
     override fun onCreate() {
         super.onCreate()
         RemoteMediaAccessService.keepGoing(applicationContext)
+        MessageAccessService.keepGoing(applicationContext)
     }
 
     override fun onMessageReceived(messageEvent: MessageEvent) {

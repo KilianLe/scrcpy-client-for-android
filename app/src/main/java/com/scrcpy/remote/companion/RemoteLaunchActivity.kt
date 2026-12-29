@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.WindowManager
+import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteRequest
 import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.WatchRemoteProtocol
@@ -102,7 +103,8 @@ class RemoteLaunchActivity : Activity() {
         if (opened || isFinishing) return
         opened = true
         handler.removeCallbacksAndMessages(null)
-        val launched = RemoteIntents.forCommand(this, command).any { target ->
+        val shown = command is RemoteCommand.OpenChat && MessageBook.open(this, command.id)
+        val launched = shown || RemoteIntents.forCommand(this, command).any { target ->
             try {
                 startActivity(target)
                 true

@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
@@ -41,7 +40,7 @@ internal object MediaRemote {
     private const val METADATA_KEY_ADVERTISEMENT = "android.media.metadata.ADVERTISEMENT"
 
     fun hasAccess(context: Context): Boolean =
-        context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        ListenerAccess.isOn(context, RemoteMediaAccessService::class.java)
 
     suspend fun handle(context: Context, requestId: String, command: RemoteCommand): RemoteReply {
         if (!hasAccess(context)) return RemoteReply(requestId, RemoteStatus.NO_MEDIA_ACCESS)

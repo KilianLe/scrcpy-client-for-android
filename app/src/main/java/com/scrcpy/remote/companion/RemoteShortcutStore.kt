@@ -33,6 +33,11 @@ internal class RemoteShortcutStore(context: Context) {
         get() = prefs.getString(KEY_RELAY_SECRET, null)
         set(value) = prefs.edit().putString(KEY_RELAY_SECRET, value).apply()
 
+    /** The apps whose messages go to the watch: none until the user chooses them, one by one. */
+    var messageApps: Set<String>
+        get() = prefs.getStringSet(KEY_MESSAGE_APPS, null).orEmpty().toSet()
+        set(value) = prefs.edit().putStringSet(KEY_MESSAGE_APPS, value).apply()
+
     /** Where wireless debugging was last found, or 0. */
     var debugPort: Int
         get() = prefs.getInt(KEY_DEBUG_PORT, 0)
@@ -71,6 +76,7 @@ internal class RemoteShortcutStore(context: Context) {
         private const val KEY_SWITCHES_DEBUGGING = "switches_debugging"
         private const val KEY_RELAY_SECRET = "relay_secret"
         private const val KEY_DEBUG_PORT = "debug_port"
+        private const val KEY_MESSAGE_APPS = "message_apps"
         private val youTubeKeyPattern = Regex("[A-Za-z0-9._-]{20,200}")
 
         fun isYouTubeKey(text: String): Boolean = youTubeKeyPattern.matches(text)

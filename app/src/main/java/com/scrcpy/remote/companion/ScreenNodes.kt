@@ -1,0 +1,71 @@
+package com.scrcpy.remote.companion
+
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+import com.scrcpy.remote.watch.YouTubeWords
+
+/** From the text of a button up to what reacts to a touch. */
+private const val MAX_PARENTS = 5
+private const val MAX_NODES = 1_500
+private const val MAX_OUTLINE = 12_000
+
+internal fun boundsOf(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
+
+/** What is read out for [node], which is its text for most. */
+internal fun textOf(node: AccessibilityNodeInfo): String? =
+    (node.contentDescription ?: node.text)?.toString()?.takeIf { it.isNotBlank() }
+
+/** Goes through what is on the screen, and into a part of it only if [action] returns true. */
+internal fun visit(window: AccessibilityNodeInfo, action: (AccessibilityNodeInfo, depth: Int) -> Boolean) {
+    val waiting = ArrayDeque(listOf(window to 0))
+    var seen = 0
+    while (waiting.isNotEmpty() && seen++ < MAX_NODES) {
+        val (node, depth) = waiting.removeLast()
+        if (!node.isVisibleToUser || !action(node, depth)) continue
+        for (index in node.childCount - 1 downTo 0) node.getChild(index)?.let { waiting.addLast(it to depth + 1) }
+    }
+}
+
+internal fun press(node: AccessibilityNodeInfo): Boolean =
+    generateSequence(node) { it.parent }.take(MAX_PARENTS)
+        .any { it.isClickable && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } ||
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+
+/** What scrolls most of [window] up and down. */
+internal fun mainListOf(window: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    var list: AccessibilityNodeInfo? = null
+    var tallest = 0
+    visit(window) { node, _ ->
+        val height = boundsOf(node).height()
+        // Inside another one just as tall, the inner list is the one that moves.
+        if (node.isScrollable && height >= tallest) {
+            tallest = height
+            list = node
+        }
+        true
+    }
+    return list
+}
+
+/**
+ * Shapes and names of what is on the screen, to see how an app is built today. Letters become x and
+ * digits 0, but for the names of buttons and for what [note] says of a text.
+ */
+internal fun outlineOf(window: AccessibilityNodeInfo, note: (String) -> String? = { null }): String = buildString {
+    visit(window) { node, depth ->
+        val name = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
+        val text = textOf(node).orEmpty()
+        if (name.isNotEmpty() || text.isNotEmpty() || node.isScrollable) {
+            val bounds = boundsOf(node)
+            append(" ".repeat(depth)).append(node.className?.toString()?.substringAfterLast('.'))
+            append(" #").append(name).append(' ').append(bounds.width()).append('x').append(bounds.height())
+            if (node.isScrollable) append(" scrolls")
+            if (node.isClickable) append(" clicks")
+            if (node.isLongClickable) append(" holds")
+            append(" \"").append(YouTubeWords.masked(text.take(120))).append('"')
+            note(text)?.let { append(" = ").append(it) }
+            append('\n')
+        }
+        length < MAX_OUTLINE
+    }
+}

@@ -194,8 +194,29 @@
         </service>
 
         <!--
-          Finds YouTube's "Skip ad" button and suggested videos when the watch asks for them. Off
-          until the user turns it on in the accessibility settings.
+          Messages for the watch, only from the apps the user chooses in this app. A listener of its
+          own, so that controlling the music never takes this access.
+        -->
+        <service
+            android:name=".companion.MessageAccessService"
+            android:exported="false"
+            android:label="@string/watch_remote_messages_access"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="conversations|alerting|silent" />
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="ongoing" />
+        </service>
+
+        <!--
+          Finds YouTube's "Skip ad" button and suggested videos, puts a reaction on a message and
+          reads Claude's pages, when the watch asks for it. Off until the user turns it on in the
+          accessibility settings.
         -->
         <service
             android:name=".companion.YouTubeAccessService"

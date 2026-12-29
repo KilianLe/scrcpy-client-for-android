@@ -2,26 +2,38 @@ package com.scrcpy.remote.companion
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Path
 import android.os.Build
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.annotation.RequiresApi
 import com.scrcpy.remote.watch.StoredShortcuts
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Lets [YouTubeScreen] look at YouTube when the watch asks. It acts on nothing by itself: what
+ * Lets [YouTubeScreen], [ChatScreen] and [PhonePage] look at YouTube, at Claude and at the apps whose
+ * messages the user wants on the watch, when the watch asks. It acts on nothing by itself: what
  * Android tells it is ignored, and the content of any other app is left alone.
  */
 class YouTubeAccessService : AccessibilityService() {
     override fun onServiceConnected() {
         current = this
+        follow(RemoteShortcutStore(this).messageApps)
+    }
+
+    /** Some apps only give the texts of their pages to a service that follows them. */
+    internal fun follow(messageApps: Set<String>) {
+        val info = serviceInfo ?: return
+        info.packageNames = (messageApps + StoredShortcuts.YOUTUBE_PACKAGE + StoredShortcuts.CLAUDE_PACKAGE).toTypedArray()
+        serviceInfo = info
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -44,6 +56,41 @@ class YouTubeAccessService : AccessibilityService() {
     /** Only for YouTube, when it is in front. */
     internal fun goBack(): Boolean = youTubeWindow() != null && performGlobalAction(GLOBAL_ACTION_BACK)
 
+    /** All that [packageName] has on the screen: a menu can be a window of its own. */
+    internal fun windowsOf(packageName: String): List<AccessibilityNodeInfo> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+        return windows.filterNot { it.isInPictureInPictureMode }.mapNotNull { it.root }
+            .filter { it.packageName?.toString() == packageName }
+    }
+
+    /** The app in front, or null when it is not one of [packages]. */
+    internal fun windowInFront(packages: Set<String>): AccessibilityNodeInfo? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+        val front = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
+        return front?.root?.takeIf { it.packageName?.toString() in packages }
+    }
+
+    internal fun leaveApp(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+
+    /** Closes what is open over the page of [packageName], when it is on the screen. */
+    internal fun goBackIn(packageName: String): Boolean =
+        windowsOf(packageName).isNotEmpty() && performGlobalAction(GLOBAL_ACTION_BACK)
+
+    /** Keeps a finger on a point of the screen, for the apps that do not take the action for it. */
+    internal suspend fun hold(x: Float, y: Float): Boolean = suspendCancellableCoroutine { waiting ->
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x + 1, y)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, HOLD_MS)).build()
+        val done = object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) = waiting.resume(true)
+            override fun onCancelled(gestureDescription: GestureDescription?) = waiting.resume(false)
+        }
+        if (!dispatchGesture(gesture, done, null)) waiting.resume(false)
+    }
+
     @RequiresApi(Build.VERSION_CODES.R)
     internal suspend fun picture(): Bitmap? = suspendCancellableCoroutine { waiting ->
         takeScreenshot(
@@ -65,6 +112,8 @@ class YouTubeAccessService : AccessibilityService() {
     }
 
     companion object {
+        private const val HOLD_MS = 700L
+
         /** Null while the user has not turned the service on. */
         @Volatile
         internal var current: YouTubeAccessService? = null

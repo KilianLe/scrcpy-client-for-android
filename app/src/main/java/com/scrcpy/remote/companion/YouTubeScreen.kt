@@ -34,9 +34,6 @@ internal object YouTubeScreen {
 
     private val likeButtons = listOf("like_button")
 
-    /** From the text of a button up to what reacts to a touch. */
-    private const val MAX_PARENTS = 5
-    private const val MAX_NODES = 1_500
     private const val MAX_SCROLLS = 8
     private const val MAX_LISTS = 3
     private const val MAX_KNOWN = 60
@@ -433,11 +430,6 @@ internal object YouTubeScreen {
                 .orEmpty().firstOrNull { it.isVisibleToUser }
         }
 
-    private fun press(node: AccessibilityNodeInfo): Boolean =
-        generateSequence(node) { it.parent }.take(MAX_PARENTS)
-            .any { it.isClickable && it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } ||
-            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-
     /** From the top of the screen to its bottom. Told apart from buttons by their size and their text. */
     private fun cardsIn(window: AccessibilityNodeInfo): List<Card> {
         val width = boundsOf(window).width()
@@ -451,22 +443,6 @@ internal object YouTubeScreen {
         }
         return cards.sortedWith(compareBy({ it.bounds.top }, { it.bounds.left }))
     }
-
-    private fun textOf(node: AccessibilityNodeInfo): String? =
-        (node.contentDescription ?: node.text)?.toString()?.takeIf { it.isNotBlank() }
-
-    /** Goes through what is on the screen, and into a part of it only if [action] returns true. */
-    private fun visit(window: AccessibilityNodeInfo, action: (AccessibilityNodeInfo, depth: Int) -> Boolean) {
-        val waiting = ArrayDeque(listOf(window to 0))
-        var seen = 0
-        while (waiting.isNotEmpty() && seen++ < MAX_NODES) {
-            val (node, depth) = waiting.removeLast()
-            if (!node.isVisibleToUser || !action(node, depth)) continue
-            for (index in node.childCount - 1 downTo 0) node.getChild(index)?.let { waiting.addLast(it to depth + 1) }
-        }
-    }
-
-    private fun boundsOf(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
 
     /**
      * The 16:9 picture that takes the top of a card. The bottom of [list] may cut a little of it,
@@ -487,28 +463,6 @@ internal object YouTubeScreen {
         }
     }
 
-    /** Letters become x and digits 0, but for the names of buttons: enough to see how YouTube is built today. */
-    private fun report(): String = buildString {
-        steps.forEach { append(it).append('\n') }
-        val window = YouTubeAccessService.current?.youTubeWindow()
-        if (window == null) {
-            append("YouTube is not on the screen")
-            return@buildString
-        }
-        visit(window) { node, depth ->
-            val name = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
-            val text = YouTubeWords.masked(textOf(node).orEmpty().take(120))
-            if (name.isNotEmpty() || text.isNotEmpty() || node.isScrollable) {
-                val bounds = boundsOf(node)
-                append(" ".repeat(depth)).append(node.className?.toString()?.substringAfterLast('.'))
-                append(" #").append(name).append(' ').append(bounds.width()).append('x').append(bounds.height())
-                if (node.isScrollable) append(" scrolls")
-                if (node.isClickable) append(" clicks")
-                append(" \"").append(text).append("\"\n")
-            }
-            length < MAX_OUTLINE
-        }
-    }
-
-    private const val MAX_OUTLINE = 12_000
+    private fun report(): String = steps.joinToString("") { "$it\n" } +
+        (YouTubeAccessService.current?.youTubeWindow()?.let { outlineOf(it) } ?: "YouTube is not on the screen")
 }
