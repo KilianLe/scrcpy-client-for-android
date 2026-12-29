@@ -105,7 +105,7 @@
         <item>Explique plus simplement</item>
     </string-array>
     <string name="remote_messages">Messages</string>
-    <string name="remote_more">Plus</string>
+    <string name="remote_more_places">Plus</string>
     <string name="remote_my_messages">Mes messages</string>
     <string name="remote_message_prompt">Votre message</string>
     <string name="remote_chats_none">Les messages reçus par le téléphone à partir de maintenant seront ici.</string>
@@ -115,7 +115,6 @@
     <string name="remote_chat_reply">Répondre</string>
     <string name="remote_chat_send">Envoyer</string>
     <string name="remote_chat_mark_read">Marquer comme lu</string>
-    <string name="remote_chat_whole">Vraie conversation</string>
     <string name="remote_chat_unsent">Envoi non confirmé : %1$s</string>
     <string name="remote_no_message_access">Choisissez les applis de messages dans l\'appli du téléphone.</string>
     <string name="remote_chat_gone">Le téléphone n\'a plus cette conversation. Attendez un nouveau message.</string>
@@ -133,6 +132,16 @@
     <string name="remote_page_write_again">Réécrire : %1$s</string>
     <string name="remote_page_reopen">Rouvrir</string>
     <string name="remote_page_screen">Voir l\'écran</string>
+    <string name="remote_chat_opening">Ouverture sur le téléphone…</string>
+    <string name="remote_chat_new">Nouveau message</string>
+    <string name="remote_chat_options">Options</string>
+    <string name="remote_chat_pictures">Dernières photos</string>
+    <string name="remote_page_refresh">Actualiser</string>
+    <string name="remote_page_list">Voir en liste</string>
+    <string name="remote_page_report">Signaler cette page</string>
+    <string name="remote_reported">Le rapport est prêt. Sur le téléphone, ouvrez l\'appli, puis la page de la montre, et copiez-le.</string>
+    <string name="remote_page_written">À envoyer : %1$s</string>
+    <string name="remote_page_position">%1$d sur %2$d</string>
     <string-array name="remote_reactions">
         <item>Cœur</item>
         <item>Rire</item>

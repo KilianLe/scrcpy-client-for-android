@@ -41,7 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListAnchorType
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
+import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -75,10 +77,12 @@ internal fun RemoteList(
     onHome: (() -> Unit)? = null,
     /** The row to open on, the title being 0. */
     startAt: Int = 0,
+    // The way home is above the title, which stays the first thing to be read.
+    listState: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = startAt + if (onHome == null) 0 else 1),
+    /** A row is brought to the middle by its top, for those that are higher than the screen. */
+    opensOnTop: Boolean = false,
     content: ScalingLazyListScope.() -> Unit,
 ) {
-    // The way home is above the title, which stays the first thing to be read.
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = startAt + if (onHome == null) 0 else 1)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Scaffold(positionIndicator = { PositionIndicator(scalingLazyListState = listState) }) {
@@ -91,6 +95,7 @@ internal fun RemoteList(
                     focusRequester = focusRequester,
                 ),
             state = listState,
+            anchorType = if (opensOnTop) ScalingLazyListAnchorType.ItemStart else ScalingLazyListAnchorType.ItemCenter,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (onHome != null) item { HomeButton(onHome) }

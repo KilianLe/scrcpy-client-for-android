@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.wear.compose.material.Button
@@ -59,7 +60,6 @@ import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
-import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.ShortcutKind
@@ -149,6 +149,8 @@ private fun accentOf(state: RemoteUiState): RemoteAccent = when (state) {
     is RemoteUiState.Queue -> RemoteAccent.of(state.shortcut?.kind)
     is RemoteUiState.Chapters, RemoteUiState.VideoOptions -> RemoteAccent.YOUTUBE
     is RemoteUiState.Moods -> RemoteAccent.DEEZER
+    is RemoteUiState.Claude, is RemoteUiState.AskClaude -> RemoteAccent.CLAUDE
+    is RemoteUiState.PhoneText -> if (state.from is RemoteCommand.OpenClaude) RemoteAccent.CLAUDE else RemoteAccent.REMOTE
     is RemoteUiState.Results ->
         if (state.items.any { it.result.kind.isVideo }) RemoteAccent.YOUTUBE else RemoteAccent.DEEZER
     else -> RemoteAccent.REMOTE
@@ -247,24 +249,43 @@ private fun RemotePage(
         )
         is RemoteUiState.ChatShown -> {
             val pictures by viewModel.chatPictures.collectAsState()
+            val whole by viewModel.whole.collectAsState()
             val chat = chats[state.id]
             if (chat == null) {
                 Loading()
             } else {
                 WearChatScreen(
                     chat,
+                    whole,
                     pictures,
                     ChatActions(
                         onLine = { viewModel.chooseReaction(chat.id, it) },
                         onPicture = viewModel::showPicture,
                         onReply = { viewModel.openReply(chat.id) },
                         onRead = { viewModel.markRead(chat.id) },
-                        onWhole = { viewModel.send(RemoteCommand.OpenChat(chat.id)) },
+                        onScroll = viewModel::readWhole,
+                        onRefresh = { viewModel.openAgain(chat.id) },
+                        onOptions = { viewModel.openChatOptions(chat.id) },
                         onHome = viewModel::goHome,
                     ),
                 )
             }
         }
+        is RemoteUiState.ChatOptions -> chats[state.id]?.let { chat ->
+            val pictures by viewModel.chatPictures.collectAsState()
+            WearChatOptionsScreen(
+                chat,
+                pictures,
+                ChatOptionActions(
+                    onPicture = viewModel::showPicture,
+                    onRefresh = viewModel::refreshWhole,
+                    onScreen = { viewModel.openPageScreen(MirrorView.PHONE) },
+                    onList = { viewModel.openChatAsList(chat.id) },
+                    onReport = viewModel::reportPage,
+                    onHome = viewModel::goHome,
+                ),
+            )
+        } ?: Loading()
         is RemoteUiState.React -> AsDrawn { WearReactScreen(state.line) { viewModel.react(state.id, state.line, it) } }
         is RemoteUiState.LockedReaction -> WearLockedReactionScreen(
             state.reaction,
@@ -286,17 +307,24 @@ private fun RemotePage(
             onCancel = viewModel::goBack,
         )
         is RemoteUiState.ChatPicture -> WearChatPictureScreen(state.picture)
-        is RemoteUiState.PhoneText -> WearPhoneTextScreen(
-            state,
-            PageActions(
+        is RemoteUiState.PhoneText -> {
+            val actions = PageActions(
                 onCommand = viewModel::onPage,
                 onDictate = dictate,
                 onWrite = write,
                 onReopen = viewModel::reopenPage,
                 onScreen = { onOpenScreen(MirrorView.CLAUDE) },
                 onHome = viewModel::goHome,
-            ),
-        )
+                onSession = viewModel::openSession,
+                onList = viewModel::showAsList,
+                onReport = viewModel::reportPage,
+            )
+            when {
+                state.sessions.isNotEmpty() && state.problem == null -> WearSessionsScreen(state, actions)
+                state.isTalk -> WearClaudeTalkScreen(state, actions)
+                else -> WearPhoneTextScreen(state, actions)
+            }
+        }
         RemoteUiState.TicketList -> {
             val tickets by viewModel.tickets.collectAsState()
             WearTicketsScreen(
@@ -458,7 +486,7 @@ private fun MoreMenu(
     onHome: () -> Unit,
 ) {
     RemoteList(onHome) {
-        item { ListTitle(stringResource(R.string.remote_more)) }
+        item { ListTitle(stringResource(R.string.remote_more_places)) }
         for (place in ring.more) {
             item {
                 val logo = (place as? RingPlace.App)?.let { icons[it.shortcut.id] }
@@ -491,7 +519,7 @@ private fun labelOf(place: RingPlace): String = when (place) {
     RingPlace.Messages -> stringResource(R.string.remote_messages)
     RingPlace.Screen -> stringResource(R.string.remote_screen)
     RingPlace.Playing -> stringResource(R.string.remote_media)
-    RingPlace.More -> stringResource(R.string.remote_more)
+    RingPlace.More -> stringResource(R.string.remote_more_places)
 }
 
 @Composable

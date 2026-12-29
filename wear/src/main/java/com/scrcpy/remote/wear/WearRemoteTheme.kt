@@ -20,12 +20,14 @@ internal enum class RemoteAccent(val main: Color, val onMain: Color, val text: C
     REMOTE(Color(RemotePalette.ACCENT), Color(RemotePalette.ON_ACCENT), Color(RemotePalette.ACCENT)),
     YOUTUBE(Color(0xFFE6002E), Color.White, Color(0xFFFF7A8A)),
     DEEZER(Color(0xFFA238FF), Color.White, Color(0xFFCBA3FF)),
+    CLAUDE(Color(0xFFE08863), Color(0xFF1B0F08), Color(0xFFE08863)),
     ;
 
     companion object {
         fun of(kind: ShortcutKind?): RemoteAccent = when (kind) {
             ShortcutKind.YOUTUBE -> YOUTUBE
             ShortcutKind.DEEZER -> DEEZER
+            ShortcutKind.CLAUDE -> CLAUDE
             else -> REMOTE
         }
     }

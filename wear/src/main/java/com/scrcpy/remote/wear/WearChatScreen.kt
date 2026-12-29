@@ -45,16 +45,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.scrcpy.remote.watch.Chat
 import com.scrcpy.remote.watch.ChatLine
+import com.scrcpy.remote.watch.MessageFinder
 import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PageRowKind
 import com.scrcpy.remote.watch.Reaction
 import com.scrcpy.remote.watch.RemoteCommand
+import com.scrcpy.remote.watch.RowPlace
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -121,13 +124,24 @@ internal class ChatActions(
     val onPicture: (ImageBitmap) -> Unit,
     val onReply: () -> Unit,
     val onRead: () -> Unit,
-    val onWhole: () -> Unit,
+    /** True for older messages, and false for the latest ones. */
+    val onScroll: (Boolean) -> Unit,
+    val onRefresh: () -> Unit,
+    val onOptions: () -> Unit,
     val onHome: () -> Unit,
 )
 
-/** A tap on a message is to react to it. Opens on the last one, with the way to answer under it. */
+/**
+ * A tap on a message is to react to it. What the notifications told is there at once, and the whole
+ * conversation takes its place as soon as the phone shows it.
+ */
 @Composable
-internal fun WearChatScreen(chat: Chat, pictures: Map<String, ImageBitmap>, actions: ChatActions) {
+internal fun WearChatScreen(chat: Chat, whole: WholeChat?, pictures: Map<String, ImageBitmap>, actions: ChatActions) {
+    val known = whole?.takeIf { it.id == chat.id }
+    if (known != null && known.talk.rows.isNotEmpty()) {
+        WholeTalk(chat, known, pictures, actions)
+        return
+    }
     val group = isGroup(chat)
     key(chat.lines.size) {
         RemoteList(actions.onHome, startAt = chat.lines.size) {
@@ -135,14 +149,154 @@ internal fun WearChatScreen(chat: Chat, pictures: Map<String, ImageBitmap>, acti
             for (line in chat.lines) {
                 item { Bubble(chat, line, group, pictures[line.id], actions) }
             }
+            item { WholeStatus(known) }
             if (chat.canReply) {
                 item {
                     ClaudeChip(stringResource(R.string.remote_chat_reply), WearIcons.Mic, primary = true, onClick = actions.onReply)
                 }
             }
-            if (chat.unread > 0) item { SmallChip(stringResource(R.string.remote_chat_mark_read), actions.onRead) }
-            item { SmallChip(stringResource(R.string.remote_chat_whole), actions.onWhole) }
+            chatFooter(chat, known, actions)
         }
+    }
+}
+
+@Composable
+private fun WholeStatus(whole: WholeChat?) {
+    Text(
+        stringResource(whole?.problem?.text ?: R.string.remote_chat_opening),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.caption3,
+        color = MaterialTheme.colors.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+private fun ScalingLazyListScope.chatFooter(chat: Chat, whole: WholeChat?, actions: ChatActions) {
+    if (whole?.problem != null) item { SmallChip(stringResource(R.string.remote_page_refresh), actions.onRefresh) }
+    if (chat.unread > 0) item { SmallChip(stringResource(R.string.remote_chat_mark_read), actions.onRead) }
+    item { SmallChip(stringResource(R.string.remote_chat_options), actions.onOptions) }
+}
+
+@Composable
+private fun WholeTalk(chat: Chat, whole: WholeChat, pictures: Map<String, ImageBitmap>, actions: ChatActions) {
+    val group = isGroup(chat)
+    // Once the phone is locked, the next messages only come with its notifications.
+    val since = if (whole.problem == null) emptyList() else chat.lines.filter { it.atMs > whole.readAtMs }
+    val last = chat.lines.last()
+    TalkList(
+        title = chat.title,
+        talk = whole.talk,
+        onScroll = actions.onScroll,
+        onMic = actions.onReply.takeIf { chat.canReply },
+        micLabel = stringResource(R.string.remote_chat_reply),
+        onHome = actions.onHome,
+        row = { row, before ->
+            val line = chat.lines.lastOrNull { it.text.isNotEmpty() && MessageFinder.shows(row.text, it.text) }
+            WholeBubble(
+                row,
+                color = colorOf(chat.app),
+                // Said once for all that somebody writes in a row.
+                sender = row.sender.takeIf { group && row.place == RowPlace.START && it != before?.sender }.orEmpty(),
+                reaction = line?.reaction,
+                onClick = line?.takeIf { chat.canReact }?.let { { actions.onLine(it) } },
+            )
+        },
+    ) {
+        for (line in since) item { Bubble(chat, line, group, pictures[line.id], actions) }
+        val picture = pictures[last.id]
+        if (since.isEmpty() && picture != null) item { Picture(picture, actions.onPicture) }
+        if (whole.problem != null) item { WholeStatus(whole) }
+        chatFooter(chat, whole, actions)
+    }
+}
+
+@Composable
+private fun WholeBubble(row: PageRow, color: Color, sender: String, reaction: Reaction?, onClick: (() -> Unit)?) {
+    if (row.place == RowPlace.CENTER) {
+        Text(
+            row.text,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            style = MaterialTheme.typography.caption3,
+            color = MaterialTheme.colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        return
+    }
+    val mine = row.place == RowPlace.END
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+        contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            if (sender.isNotEmpty()) SenderName(sender)
+            BubbleText(row.text, if (mine) color else MaterialTheme.colors.surface, onClick)
+            reaction?.let { Text(it.emoji, fontSize = 14.sp) }
+        }
+    }
+}
+
+@Composable
+private fun SenderName(name: String) {
+    Text(
+        name,
+        style = MaterialTheme.typography.caption3,
+        color = MaterialTheme.colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun BubbleText(text: String, color: Color, onClick: (() -> Unit)?) {
+    val react = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clickable(onClickLabel = stringResource(R.string.remote_chat_react), role = Role.Button, onClick = onClick)
+    }
+    Text(
+        text,
+        modifier = Modifier
+            .widthIn(max = 160.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(color)
+            .then(react)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        color = Color.White,
+        style = MaterialTheme.typography.body2,
+    )
+}
+
+@Composable
+private fun Picture(picture: ImageBitmap, onClick: (ImageBitmap) -> Unit) {
+    Image(
+        picture,
+        contentDescription = stringResource(R.string.remote_chat_picture),
+        modifier = Modifier.widthIn(max = 150.dp).clip(RoundedCornerShape(14.dp)).clickable { onClick(picture) },
+        contentScale = ContentScale.Fit,
+    )
+}
+
+/** What the options of a conversation do. */
+internal class ChatOptionActions(
+    val onPicture: (ImageBitmap) -> Unit,
+    val onRefresh: () -> Unit,
+    val onScreen: () -> Unit,
+    val onList: () -> Unit,
+    val onReport: () -> Unit,
+    val onHome: () -> Unit,
+)
+
+@Composable
+internal fun WearChatOptionsScreen(chat: Chat, pictures: Map<String, ImageBitmap>, actions: ChatOptionActions) {
+    val shown = chat.lines.mapNotNull { pictures[it.id] }
+    RemoteList(actions.onHome) {
+        item { ListTitle(chat.title) }
+        item { ClaudeChip(stringResource(R.string.remote_page_refresh), Icons.Default.Refresh, onClick = actions.onRefresh) }
+        item { ClaudeChip(stringResource(R.string.remote_page_screen), WearIcons.PhoneAndroid, onClick = actions.onScreen) }
+        item { ClaudeChip(stringResource(R.string.remote_page_list), WearIcons.QueueMusic, onClick = actions.onList) }
+        item { SmallChip(stringResource(R.string.remote_page_report), actions.onReport) }
+        if (shown.isNotEmpty()) item { ListTitle(stringResource(R.string.remote_chat_pictures)) }
+        for (picture in shown) item { Picture(picture, actions.onPicture) }
     }
 }
 
@@ -154,40 +308,13 @@ private fun Bubble(chat: Chat, line: ChatLine, group: Boolean, picture: ImageBit
         contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-            if (group && !mine) {
-                Text(
-                    line.sender,
-                    style = MaterialTheme.typography.caption3,
-                    color = MaterialTheme.colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (picture != null) {
-                Image(
-                    picture,
-                    contentDescription = stringResource(R.string.remote_chat_picture),
-                    modifier = Modifier.widthIn(max = 150.dp).clip(RoundedCornerShape(14.dp))
-                        .clickable { actions.onPicture(picture) },
-                    contentScale = ContentScale.Fit,
-                )
-            }
+            if (group && !mine) SenderName(line.sender)
+            if (picture != null) Picture(picture, actions.onPicture)
             if (line.text.isNotEmpty() || picture == null) {
-                val react = Modifier.clickable(
-                    onClickLabel = stringResource(R.string.remote_chat_react),
-                    role = Role.Button,
-                    onClick = { actions.onLine(line) },
-                )
-                Text(
+                BubbleText(
                     line.text.ifEmpty { stringResource(R.string.remote_chat_picture) },
-                    modifier = Modifier
-                        .widthIn(max = 160.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (mine) colorOf(chat.app) else MaterialTheme.colors.surface)
-                        .then(if (chat.canReact && line.text.isNotEmpty()) react else Modifier)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.body2,
+                    color = if (mine) colorOf(chat.app) else MaterialTheme.colors.surface,
+                    onClick = if (chat.canReact && line.text.isNotEmpty()) ({ actions.onLine(line) }) else null,
                 )
             }
             line.reaction?.let { Text(it.emoji, fontSize = 14.sp) }
@@ -285,6 +412,9 @@ internal class PageActions(
     val onReopen: () -> Unit,
     val onScreen: () -> Unit,
     val onHome: () -> Unit,
+    val onSession: (PageRow) -> Unit,
+    val onList: () -> Unit,
+    val onReport: () -> Unit,
 )
 
 /**
@@ -331,6 +461,7 @@ internal fun WearPhoneTextScreen(page: RemoteUiState.PhoneText, actions: PageAct
                 }
             }
             item { SmallChip(stringResource(R.string.remote_page_screen), actions.onScreen) }
+            item { SmallChip(stringResource(R.string.remote_page_report), actions.onReport) }
         }
     }
 }

@@ -17,7 +17,6 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
-import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.TicketStore
 import com.scrcpy.remote.watch.Tickets
 import java.text.SimpleDateFormat
@@ -137,7 +136,11 @@ class RemoteTileService : TileService() {
         val margin = (CLOCK_DP - clockSize(CLOCK_DIGIT_DP)) / 2
         for (place in digitPlaces(time, CLOCK_DIGIT_DP)) {
             digits.addContent(
-                placed(margin + place.x, margin + place.y, image(digitResource(place.digit, place.dark), place.width, place.height).build()),
+                placed(
+                    margin + place.x,
+                    margin + place.y,
+                    image(digitResource(place.digit, place.dark), place.width, place.height).build(),
+                ),
             )
         }
         return placed((page - CLOCK_DP) / 2, (page - CLOCK_DP) / 2, digits.build())
@@ -177,11 +180,16 @@ class RemoteTileService : TileService() {
         }
         val modifiers = when (place) {
             is RingPlace.App ->
-                opens(place.shortcut.id, place.shortcut.label, WearMainActivity.EXTRA_SHORTCUT, ActionBuilders.stringExtra(place.shortcut.id))
+                opens(
+                    place.shortcut.id,
+                    place.shortcut.label,
+                    WearMainActivity.EXTRA_SHORTCUT,
+                    ActionBuilders.stringExtra(place.shortcut.id),
+                )
             RingPlace.Messages -> opens("messages", getString(R.string.remote_messages), WearMainActivity.EXTRA_MESSAGES)
             RingPlace.Screen -> opens("screen", getString(R.string.remote_screen), WearMainActivity.EXTRA_SCREEN)
             RingPlace.Playing -> opens("playing", getString(R.string.remote_media), WearMainActivity.EXTRA_MEDIA)
-            RingPlace.More -> opens("more", getString(R.string.remote_more), WearMainActivity.EXTRA_MORE)
+            RingPlace.More -> opens("more", getString(R.string.remote_more_places), WearMainActivity.EXTRA_MORE)
         }
         modifiers.setBackground(round(halo?.text?.toArgb() ?: RemotePalette.BUTTON, Ring.BUTTON))
         return LayoutElementBuilders.Box.Builder()
