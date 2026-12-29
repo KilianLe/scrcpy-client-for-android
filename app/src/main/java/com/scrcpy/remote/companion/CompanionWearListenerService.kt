@@ -29,6 +29,11 @@ import java.util.concurrent.TimeUnit
 class CompanionWearListenerService : WearableListenerService() {
     private val scope get() = pipeScope
 
+    override fun onCreate() {
+        super.onCreate()
+        RemoteMediaAccessService.keepGoing(applicationContext)
+    }
+
     override fun onMessageReceived(messageEvent: MessageEvent) {
         val sourceNodeId = messageEvent.sourceNodeId
         if (messageEvent.path == WatchRemoteProtocol.PATH_COMMAND) {

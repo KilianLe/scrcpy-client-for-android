@@ -28,7 +28,7 @@ import java.util.concurrent.TimeoutException
  * Tells the watch what plays each time it changes, for its face. Android delivers it later when
  * the watch is out of reach, and nothing is sent while a title only goes on. Main thread only.
  */
-internal class PlayingNews(private val context: Context) {
+internal class PlayingNews private constructor(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val manager = context.getSystemService(MediaSessionManager::class.java)
     private var followed = emptyList<MediaController>()
@@ -43,17 +43,19 @@ internal class PlayingNews(private val context: Context) {
         override fun onSessionDestroyed() = tellSoon()
     }
 
-    fun start() {
+    private fun start(): Boolean {
         val listener = ComponentName(context, RemoteMediaAccessService::class.java)
-        try {
+        return try {
             manager?.addOnActiveSessionsChangedListener(onSessions, listener)
             follow(manager?.getActiveSessions(listener).orEmpty())
+            true
         } catch (e: SecurityException) {
             Log.w(TAG, "What plays cannot be followed", e)
+            false
         }
     }
 
-    fun stop() {
+    private fun stop() {
         manager?.removeOnActiveSessionsChangedListener(onSessions)
         followed.forEach { it.unregisterCallback(onChange) }
         followed = emptyList()
@@ -94,9 +96,26 @@ internal class PlayingNews(private val context: Context) {
         }
     }
 
-    private companion object {
-        const val TAG = "PlayingNews"
-        const val SETTLE_MS = 1_500L
-        const val SEND_SECONDS = 5L
+    companion object {
+        private const val TAG = "PlayingNews"
+        private const val SETTLE_MS = 1_500L
+        private const val SEND_SECONDS = 5L
+
+        private var current: PlayingNews? = null
+
+        /**
+         * Follows what plays for as long as this process lives, whatever started it: Android does
+         * not always start [RemoteMediaAccessService] again after an update of the app.
+         */
+        fun keepGoing(context: Context) {
+            if (current != null || !MediaRemote.hasAccess(context)) return
+            val news = PlayingNews(context.applicationContext)
+            if (news.start()) current = news else news.stop()
+        }
+
+        fun end() {
+            current?.stop()
+            current = null
+        }
     }
 }

@@ -123,6 +123,7 @@ class WatchRemoteActivity : ComponentActivity() {
         canOpenApps = Settings.canDrawOverlays(this)
         canNotify = NotificationManagerCompat.from(this).areNotificationsEnabled()
         canControlMedia = MediaRemote.hasAccess(this)
+        RemoteMediaAccessService.keepGoing(this)
         canReadYouTube = YouTubeAccessService.isAllowed(this)
         canSwitchDebugging = DebugLink.canSwitch(this)
         youTubeFailure = YouTubeScreen.lastFailure

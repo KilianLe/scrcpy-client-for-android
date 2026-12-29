@@ -75,12 +75,10 @@ internal object MediaRemote {
         }
     }
 
-    /** What plays, without what changes all the time or only serves the player's page. */
     fun forFace(context: Context): MediaState? {
         if (!hasAccess(context)) return null
         return try {
-            findController(context, null)?.let { describe(context, it) }
-                ?.copy(positionMs = 0, volume = 0, maxVolume = 0, actions = emptySet(), hasQueue = false, ad = AdState.NONE)
+            findController(context, null)?.let { describe(context, it) }?.forFace()
         } catch (e: SecurityException) {
             Log.w(TAG, "What plays cannot be read", e)
             null

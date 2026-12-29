@@ -3,6 +3,8 @@ package com.scrcpy.remote.wear
 import android.content.Context
 import android.util.Base64
 import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.RemoteReply
+import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.Ticket
 import com.scrcpy.remote.watch.Tickets
 import com.scrcpy.remote.watch.WatchRemoteProtocol
@@ -54,24 +56,41 @@ internal sealed interface FaceNews {
     }
 }
 
-/** What played on the phone the last time it told, and when that was. */
+/** What played on the phone the last time it was heard of. */
 internal class PlayingStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("playing", Context.MODE_PRIVATE)
 
-    val sinceMs: Long get() = System.currentTimeMillis() - prefs.getLong(KEY_TIME, 0L)
+    /** Since the phone was heard of, however little it had to say. */
+    val heardMs: Long get() = System.currentTimeMillis() - prefs.getLong(KEY_HEARD, 0L)
+
+    /** Since what [load] gives has been so: a pause grows old, while what plays is only to be confirmed. */
+    fun sinceMs(media: MediaState?): Long =
+        if (media?.playing == true) heardMs else System.currentTimeMillis() - prefs.getLong(KEY_TIME, 0L)
 
     fun load(): MediaState? = prefs.getString(KEY_NEWS, null)
         ?.let { WatchRemoteProtocol.decodeReply(Base64.decode(it, Base64.NO_WRAP)) }?.media
 
-    /** [news] is a reply of [WatchRemoteProtocol]; without a title, nothing plays any more. */
-    fun save(news: ByteArray) {
-        if (WatchRemoteProtocol.decodeReply(news) == null) return
+    /** Null when nothing plays. True when the face has something else to show. */
+    fun save(media: MediaState?): Boolean {
+        val shown = media?.forFace()
+        val now = System.currentTimeMillis()
+        if (shown == load()) {
+            if (heardMs !in 0..HEARD_STEP_MS) prefs.edit().putLong(KEY_HEARD, now).apply()
+            return false
+        }
+        val status = if (shown == null) RemoteStatus.NO_MEDIA else RemoteStatus.MEDIA
+        val news = WatchRemoteProtocol.encodeReply(RemoteReply(WatchRemoteProtocol.NO_REQUEST, status, media = shown))
         prefs.edit().putString(KEY_NEWS, Base64.encodeToString(news, Base64.NO_WRAP))
-            .putLong(KEY_TIME, System.currentTimeMillis()).apply()
+            .putLong(KEY_TIME, now).putLong(KEY_HEARD, now).apply()
+        return true
     }
 
     private companion object {
         const val KEY_NEWS = "news"
         const val KEY_TIME = "time"
+        const val KEY_HEARD = "heard"
+
+        /** The player asks every few seconds, which is no reason to write each time. */
+        const val HEARD_STEP_MS = 30_000L
     }
 }

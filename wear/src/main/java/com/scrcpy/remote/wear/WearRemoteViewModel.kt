@@ -735,6 +735,11 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         val media = (outcome as? RemoteOutcome.Answered)?.reply?.media
         if (media != null) {
             _media.value = MediaView.Playing(media, SystemClock.elapsedRealtime())
+            // The page of an app that is paused says nothing of another one that may play.
+            val onFace = PlayingStore(getApplication())
+            if ((media.playing || media.shortcut == onFace.load()?.shortcut) && onFace.save(media)) {
+                RemoteComplicationService.refresh(getApplication())
+            }
             // The page opened for whatever plays becomes the page of that app.
             if (_state.value == RemoteUiState.App(null)) {
                 _shortcuts.value.firstOrNull { it.id == media.shortcut }?.let { _state.value = RemoteUiState.App(it) }

@@ -22,7 +22,7 @@ class TicketListenerService : WearableListenerService() {
         val news = events.lastOrNull {
             it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == WatchRemoteProtocol.PATH_PLAYING
         }?.dataItem?.data ?: return
-        PlayingStore(this).save(news)
-        RemoteComplicationService.refresh(this)
+        val reply = WatchRemoteProtocol.decodeReply(news) ?: return
+        if (PlayingStore(this).save(reply.media)) RemoteComplicationService.refresh(this)
     }
 }

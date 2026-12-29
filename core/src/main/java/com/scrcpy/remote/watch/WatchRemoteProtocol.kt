@@ -118,7 +118,11 @@ data class MediaState(
     /** True when the app shares what plays next. */
     val hasQueue: Boolean = false,
     val ad: AdState = AdState.NONE,
-)
+) {
+    /** Without what changes all the time, or only serves the player's page. */
+    fun forFace(): MediaState =
+        copy(positionMs = 0, volume = 0, maxVolume = 0, actions = emptySet(), hasQueue = false, ad = AdState.NONE)
+}
 
 /** [id] is the playing app's own number for this place in its queue. */
 data class QueueItem(val id: Long, val title: String, val subtitle: String, val current: Boolean)

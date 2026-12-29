@@ -16,8 +16,16 @@ import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
+import com.scrcpy.remote.watch.RemoteCommand
+import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.TicketStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.util.Locale
 
@@ -40,14 +48,34 @@ class RemoteComplicationService : ComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         dataFor(type, Shown(R.drawable.ic_face_video, "YouTube", getString(R.string.remote_media), getString(R.string.remote_media), null))
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
-        listener.onComplicationData(dataFor(request.complicationType, shownNow()))
+        scope.launch {
+            askPhone()
+            listener.onComplicationData(dataFor(request.complicationType, shownNow()))
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    /** The phone tells what plays by itself, but it may not have been able to. */
+    private suspend fun askPhone() {
+        val store = PlayingStore(this)
+        if (store.heardMs in 0..FRESH_MS) return
+        val outcome = withTimeoutOrNull(ASK_MS) { WearRemoteClient.send(applicationContext, RemoteCommand.GetMedia()) }
+        val reply = (outcome as? RemoteOutcome.Answered)?.reply ?: return
+        if (reply.status == RemoteStatus.MEDIA || reply.status == RemoteStatus.NO_MEDIA) store.save(reply.media)
     }
 
     private fun shownNow(): Shown {
         val playing = PlayingStore(this)
         val shortcuts = WearRemoteStore(this).shortcuts()
-        val news = FaceNews.of(playing.load(), playing.sinceMs, TicketStore(this).load(), LocalDateTime.now())
+        val media = playing.load()
+        val news = FaceNews.of(media, playing.sinceMs(media), TicketStore(this).load(), LocalDateTime.now())
         return when (news) {
             is FaceNews.Playing -> Shown(
                 picture = when {
@@ -110,6 +138,12 @@ class RemoteComplicationService : ComplicationDataSourceService() {
     }
 
     companion object {
+        /** The phone has just told, so there is nothing to ask. */
+        private const val FRESH_MS = 60_000L
+
+        /** Android does not wait for long. */
+        private const val ASK_MS = 6_000L
+
         /** To be called when what the face shows has changed. */
         fun refresh(context: Context) {
             ComplicationDataSourceUpdateRequester
