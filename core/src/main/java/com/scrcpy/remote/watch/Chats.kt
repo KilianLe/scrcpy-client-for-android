@@ -66,13 +66,34 @@ object Chats {
         return ChatLine(hash("$atMs\n$from\n$said", 8), atMs.coerceAtLeast(0), from, said, hasPicture)
     }
 
-    /** [known] with what a notification adds to it: each one only repeats the last messages. */
+    /**
+     * [known] with what a notification adds to it: each one only repeats the last messages. One that
+     * was edited takes the place of what it said before, and one taken back goes away.
+     */
     fun merged(known: List<ChatLine>, told: List<ChatLine>): List<ChatLine> {
-        val kept = known.map { line ->
+        val kept = known.filterNot { isGone(it, told) }.map { line ->
             if (told.any { it.id == line.id && it.hasPicture }) line.copy(hasPicture = true) else line
         }
         val new = told.distinctBy { it.id }.filter { line -> known.none { it.id == line.id || isEcho(it, line) } }
+            .map { line -> known.firstOrNull { isBefore(it, line, told) }?.let { line.copy(reaction = it.reaction) } ?: line }
         return (kept + new).sortedBy { it.atMs }.takeLast(MAX_LINES)
+    }
+
+    /** How many messages of [told] are news: neither known, nor an edit, nor before the user's own last answer. */
+    fun countNew(known: List<ChatLine>, told: List<ChatLine>): Int =
+        merged(known, told).takeLastWhile { it.sender.isNotEmpty() }
+            .count { line -> known.none { it.id == line.id || isBefore(it, line, told) } }
+
+    /** Whether [old] is what [line] said before it was edited: its time stays the same. */
+    private fun isBefore(old: ChatLine, line: ChatLine, told: List<ChatLine>): Boolean =
+        old.atMs == line.atMs && old.sender == line.sender && told.none { it.id == old.id }
+
+    /** A notification repeats messages without a gap: one missing among them is no longer in the conversation. */
+    private fun isGone(line: ChatLine, told: List<ChatLine>): Boolean {
+        if (told.isEmpty() || told.any { it.id == line.id }) return false
+        val isInside = line.atMs > told.minOf { it.atMs } && line.atMs < told.maxOf { it.atMs }
+        // The user's own answers may have another time in the notification, or not be in it at all.
+        return told.any { isBefore(line, it, told) } || (isInside && line.sender.isNotEmpty())
     }
 
     private fun isEcho(known: ChatLine, told: ChatLine): Boolean =
@@ -158,15 +179,40 @@ object MessageFinder {
     /** An app may read a message out with its sender and its time. */
     private const val MAX_AROUND = 60
 
-    fun shows(label: String, message: String): Boolean {
+    /** What Messenger adds for screen readers after some messages, longer than many of them. */
+    private val hint = Regex(
+        "[,.] ((appuye|touche)[zr] (deux fois|longuement|et maintenez|de mani\u00E8re)|double[- ]tap|tap (twice|and hold)).*$",
+    )
+
+    /** Above the message an answer is about, which Messenger shows again there. */
+    private val answerTitle = Regex("\\b(r\u00E9pondu \u00E0|replied to)")
+    private const val MAX_TITLE = 100
+
+    /** With the [sender], a message of a few letters is found too, if it is all that the label says. */
+    fun shows(label: String, message: String, sender: String = ""): Boolean {
         val wanted = plain(message)
         val seen = plain(label)
-        if (wanted.isEmpty()) return false
+        return wanted.isNotEmpty() && (says(seen, wanted, plain(sender)) || says(seen.replace(hint, ""), wanted, plain(sender)))
+    }
+
+    private fun says(seen: String, wanted: String, sender: String): Boolean {
         if (seen == wanted) return true
-        if (wanted.length < MIN_PART || seen.length > wanted.length + MAX_AROUND) return false
+        if (wanted.length < MIN_PART) {
+            val name = seen.removeSuffix(", $wanted")
+            // Messenger may only show the first name.
+            return name != seen && ',' !in name && sender.isNotEmpty() &&
+                name.substringBefore(' ') == sender.substringBefore(' ')
+        }
+        if (seen.length > wanted.length + MAX_AROUND) return false
         val at = seen.indexOf(wanted)
         if (at < 0) return false
         return !isInWord(seen, at - 1, at) && !isInWord(seen, at + wanted.length - 1, at + wanted.length)
+    }
+
+    /** "Léa a répondu à Tom". A message itself is read out after its sender and a comma. */
+    fun isAnswerTitle(label: String): Boolean {
+        val text = plain(label)
+        return text.length <= MAX_TITLE && ',' !in text && answerTitle.containsMatchIn(text)
     }
 
     /**

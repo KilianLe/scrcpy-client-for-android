@@ -75,6 +75,41 @@ class ChatsTest {
         assertEquals(listOf(known.copy(hasPicture = true)), merged)
     }
 
+    @Test fun anEditedMessageTakesThePlaceOfTheOldOne() {
+        val first = line(1_000, "Léa", "Coucou")
+        val old = line(2_000, "Léa", "On se voit a 8h").copy(reaction = Reaction.LIKE)
+        val edited = line(2_000, "Léa", "On se voit à 9h")
+        val known = listOf(first, old)
+        assertEquals(listOf(first, edited.copy(reaction = Reaction.LIKE)), Chats.merged(known, listOf(first, edited)))
+        assertEquals(0, Chats.countNew(known, listOf(first, edited)))
+        // Some apps may give it the time of the edit.
+        val later = line(3_000, "Léa", "On se voit à 9h")
+        assertEquals(listOf(first, later), Chats.merged(known, listOf(first, later)))
+    }
+
+    @Test fun messagesOfTheSameMomentAreNotTakenForAnEdit() {
+        val one = line(1_000, "Léa", "Un")
+        val two = line(1_000, "Léa", "Deux")
+        assertEquals(listOf(one, two), Chats.merged(listOf(one), listOf(one, two)))
+        assertEquals(1, Chats.countNew(listOf(one), listOf(one, two)))
+        assertEquals(2, Chats.merged(listOf(one), listOf(one, line(1_000, "Tom", "Deux"))).size)
+    }
+
+    @Test fun aMessageTakenBackGoesAwayButNotTheUsersOwn() {
+        val lines = listOf(line(1_000, "Léa", "Un"), line(2_000, "Léa", "Deux"), line(3_000, "", "Moi"), line(4_000, "Léa", "Trois"))
+        val left = listOf(lines[0], lines[3])
+        assertEquals(listOf(lines[0], lines[2], lines[3]), Chats.merged(lines, left))
+        // What came before the notification is still there.
+        assertEquals(lines, Chats.merged(lines, listOf(lines[3])))
+    }
+
+    @Test fun onlyWhatFollowsTheUsersAnswerIsNew() {
+        val known = listOf(line(1_000, "Léa", "Un"))
+        val told = known + line(2_000, "Léa", "Deux") + line(3_000, "", "Moi") + line(4_000, "Léa", "Trois")
+        assertEquals(1, Chats.countNew(known, told))
+        assertEquals(0, Chats.countNew(told, told))
+    }
+
     @Test fun onlyTheLastMessagesAreKept() {
         val lines = (1..Chats.MAX_LINES + 5).map { line(it.toLong(), "Léa", "message $it") }
         assertEquals("message 6", Chats.merged(emptyList(), lines).first().text)
@@ -90,6 +125,25 @@ class ChatsTest {
         assertFalse(MessageFinder.shows("Les gardes", "garde"))
         assertFalse(MessageFinder.shows("Regarde la vue ! " + "et la suite ".repeat(10), "Regarde la vue !"))
         assertFalse(MessageFinder.shows("Regarde", ""))
+    }
+
+    @Test fun whatMessengerAddsAroundAMessageIsLeftOut() {
+        val hint = ", Appuyez deux fois pour voir la date et l\u2019heure d\u2019envoi/de lecture"
+        assertTrue(MessageFinder.shows("Léa, Quelqu\u2019un vient ce soir ?$hint", "Quelqu'un vient ce soir ?"))
+        assertTrue(MessageFinder.shows("Léa, ok$hint", "ok", "Léa Martin"))
+        assertTrue(MessageFinder.shows("Léa, \uD83D\uDE02", "\uD83D\uDE02", "Léa"))
+        assertFalse(MessageFinder.shows("Tom, ok", "ok", "Léa"))
+        assertFalse(MessageFinder.shows("Léa, oui, ok", "ok", "Léa"))
+        assertFalse(MessageFinder.shows("Léa, ok, on y va", "ok", "Léa"))
+        assertFalse(MessageFinder.shows("Léa, Demain$hint", "Quelqu'un vient ce soir ?"))
+    }
+
+    @Test fun theTitleOfAnAnswerIsRecognised() {
+        assertTrue(MessageFinder.isAnswerTitle("Léa a répondu à Tom"))
+        assertTrue(MessageFinder.isAnswerTitle("Léa a répondu à son propre message"))
+        assertTrue(MessageFinder.isAnswerTitle("Tom replied to you"))
+        assertFalse(MessageFinder.isAnswerTitle("Léa, j'ai répondu à Tom"))
+        assertFalse(MessageFinder.isAnswerTitle("Répondre à Tom"))
     }
 
     @Test fun aReactionNeverGoesToADoubtfulMessage() {

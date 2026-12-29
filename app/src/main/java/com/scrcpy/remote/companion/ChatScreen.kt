@@ -26,6 +26,12 @@ internal object ChatScreen {
     /** After that, a message that is not there is further up. */
     private const val LOADING_MS = 2_000L
     private const val MAX_SCROLLS = 3
+
+    /** For the page to stop moving and show its messages, before it is scrolled again. */
+    private const val SCROLLING_MS = 700L
+
+    /** Messages above the wanted one that tell the page is already high enough. */
+    private const val OLDER = 4
     private const val BAR_MS = 1_300L
     private const val CLOSING_MS = 1_500L
     private const val POLL_MS = 150L
@@ -37,6 +43,11 @@ internal object ChatScreen {
     private const val ENOUGH = 3
 
     private class Labelled(val node: AccessibilityNodeInfo, val text: String, val bounds: Rect)
+
+    /** A bubble of the conversation, with all that it says. */
+    private class Bubble(val node: AccessibilityNodeInfo, val texts: List<String>, val bounds: Rect) {
+        fun shows(line: ChatLine) = texts.any { MessageFinder.shows(it, line.text, line.sender) }
+    }
 
     private class Choice(val reaction: Reaction, val node: AccessibilityNodeInfo, val bounds: Rect)
 
@@ -61,12 +72,19 @@ internal object ChatScreen {
         val problem = withTimeoutOrNull(ALL_MS) { put(service, line, lines, reaction) } ?: "too slow"
         if (problem.isNotEmpty()) {
             lastFailure = "$problem\nbuttons of the notification: $buttons\n" +
-                service.windowsOf(MESSENGER).joinToString("---\n") { window -> outlineOf(window) { ReactionWords.of(it)?.name } }
+                service.windowsOf(MESSENGER).joinToString("---\n") { window -> outlineOf(window) { noteOn(it, line) } }
             // Whatever is open over the conversation is not to be left there.
             if (choicesIn(service, emptySet()).isNotEmpty()) service.goBackIn(MESSENGER)
         }
         if (!wasInFront && service.windowInFront(setOf(MESSENGER)) != null) service.leaveApp()
         return if (problem.isEmpty()) RemoteStatus.DONE else RemoteStatus.NO_REACTION
+    }
+
+    /** What the report says of a text, which it does not show. */
+    private fun noteOn(text: String, line: ChatLine): String? = when {
+        MessageFinder.shows(text, line.text, line.sender) -> "THE MESSAGE"
+        MessageFinder.isAnswerTitle(text) -> "ANSWER"
+        else -> ReactionWords.of(text)?.name
     }
 
     /** Empty once done, otherwise what went wrong. */
@@ -76,14 +94,16 @@ internal object ChatScreen {
         lines: List<ChatLine>,
         reaction: Reaction,
     ): String {
-        val message = reach(service, line, lines) ?: return "the message is not on the screen, or not only once"
+        val message = reach(service, line, lines)
+            ?: return "the message is there ${bubblesIn(service).count { it.shows(line) }} times, " +
+                "and known ${lines.count { it.text == line.text }} times"
         val before = labelsOf(service)
         generateSequence(message) { it.parent }.take(MAX_PARENTS)
             .any { it.isLongClickable && it.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK) }
         var choices = waitForChoices(service, before)
         if (choices.isEmpty()) {
             // The page may have moved: a finger only goes down where the message is now.
-            val now = placeIn(service, line, lines) ?: return "the message is gone"
+            val now = placeIn(bubblesIn(service), line, lines) ?: return "the message is gone"
             val bounds = boundsOf(now)
             if (!service.hold(bounds.exactCenterX(), bounds.exactCenterY())) return "the touch was refused"
             choices = waitForChoices(service, before)
@@ -102,39 +122,57 @@ internal object ChatScreen {
     /** Waits for the message to be there and to stop moving. */
     private suspend fun reach(service: YouTubeAccessService, line: ChatLine, lines: List<ChatLine>): AccessibilityNodeInfo? {
         val start = SystemClock.elapsedRealtime()
+        val older = lines.takeWhile { it.id != line.id }.takeLast(OLDER)
         var last: Rect? = null
         var scrolls = 0
+        var nextScroll = start + LOADING_MS
         while (SystemClock.elapsedRealtime() - start < REACH_MS) {
-            val place = placeIn(service, line, lines)
+            val bubbles = bubblesIn(service)
+            val place = placeIn(bubbles, line, lines)
             val bounds = place?.let(::boundsOf)
             if (place != null && bounds == last) return place
             last = bounds
-            if (place == null && scrolls < MAX_SCROLLS && SystemClock.elapsedRealtime() - start > LOADING_MS) {
+            // Once an older message shows, the wanted one is not further up.
+            val isHighEnough = bubbles.any { bubble -> older.any(bubble::shows) }
+            if (place == null && !isHighEnough && scrolls < MAX_SCROLLS && SystemClock.elapsedRealtime() > nextScroll) {
                 scrolls++
                 conversationIn(service)?.let(::mainListOf)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                nextScroll = SystemClock.elapsedRealtime() + SCROLLING_MS
             }
             delay(POLL_MS)
         }
         return null
     }
 
-    private fun placeIn(service: YouTubeAccessService, line: ChatLine, lines: List<ChatLine>): AccessibilityNodeInfo? {
-        val window = conversationIn(service) ?: return null
+    private fun placeIn(bubbles: List<Bubble>, line: ChatLine, lines: List<ChatLine>): AccessibilityNodeInfo? {
+        val shown = mutableListOf<Bubble>()
+        for (bubble in bubbles.filter { it.shows(line) }) {
+            // A bubble may say again what the text inside it says: the innermost one is kept.
+            shown.removeAll { it.bounds.contains(bubble.bounds) }
+            shown += bubble
+        }
+        shown.sortBy { it.bounds.top }
+        return MessageFinder.placeOf(line, lines, shown.size)?.let { shown[it].node }
+    }
+
+    /** What the conversation shows, without the messages shown again above their answers. */
+    private fun bubblesIn(service: YouTubeAccessService): List<Bubble> {
+        val window = conversationIn(service) ?: return emptyList()
         val list = mainListOf(window)?.let(::boundsOf) ?: boundsOf(window)
-        val found = mutableListOf<Labelled>()
+        val all = mutableListOf<Bubble>()
         visit(window) { node, _ ->
-            val text = listOfNotNull(node.contentDescription, node.text).map { it.toString() }
-                .firstOrNull { MessageFinder.shows(it, line.text) }
+            val texts = listOfNotNull(node.contentDescription, node.text).map { it.toString() }.filter { it.isNotBlank() }
             val bounds = boundsOf(node)
-            if (text != null && !node.isEditable && list.contains(bounds.centerX(), bounds.centerY())) {
-                // A bubble may say again what the text inside it says: the innermost one is kept.
-                found.removeAll { it.bounds.contains(bounds) }
-                found += Labelled(node, text, bounds)
+            if (texts.isNotEmpty() && !node.isEditable && list.contains(bounds.centerX(), bounds.centerY())) {
+                all += Bubble(node, texts, bounds)
             }
             true
         }
-        val shown = found.sortedBy { it.bounds.top }
-        return MessageFinder.placeOf(line, lines, shown.size)?.let { shown[it].node }
+        val (titles, others) = all.partition { bubble -> bubble.texts.any(MessageFinder::isAnswerTitle) }
+        val repeated = titles.mapNotNull { title ->
+            others.filter { it.bounds.top >= title.bounds.centerY() }.minByOrNull { it.bounds.top }?.bounds
+        }
+        return others.filter { bubble -> repeated.none { it.contains(bubble.bounds) || bubble.bounds.contains(it) } }
     }
 
     /**

@@ -208,8 +208,7 @@ internal object MessageBook {
         val old = before?.chat?.lines.orEmpty()
         val lines = Chats.merged(old, told.lines)
         if (lines.isEmpty()) return
-        // What came before the user's own last answer has been read.
-        val new = lines.takeLastWhile { it.sender.isNotEmpty() }.count { line -> old.none { it.id == line.id } }
+        val new = Chats.countNew(old, told.lines)
         val actions = actionsOf(notification)
         synchronized(book) {
             val entry = book.getOrPut(id) {
