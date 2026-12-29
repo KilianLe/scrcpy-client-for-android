@@ -159,7 +159,7 @@ class WatchRemoteProtocolTest {
 
     @Test fun repliesSurviveTheTrip() {
         val withRow = setOf(RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.SCREEN, RemoteStatus.LINK,
-            RemoteStatus.RELAY)
+            RemoteStatus.RELAY, RemoteStatus.CHAT)
         for (status in RemoteStatus.entries - withRow) {
             val reply = RemoteReply(id, status)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
