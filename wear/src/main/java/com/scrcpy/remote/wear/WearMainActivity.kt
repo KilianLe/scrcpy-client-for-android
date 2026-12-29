@@ -444,7 +444,7 @@ class WearMainActivity : ComponentActivity() {
         val media = intent.getBooleanExtra(EXTRA_MEDIA, false)
         val tickets = intent.getBooleanExtra(EXTRA_TICKETS, false)
         val chat = intent.getStringExtra(EXTRA_CHAT)?.takeIf(Chats::isValidId)
-        val messages = intent.component?.className == MESSAGES_ALIAS
+        val messages = intent.component?.className == MESSAGES_ALIAS || intent.getBooleanExtra(EXTRA_MESSAGES, false)
         // A tap on the tile starts afresh, whatever page the app was left on.
         if (dictate || media || tickets || messages || chat != null || shortcut != null) remoteViewModel.goHome()
         when {
@@ -520,6 +520,7 @@ class WearMainActivity : ComponentActivity() {
         const val EXTRA_DICTATE = "dictate"
         const val EXTRA_MEDIA = "media"
         const val EXTRA_TICKETS = "tickets"
+        const val EXTRA_MESSAGES = "messages"
 
         /** The id of a conversation, then of the message to react to in it, or an answer to send again. */
         const val EXTRA_CHAT = "chat"

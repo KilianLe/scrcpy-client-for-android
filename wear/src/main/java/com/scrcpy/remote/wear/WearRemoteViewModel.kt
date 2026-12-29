@@ -429,6 +429,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         ChatBook.saveList(reply.chats)
         store.hasMessages = reply.status == RemoteStatus.CHATS
         _hasMessages.value = reply.status == RemoteStatus.CHATS
+        RemoteTileService.onMessages(getApplication())
     }
 
     fun openChats() {
