@@ -103,4 +103,48 @@
         <item>No</item>
         <item>Explain more simply</item>
     </string-array>
+    <string name="remote_messages">Messages</string>
+    <string name="remote_my_messages">My messages</string>
+    <string name="remote_message_prompt">Your message</string>
+    <string name="remote_chats_none">The messages your phone receives from now on will be here.</string>
+    <string name="remote_chat_me">Me</string>
+    <string name="remote_chat_picture">Picture</string>
+    <string name="remote_chat_react">React</string>
+    <string name="remote_chat_reply">Reply</string>
+    <string name="remote_chat_send">Send</string>
+    <string name="remote_chat_mark_read">Mark as read</string>
+    <string name="remote_chat_whole">Whole conversation</string>
+    <string name="remote_chat_unsent">Not confirmed: %1$s</string>
+    <string name="remote_no_message_access">Choose the message apps in the app of the phone.</string>
+    <string name="remote_chat_gone">The phone does not have this conversation any more. Wait for a new message.</string>
+    <string name="remote_not_sent">Not sent: the app takes no answer to this message any more.</string>
+    <string name="remote_no_reaction">The reaction could not be put. The app of the phone has a report to send.</string>
+    <string name="remote_waiting">It will be put when you unlock the phone.</string>
+    <string name="remote_no_screen_access">In the app of the phone, allow it to act in Messenger and Claude.</string>
+    <string name="remote_no_page">The phone shows something else, or its screen is off.</string>
+    <string name="remote_react_locked">The phone is locked.</string>
+    <string name="remote_react_later">%1$s when unlocked</string>
+    <string name="remote_react_message">%1$s as a message</string>
+    <string name="remote_page_up">Further up</string>
+    <string name="remote_page_down">Further down</string>
+    <string name="remote_page_field">Write here</string>
+    <string name="remote_page_write_again">Write again: %1$s</string>
+    <string name="remote_page_reopen">Open again</string>
+    <string name="remote_page_screen">See the screen</string>
+    <string-array name="remote_reactions">
+        <item>Heart</item>
+        <item>Laugh</item>
+        <item>Wow</item>
+        <item>Sad</item>
+        <item>Angry</item>
+        <item>Like</item>
+    </string-array>
+    <string-array name="remote_message_answers">
+        <item>Yes</item>
+        <item>No</item>
+        <item>OK</item>
+        <item>On my way</item>
+        <item>I\'ll call you back</item>
+        <item>Thanks!</item>
+    </string-array>
 </resources>

@@ -8,14 +8,22 @@ import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.TicketStore
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 
-/** Keeps the tickets and what plays, which the phone sends when they change, even while the app is closed. */
+/** Keeps the tickets, the messages and what plays, which the phone sends when they change, even while the app is closed. */
 class TicketListenerService : WearableListenerService() {
     override fun onMessageReceived(messageEvent: MessageEvent) {
-        if (messageEvent.path != WatchRemoteProtocol.PATH_TICKETS) return
+        // Android hands over all that comes under the paths of the manifest.
+        val path = messageEvent.path
+        val aboutChat = path == WatchRemoteProtocol.PATH_CHAT_NEW || path == WatchRemoteProtocol.PATH_CHAT_CHANGED
+        if (path != WatchRemoteProtocol.PATH_TICKETS && !aboutChat) return
         val reply = WatchRemoteProtocol.decodeReply(messageEvent.data) ?: return
-        if (reply.status != RemoteStatus.TICKETS) return
-        TicketStore(this).save(reply.tickets)
-        RemoteComplicationService.refresh(this)
+        if (aboutChat) {
+            val chat = reply.chat?.takeIf { it.lines.isNotEmpty() } ?: return
+            ChatBook.save(chat)
+            ChatNotifier.update(this, chat, new = path == WatchRemoteProtocol.PATH_CHAT_NEW)
+        } else if (reply.status == RemoteStatus.TICKETS) {
+            TicketStore(this).save(reply.tickets)
+            RemoteComplicationService.refresh(this)
+        }
     }
 
     override fun onDataChanged(events: DataEventBuffer) {

@@ -1,6 +1,7 @@
 package com.scrcpy.remote.wear
 
 import android.app.Activity
+import android.app.RemoteInput
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -64,6 +65,7 @@ import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.ShortcutKind
 import com.scrcpy.remote.watch.VideoPage
 import com.scrcpy.remote.watch.Tickets
+import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import kotlin.math.PI
@@ -88,8 +90,13 @@ internal fun WearRemoteScreen(
     val icons by viewModel.icons.collectAsState()
     val media by viewModel.media.collectAsState()
     val crash by viewModel.crash.collectAsState()
-    val forClaude = state is RemoteUiState.Claude || state is RemoteUiState.AskClaude
-    val prompt = stringResource(if (forClaude) R.string.remote_claude_prompt else R.string.remote_dictation_prompt)
+    val prompt = stringResource(
+        when (state) {
+            is RemoteUiState.Claude, is RemoteUiState.AskClaude -> R.string.remote_claude_prompt
+            is RemoteUiState.ChatReply, is RemoteUiState.ChatConfirm, is RemoteUiState.PhoneText -> R.string.remote_message_prompt
+            else -> R.string.remote_dictation_prompt
+        },
+    )
     val dictation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             viewModel.onDictated(
@@ -108,6 +115,20 @@ internal fun WearRemoteScreen(
             viewModel.onDictationUnavailable()
         }
     }
+    val typing = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.let { RemoteInput.getResultsFromIntent(it) }?.getCharSequence(KEY_TYPED)
+            ?.toString()?.let(WatchRemoteProtocol::cleanPrompt)?.let(viewModel::onWritten)
+    }
+    // The watch's own page to type, draw or pick an emoji. A watch without it still has the voice.
+    val write: () -> Unit = {
+        try {
+            typing.launch(
+                Intent(ACTION_WRITE).putExtra(EXTRA_FIELDS, arrayOf(RemoteInput.Builder(KEY_TYPED).setLabel(prompt).build())),
+            )
+        } catch (_: ActivityNotFoundException) {
+            dictate()
+        }
+    }
 
     LaunchedEffect(dictateNow) {
         if (dictateNow) {
@@ -122,7 +143,7 @@ internal fun WearRemoteScreen(
         return
     }
     WearRemoteTheme(accentOf(state)) {
-        RemotePage(viewModel, state, shortcuts, icons, media, dictate, onOpenScreen)
+        RemotePage(viewModel, state, shortcuts, icons, media, dictate, write, onOpenScreen)
     }
 }
 
@@ -144,17 +165,22 @@ private fun RemotePage(
     icons: Map<String, ImageBitmap>,
     media: MediaView,
     dictate: () -> Unit,
+    write: () -> Unit,
     onOpenScreen: (MirrorView) -> Unit,
 ) {
+    val chats by viewModel.chats.collectAsState()
     when (state) {
         RemoteUiState.Home -> {
             val tickets by viewModel.tickets.collectAsState()
+            val hasMessages by viewModel.hasMessages.collectAsState()
             RemoteRing(
                 shortcuts = shortcuts,
                 icons = icons,
                 playing = (media as? MediaView.Playing)?.media?.takeIf { it.playing },
                 hasTicket = LocalDateTime.now().let { now -> tickets.any { Tickets.isToday(it, now) } },
+                unread = if (hasMessages) chats.values.any { it.unread > 0 } else null,
                 onDictate = dictate,
+                onMessages = viewModel::openChats,
                 onShortcut = { viewModel.openShortcut(it) },
                 onOpenMedia = { viewModel.openMedia() },
                 onOpenScreen = { onOpenScreen(MirrorView.PHONE) },
@@ -207,6 +233,63 @@ private fun RemotePage(
             onSend = { viewModel.sendToClaude(it, state.prompt) },
             onDictateAgain = dictate,
             onCancel = viewModel::goBack,
+        )
+        RemoteUiState.ChatList -> WearChatsScreen(
+            chats.values.sortedByDescending { it.lines.last().atMs },
+            onPick = { viewModel.openChat(it.id) },
+            onHome = viewModel::goHome,
+        )
+        is RemoteUiState.ChatShown -> {
+            val pictures by viewModel.chatPictures.collectAsState()
+            val chat = chats[state.id]
+            if (chat == null) {
+                Loading()
+            } else {
+                WearChatScreen(
+                    chat,
+                    pictures,
+                    ChatActions(
+                        onLine = { viewModel.chooseReaction(chat.id, it) },
+                        onPicture = viewModel::showPicture,
+                        onReply = { viewModel.openReply(chat.id) },
+                        onRead = { viewModel.markRead(chat.id) },
+                        onWhole = { viewModel.send(RemoteCommand.OpenChat(chat.id)) },
+                        onHome = viewModel::goHome,
+                    ),
+                )
+            }
+        }
+        is RemoteUiState.React -> AsDrawn { WearReactScreen(state.line) { viewModel.react(state.id, state.line, it) } }
+        is RemoteUiState.LockedReaction -> WearLockedReactionScreen(
+            state.reaction,
+            onLater = { viewModel.react(state.id, state.line, state.reaction, later = true) },
+            onMessage = { viewModel.confirmReply(state.id, state.reaction.emoji) },
+            onCancel = viewModel::goBack,
+        )
+        is RemoteUiState.ChatReply -> WearReplyScreen(
+            chats[state.id]?.title.orEmpty(),
+            onDictate = dictate,
+            onWrite = write,
+            onText = { viewModel.confirmReply(state.id, it) },
+        )
+        is RemoteUiState.ChatConfirm -> WearConfirmReplyScreen(
+            state.text,
+            onSend = { viewModel.sendReply(state.id, state.text) },
+            onDictate = dictate,
+            onWrite = write,
+            onCancel = viewModel::goBack,
+        )
+        is RemoteUiState.ChatPicture -> WearChatPictureScreen(state.picture)
+        is RemoteUiState.PhoneText -> WearPhoneTextScreen(
+            state,
+            PageActions(
+                onCommand = viewModel::onPage,
+                onDictate = dictate,
+                onWrite = write,
+                onReopen = viewModel::reopenPage,
+                onScreen = { onOpenScreen(MirrorView.CLAUDE) },
+                onHome = viewModel::goHome,
+            ),
         )
         RemoteUiState.TicketList -> {
             val tickets by viewModel.tickets.collectAsState()
@@ -297,10 +380,15 @@ private fun AppPage(
             onOpen = open,
         )
         media is MediaView.Unavailable -> ResultMessage(media.message, onClose = viewModel::goBack)
-        else -> Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            val loading = stringResource(R.string.remote_loading)
-            CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
-        }
+        else -> Loading()
+    }
+}
+
+@Composable
+internal fun Loading() {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        val loading = stringResource(R.string.remote_loading)
+        CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
     }
 }
 
@@ -330,7 +418,10 @@ private fun RemoteRing(
     playing: MediaState?,
     /** For today. */
     hasTicket: Boolean,
+    /** Whether a message waits to be read, or null when the phone gives none. */
+    unread: Boolean?,
     onDictate: () -> Unit,
+    onMessages: () -> Unit,
     onShortcut: (RemoteShortcut) -> Unit,
     onOpenMedia: () -> Unit,
     onOpenScreen: () -> Unit,
@@ -342,7 +433,7 @@ private fun RemoteRing(
         val radius = (min(maxWidth, maxHeight) - RING_BUTTON_SIZE) / 2 - RING_MARGIN
         // An app that plays without being a shortcut is reached by a button of its own.
         val otherPlays = playing != null && shortcuts.none { it.id == playing.shortcut }
-        val count = shortcuts.size + if (otherPlays) 2 else 1
+        val count = shortcuts.size + 1 + (if (unread != null) 1 else 0) + (if (otherPlays) 1 else 0)
         shortcuts.forEachIndexed { index, shortcut ->
             RingButton(
                 label = shortcut.label,
@@ -364,6 +455,16 @@ private fun RemoteRing(
             modifier = ringOffset(shortcuts.size, count, radius),
             onClick = onOpenScreen,
         )
+        if (unread != null) {
+            RingButton(
+                label = stringResource(R.string.remote_messages),
+                logo = null,
+                picture = WearIcons.Chat,
+                modifier = ringOffset(shortcuts.size + 1, count, radius),
+                halo = RemoteAccent.REMOTE.text.takeIf { unread },
+                onClick = onMessages,
+            )
+        }
         if (otherPlays) {
             RingButton(
                 label = stringResource(R.string.remote_media),
@@ -403,7 +504,7 @@ private fun RingButton(
     logo: ImageBitmap?,
     picture: ImageVector?,
     modifier: Modifier,
-    /** Drawn around the app that is playing, and around the one with a ticket for today. */
+    /** Drawn around the app that is playing, the one with a ticket for today, and messages to read. */
     halo: Color? = null,
     onClick: () -> Unit,
 ) {
@@ -539,3 +640,8 @@ private val RING_MARGIN = 4.dp
 private val CLOCK_SIZE = 86.dp
 private val CLOCK_DIGIT_HEIGHT = 32.dp
 private const val RESULT_DISPLAY_MS = 2_000L
+
+/** The page of Wear OS to write a text, which Google documents only through a library of its own. */
+private const val ACTION_WRITE = "android.support.wearable.input.action.REMOTE_INPUT"
+private const val EXTRA_FIELDS = "android.support.wearable.input.extra.REMOTE_INPUTS"
+private const val KEY_TYPED = "typed"

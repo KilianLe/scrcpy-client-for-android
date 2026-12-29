@@ -107,7 +107,7 @@ internal fun WearWriteScreen(
 }
 
 @Composable
-private fun PromptText(text: String) {
+internal fun PromptText(text: String) {
     Text(
         text,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -117,15 +117,22 @@ private fun PromptText(text: String) {
 }
 
 @Composable
-private fun SmallChip(label: String, onClick: () -> Unit) {
+internal fun SmallChip(label: String, onClick: () -> Unit) {
     CompactChip(onClick = onClick, label = { Text(label) }, colors = ChipDefaults.secondaryChipColors())
 }
 
 @Composable
-private fun ClaudeChip(label: String, picture: ImageVector?, primary: Boolean = false, onClick: () -> Unit) {
+internal fun ClaudeChip(
+    label: String,
+    picture: ImageVector?,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Chip(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
+        enabled = enabled,
         label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         icon = picture?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(24.dp)) } },
         colors = if (primary) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),

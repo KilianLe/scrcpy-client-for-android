@@ -84,6 +84,7 @@ import androidx.wear.compose.material.TimeText
 import com.scrcpy.remote.adb.AdbServiceKind
 import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.data.SavedDevice
+import com.scrcpy.remote.watch.Chats
 import com.scrcpy.remote.watch.RemoteStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -436,19 +437,24 @@ class WearMainActivity : ComponentActivity() {
         }
     }
 
-    /** What was tapped on a tile or a complication. */
+    /** What was tapped on a tile, a complication or a notification. */
     private fun handleRemote(intent: Intent) {
         val shortcut = intent.getStringExtra(EXTRA_SHORTCUT)
         val dictate = intent.getBooleanExtra(EXTRA_DICTATE, false)
         val media = intent.getBooleanExtra(EXTRA_MEDIA, false)
         val tickets = intent.getBooleanExtra(EXTRA_TICKETS, false)
+        val chat = intent.getStringExtra(EXTRA_CHAT)?.takeIf(Chats::isValidId)
+        val messages = intent.component?.className == MESSAGES_ALIAS
         // A tap on the tile starts afresh, whatever page the app was left on.
-        if (dictate || media || tickets || shortcut != null) remoteViewModel.goHome()
+        if (dictate || media || tickets || messages || chat != null || shortcut != null) remoteViewModel.goHome()
         when {
             intent.getBooleanExtra(EXTRA_VIDEO_PICKED, false) -> remoteViewModel.onVideoPicked()
             dictate -> pendingDictation = true
             media -> remoteViewModel.openMedia()
             tickets -> remoteViewModel.openTickets()
+            chat != null ->
+                remoteViewModel.openChat(chat, intent.getStringExtra(EXTRA_REACT), intent.getStringExtra(EXTRA_CHAT_TEXT))
+            messages -> remoteViewModel.openChats()
             shortcut != null -> remoteViewModel.openShortcut(shortcut)
             intent.getBooleanExtra(EXTRA_OPEN_MIRRORING, false) -> {
                 pendingScreen = WearScreen.Home
@@ -514,6 +520,12 @@ class WearMainActivity : ComponentActivity() {
         const val EXTRA_DICTATE = "dictate"
         const val EXTRA_MEDIA = "media"
         const val EXTRA_TICKETS = "tickets"
+
+        /** The id of a conversation, then of the message to react to in it, or an answer to send again. */
+        const val EXTRA_CHAT = "chat"
+        const val EXTRA_REACT = "react"
+        const val EXTRA_CHAT_TEXT = "chat_text"
+        private const val MESSAGES_ALIAS = "com.scrcpy.remote.wear.MessagesActivity"
 
         /** The id of a voice remote shortcut to open on the phone. */
         const val EXTRA_SHORTCUT = "shortcut"

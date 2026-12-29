@@ -103,4 +103,48 @@
         <item>Non</item>
         <item>Explique plus simplement</item>
     </string-array>
+    <string name="remote_messages">Messages</string>
+    <string name="remote_my_messages">Mes messages</string>
+    <string name="remote_message_prompt">Votre message</string>
+    <string name="remote_chats_none">Les messages reçus par le téléphone à partir de maintenant seront ici.</string>
+    <string name="remote_chat_me">Moi</string>
+    <string name="remote_chat_picture">Photo</string>
+    <string name="remote_chat_react">Réagir</string>
+    <string name="remote_chat_reply">Répondre</string>
+    <string name="remote_chat_send">Envoyer</string>
+    <string name="remote_chat_mark_read">Marquer comme lu</string>
+    <string name="remote_chat_whole">Vraie conversation</string>
+    <string name="remote_chat_unsent">Envoi non confirmé : %1$s</string>
+    <string name="remote_no_message_access">Choisissez les applis de messages dans l\'appli du téléphone.</string>
+    <string name="remote_chat_gone">Le téléphone n\'a plus cette conversation. Attendez un nouveau message.</string>
+    <string name="remote_not_sent">Pas envoyé : l\'appli n\'accepte plus de réponse à ce message.</string>
+    <string name="remote_no_reaction">La réaction n\'a pas pu être mise. L\'appli du téléphone a un rapport à envoyer.</string>
+    <string name="remote_waiting">Elle sera mise quand vous déverrouillerez le téléphone.</string>
+    <string name="remote_no_screen_access">Dans l\'appli du téléphone, autorisez-la à agir dans Messenger et Claude.</string>
+    <string name="remote_no_page">Le téléphone affiche autre chose, ou son écran est éteint.</string>
+    <string name="remote_react_locked">Le téléphone est verrouillé.</string>
+    <string name="remote_react_later">%1$s au déverrouillage</string>
+    <string name="remote_react_message">%1$s en message</string>
+    <string name="remote_page_up">Plus haut</string>
+    <string name="remote_page_down">Plus bas</string>
+    <string name="remote_page_field">Écrire ici</string>
+    <string name="remote_page_write_again">Réécrire : %1$s</string>
+    <string name="remote_page_reopen">Rouvrir</string>
+    <string name="remote_page_screen">Voir l\'écran</string>
+    <string-array name="remote_reactions">
+        <item>Cœur</item>
+        <item>Rire</item>
+        <item>Surprise</item>
+        <item>Triste</item>
+        <item>En colère</item>
+        <item>J\'aime</item>
+    </string-array>
+    <string-array name="remote_message_answers">
+        <item>Oui</item>
+        <item>Non</item>
+        <item>OK</item>
+        <item>J\'arrive</item>
+        <item>Je te rappelle</item>
+        <item>Merci !</item>
+    </string-array>
 </resources>

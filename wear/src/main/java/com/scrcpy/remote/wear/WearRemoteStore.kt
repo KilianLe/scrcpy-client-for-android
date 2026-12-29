@@ -30,6 +30,11 @@ internal class WearRemoteStore(context: Context) {
         iconDir.listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
     }
 
+    /** Whether the phone lets the watch have the messages of some app. */
+    var hasMessages: Boolean
+        get() = prefs.getBoolean(KEY_MESSAGES, false)
+        set(value) = prefs.edit().putBoolean(KEY_MESSAGES, value).apply()
+
     fun icon(id: String): ByteArray? = try {
         iconFile(id).takeIf { it.isFile }?.readBytes()
     } catch (_: IOException) {
@@ -68,6 +73,7 @@ internal class WearRemoteStore(context: Context) {
 
     private companion object {
         const val KEY_SHORTCUTS = "shortcuts"
+        const val KEY_MESSAGES = "messages"
         const val ICON_LIFETIME_MS = 7L * 24 * 60 * 60 * 1000
         const val MAX_ICON_PX = 256
     }

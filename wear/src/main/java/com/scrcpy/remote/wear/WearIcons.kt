@@ -32,6 +32,14 @@ internal object WearIcons {
         }
     }
 
+    val Chat: ImageVector by lazy {
+        icon("Chat") {
+            moveTo(20f, 2f); horizontalLineTo(4f); curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f); verticalLineToRelative(18f)
+            lineToRelative(4f, -4f); horizontalLineToRelative(14f); curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
+            verticalLineTo(4f); curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f); close()
+        }
+    }
+
     val Wifi: ImageVector by lazy {
         icon("Wifi") {
             moveTo(1f, 9f); lineToRelative(2f, 2f); curveToRelative(4.97f, -4.97f, 13.03f, -4.97f, 18f, 0f)

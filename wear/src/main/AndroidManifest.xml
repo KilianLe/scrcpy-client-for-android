@@ -50,6 +50,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Messages as an app of their own in the list of apps; it opens the remote on their page. -->
+        <activity-alias
+            android:name=".MessagesActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_messages"
+            android:label="@string/remote_my_messages"
+            android:roundIcon="@mipmap/ic_messages"
+            android:targetActivity=".WearMainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <receiver
+            android:name=".ChatActionReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".WearMirrorActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize"
@@ -71,6 +89,13 @@
                 <data
                     android:host="*"
                     android:pathPrefix="/scrcpy/remote/tickets"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/scrcpy/remote/chat"
                     android:scheme="wear" />
             </intent-filter>
             <intent-filter>

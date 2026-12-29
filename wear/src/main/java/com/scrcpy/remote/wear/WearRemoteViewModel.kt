@@ -11,13 +11,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.wear.tiles.TileService
 import com.scrcpy.remote.watch.AdState
+import com.scrcpy.remote.watch.Chat
+import com.scrcpy.remote.watch.ChatLine
 import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.Lyrics
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PhoneRelay
 import com.scrcpy.remote.watch.QueueItem
+import com.scrcpy.remote.watch.Reaction
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteResult
@@ -34,9 +38,12 @@ import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -62,6 +69,13 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
     NO_WIFI(R.string.remote_no_wifi),
     DONE(R.string.remote_done, done = true),
     NO_BUTTON(R.string.remote_no_button),
+    NO_MESSAGE_ACCESS(R.string.remote_no_message_access),
+    CHAT_GONE(R.string.remote_chat_gone),
+    NOT_SENT(R.string.remote_not_sent),
+    NO_REACTION(R.string.remote_no_reaction),
+    WAITING(R.string.remote_waiting),
+    NO_SCREEN_ACCESS(R.string.remote_no_screen_access),
+    NO_PAGE(R.string.remote_no_page),
     ;
 
     companion object {
@@ -83,11 +97,17 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.NO_WIFI -> NO_WIFI
                 RemoteStatus.DONE -> DONE
                 RemoteStatus.NO_BUTTON -> NO_BUTTON
+                RemoteStatus.NO_MESSAGE_ACCESS -> NO_MESSAGE_ACCESS
+                RemoteStatus.NOT_SENT -> NOT_SENT
+                RemoteStatus.NO_REACTION -> NO_REACTION
+                RemoteStatus.WAITING -> WAITING
+                RemoteStatus.NO_SCREEN_ACCESS -> NO_SCREEN_ACCESS
+                RemoteStatus.NO_PAGE -> NO_PAGE
                 RemoteStatus.INVALID, RemoteStatus.ERROR,
                 RemoteStatus.SHORTCUTS, RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.RESULTS,
                 RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
                 RemoteStatus.QUEUE, RemoteStatus.SCREEN, RemoteStatus.CHAPTERS, RemoteStatus.LINK,
-                RemoteStatus.TICKETS, RemoteStatus.RELAY,
+                RemoteStatus.TICKETS, RemoteStatus.RELAY, RemoteStatus.CHATS, RemoteStatus.CHAT, RemoteStatus.PAGE,
                 -> FAILED
             }
         }
@@ -132,6 +152,35 @@ internal sealed interface RemoteUiState {
     data class AskClaude(val prompt: String) : RemoteUiState
     data object TicketList : RemoteUiState
     data class TicketShown(val ticket: Ticket) : RemoteUiState
+
+    data object ChatList : RemoteUiState
+    data class ChatShown(val id: String) : RemoteUiState
+
+    /** The reactions to choose from for [line]. */
+    data class React(val id: String, val line: ChatLine) : RemoteUiState
+
+    /** The phone is locked: the reaction can wait, or be sent as a message. */
+    data class LockedReaction(val id: String, val line: ChatLine, val reaction: Reaction) : RemoteUiState
+    data class ChatReply(val id: String) : RemoteUiState
+
+    /** Read back before it is sent. */
+    data class ChatConfirm(val id: String, val text: String) : RemoteUiState
+    data class ChatPicture(val picture: ImageBitmap) : RemoteUiState
+
+    /** What an app shows on the phone, as texts and buttons. */
+    data class PhoneText(
+        /** Opens it again, once the phone shows something else. */
+        val from: RemoteCommand,
+        val rows: List<PageRow> = emptyList(),
+        /** A command is on its way. */
+        val busy: Boolean = false,
+        /** Why the page is not followed any more. */
+        val problem: RemoteMessage? = null,
+        /** What could not be written on the phone. */
+        val unwritten: String? = null,
+        /** Changes when another part of the page, or another page, is shown. */
+        val turn: Int = 0,
+    ) : RemoteUiState
 
     /** [phoneSearch]: what was searched, when the phone can show the search itself. */
     data class Result(val message: RemoteMessage, val phoneSearch: String? = null) : RemoteUiState
@@ -182,6 +231,15 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private val _prompts = MutableStateFlow(promptStore.load())
     val prompts: StateFlow<List<String>> = _prompts.asStateFlow()
 
+    val chats: StateFlow<Map<String, Chat>> = ChatBook.chats
+
+    private val _hasMessages = MutableStateFlow(store.hasMessages)
+    val hasMessages: StateFlow<Boolean> = _hasMessages.asStateFlow()
+
+    /** By the ids of the messages they came with. */
+    private val _chatPictures = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val chatPictures: StateFlow<Map<String, ImageBitmap>> = _chatPictures.asStateFlow()
+
     /** By the ids of the videos. */
     private val _keeping = MutableStateFlow<Map<String, Keeping>>(emptyMap())
     val keeping: StateFlow<Map<String, Keeping>> = _keeping.asStateFlow()
@@ -198,6 +256,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private var refreshJob: Job? = null
     private var sendJob: Job? = null
     private var mediaJob: Job? = null
+    private var chatJob: Job? = null
+    private var pageJob: Job? = null
 
     private val pending = ArrayDeque<RemoteCommand>()
     private var pendingVolume = 0
@@ -224,12 +284,15 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         viewModelScope.launch { loadTickets() }
         refreshShortcuts()
         if (followsMedia(_state.value)) followMedia()
+        if (_state.value is RemoteUiState.PhoneText) followPage()
+        (_state.value as? RemoteUiState.ChatShown)?.let { showChat(it.id) }
     }
 
     /** Playback is not followed while the app is off screen. */
     fun onHidden() {
         visible = false
         leaveMedia()
+        leaveChat()
     }
 
     /** The last known list and icons stay on screen when the phone does not answer. */
@@ -237,6 +300,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         if (refreshJob?.isActive == true) return
         refreshJob = viewModelScope.launch {
             refreshTickets()
+            refreshChats()
             val shortcutsBefore = store.shortcuts()
             val iconsBefore = store.iconsVersion()
             val reply = ask(RemoteCommand.ListShortcuts) ?: return@launch
@@ -284,6 +348,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     private fun moveTo(state: RemoteUiState) {
         leaveMedia()
+        leaveChat()
         if (state is RemoteUiState.Home) _lyricsOn.value = false
         if (state is RemoteUiState.App) {
             // What is known of another app would only flash by.
@@ -292,6 +357,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
         _state.value = state
         if (visible && followsMedia(state)) followMedia()
+        if (state is RemoteUiState.PhoneText) followPage()
+        if (state is RemoteUiState.ChatShown) showChat(state.id)
     }
 
     /** Remembers the page being left, unless it is one that only passes by. */
@@ -320,6 +387,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             text?.let(WatchRemoteProtocol::cleanPrompt)?.let(::askClaude)
             return
         }
+        if (page is RemoteUiState.ChatReply || page is RemoteUiState.ChatConfirm || page is RemoteUiState.PhoneText) {
+            text?.let(WatchRemoteProtocol::cleanPrompt)?.let(::onWritten)
+            return
+        }
         val query = text?.let(WatchRemoteProtocol::cleanQuery) ?: return
         val search = when ((page as? RemoteUiState.App)?.shortcut?.kind) {
             ShortcutKind.YOUTUBE -> RemoteCommand.SearchYouTube(query)
@@ -345,6 +416,215 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     fun sendToClaude(page: ClaudePage, prompt: String) {
         _prompts.value = promptStore.add(prompt)
         send(RemoteCommand.AskClaude(page, prompt))
+    }
+
+    private suspend fun refreshChats() {
+        val reply = ask(RemoteCommand.ListChats) ?: return
+        if (reply.status != RemoteStatus.CHATS && reply.status != RemoteStatus.NO_MESSAGE_ACCESS) return
+        ChatBook.saveList(reply.chats)
+        store.hasMessages = reply.status == RemoteStatus.CHATS
+        _hasMessages.value = reply.status == RemoteStatus.CHATS
+    }
+
+    fun openChats() {
+        keepPage()
+        moveTo(RemoteUiState.ChatList)
+        viewModelScope.launch { refreshChats() }
+    }
+
+    fun openChat(id: String) {
+        keepPage()
+        moveTo(RemoteUiState.ChatShown(id))
+    }
+
+    /** From a notification: on the message [line] to react to, or with an answer to send again. */
+    fun openChat(id: String, line: String?, text: String?) {
+        pages.addLast(RemoteUiState.ChatList)
+        moveTo(RemoteUiState.ChatShown(id))
+        val message = ChatBook.chats.value[id]?.lines?.firstOrNull { it.id == line }
+        val answer = text?.let(WatchRemoteProtocol::cleanPrompt)
+        if (message != null) chooseReaction(id, message) else if (answer != null) confirmReply(id, answer)
+    }
+
+    /** Called each time the page of a conversation comes back on the screen. */
+    private fun showChat(id: String) {
+        ChatBook.shown = id
+        ChatNotifier.cancel(getApplication(), id)
+        chatJob?.cancel()
+        chatJob = viewModelScope.launch {
+            val reply = ask(RemoteCommand.GetChat(id))
+            val chat = reply?.chat
+            if (chat != null) {
+                ChatBook.save(chat)
+            } else if (id !in ChatBook.chats.value) {
+                // Nothing to show: both the phone and this app have been started again since.
+                moveTo(RemoteUiState.Result(if (reply == null) RemoteMessage.NO_ANSWER else RemoteMessage.CHAT_GONE))
+                return@launch
+            }
+            // Also those of the messages that come while it is read.
+            ChatBook.chats.map { it[id]?.lines.orEmpty() }.distinctUntilChanged().collect { loadPictures(id, it) }
+        }
+    }
+
+    private fun leaveChat() {
+        chatJob?.cancel()
+        pageJob?.cancel()
+        ChatBook.shown = null
+    }
+
+    private suspend fun loadPictures(id: String, lines: List<ChatLine>) {
+        for (line in lines.filter { it.hasPicture }.takeLast(MAX_CHAT_PICTURES).asReversed()) {
+            if (line.id in _chatPictures.value) continue
+            val icon = ask(RemoteCommand.ChatPicture(id, line.id))?.icon ?: continue
+            val picture = withContext(Dispatchers.Default) { decodePicture(icon, MAX_CHAT_PICTURE_PX) } ?: continue
+            _chatPictures.value = (_chatPictures.value + (line.id to picture)).entries.toList()
+                .takeLast(MAX_KNOWN_PICTURES).associate { it.key to it.value }
+        }
+    }
+
+    fun showPicture(picture: ImageBitmap) {
+        keepPage()
+        moveTo(RemoteUiState.ChatPicture(picture))
+    }
+
+    fun chooseReaction(id: String, line: ChatLine) {
+        keepPage()
+        moveTo(RemoteUiState.React(id, line))
+    }
+
+    fun react(id: String, line: ChatLine, reaction: Reaction, later: Boolean = false) {
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.React(id, line.id, reaction, later))
+            when ((outcome as? RemoteOutcome.Answered)?.reply?.status) {
+                RemoteStatus.DONE -> {
+                    ChatBook.reacted(id, line.id, reaction)
+                    backToChat()
+                }
+                RemoteStatus.LOCKED -> moveTo(RemoteUiState.LockedReaction(id, line, reaction))
+                else -> moveTo(RemoteUiState.Result(chatMessage(outcome)))
+            }
+        }
+    }
+
+    fun openReply(id: String) {
+        keepPage()
+        moveTo(RemoteUiState.ChatReply(id))
+    }
+
+    fun confirmReply(id: String, text: String) {
+        // Dictating again replaces the text instead of adding a page.
+        if (_state.value !is RemoteUiState.ChatConfirm) keepPage()
+        moveTo(RemoteUiState.ChatConfirm(id, text))
+    }
+
+    /** Text dictated or typed for the page that is shown. */
+    fun onWritten(text: String) {
+        when (val page = _state.value) {
+            is RemoteUiState.ChatReply -> confirmReply(page.id, text)
+            is RemoteUiState.ChatConfirm -> confirmReply(page.id, text)
+            is RemoteUiState.PhoneText -> onPage(RemoteCommand.WriteOnPage(text))
+            else -> Unit
+        }
+    }
+
+    fun sendReply(id: String, text: String) {
+        // Kept until the phone has said that it was sent.
+        keepPage()
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.ReplyToChat(id, text))
+            if ((outcome as? RemoteOutcome.Answered)?.reply?.status == RemoteStatus.DONE) {
+                backToChat()
+            } else {
+                moveTo(RemoteUiState.Result(chatMessage(outcome)))
+            }
+        }
+    }
+
+    fun markRead(id: String) {
+        ChatBook.chats.value[id]?.let { ChatBook.save(it.copy(unread = 0)) }
+        viewModelScope.launch { ask(RemoteCommand.ChatSeen(id, read = true)) }
+    }
+
+    private fun backToChat() {
+        pages.removeAll {
+            it is RemoteUiState.ChatConfirm || it is RemoteUiState.ChatReply || it is RemoteUiState.React ||
+                it is RemoteUiState.LockedReaction
+        }
+        moveTo(pages.removeLastOrNull() ?: RemoteUiState.Home)
+    }
+
+    private fun chatMessage(outcome: RemoteOutcome): RemoteMessage =
+        RemoteMessage.of(outcome).let { if (it == RemoteMessage.NOT_FOUND) RemoteMessage.CHAT_GONE else it }
+
+    /** Reads what the phone shows every few seconds, for as long as it shows it. */
+    private fun followPage() {
+        pageJob?.cancel()
+        pageJob = viewModelScope.launch {
+            val opened = SystemClock.elapsedRealtime()
+            while ((_state.value as? RemoteUiState.PhoneText)?.problem == null) {
+                val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.ReadPage)
+                val starting = SystemClock.elapsedRealtime() - opened < PAGE_STARTING_MS
+                if (!showPage(outcome, starting)) return@launch
+                val empty = (_state.value as? RemoteUiState.PhoneText)?.rows.isNullOrEmpty()
+                delay(if (empty) PAGE_SOON_MS else PAGE_REFRESH_MS)
+            }
+        }
+    }
+
+    /** False when there is nothing to follow any more. [starting]: the app may have nothing to show yet. */
+    private fun showPage(outcome: RemoteOutcome, starting: Boolean): Boolean {
+        val shown = _state.value as? RemoteUiState.PhoneText ?: return false
+        val reply = (outcome as? RemoteOutcome.Answered)?.reply
+        if (reply?.status == RemoteStatus.PAGE) {
+            _state.value = shown.copy(rows = reply.page, busy = false, problem = null)
+            return true
+        }
+        if (reply?.status == RemoteStatus.NO_PAGE && starting) return true
+        if (reply?.status == RemoteStatus.NO_SCREEN_ACCESS && shown.from is RemoteCommand.OpenClaude) {
+            // Without that access, a picture of the screen is the only way left to see it.
+            moveTo(RemoteUiState.Result(RemoteMessage.OPENED))
+            screenRequests.trySend(MirrorView.CLAUDE)
+            return false
+        }
+        _state.value = shown.copy(busy = false, problem = RemoteMessage.of(outcome))
+        return false
+    }
+
+    /** Something to do on the page of the phone, which answers with the page that follows. */
+    fun onPage(command: RemoteCommand) {
+        val shown = _state.value as? RemoteUiState.PhoneText ?: return
+        val text = (command as? RemoteCommand.WriteOnPage)?.text
+        // What was dictated is never lost, even while another command is on its way.
+        if (shown.busy) {
+            if (text != null) _state.value = shown.copy(unwritten = text)
+            return
+        }
+        _state.value = shown.copy(busy = true, problem = null, unwritten = text ?: shown.unwritten)
+        pageJob?.cancel()
+        pageJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), command)
+            val status = (outcome as? RemoteOutcome.Answered)?.reply?.status
+            val now = _state.value as? RemoteUiState.PhoneText ?: return@launch
+            if (status == RemoteStatus.PAGE) {
+                _state.value = now.copy(unwritten = now.unwritten.takeIf { it != text }, turn = now.turn + 1)
+            }
+            // What was pressed is not there any more: the page is only to be read again.
+            if (status == RemoteStatus.NO_BUTTON) _state.value = now.copy(busy = false)
+            if (status == RemoteStatus.NO_BUTTON || showPage(outcome, starting = false)) followPage()
+        }
+    }
+
+    fun reopenPage() {
+        val shown = _state.value as? RemoteUiState.PhoneText ?: return
+        _state.value = shown.copy(rows = emptyList(), problem = null, busy = false)
+        pageJob?.cancel()
+        pageJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), shown.from)
+            val opened = (outcome as? RemoteOutcome.Answered)?.reply?.status == RemoteStatus.OPENED
+            if (opened) followPage() else _state.value = shown.copy(busy = false, problem = RemoteMessage.of(outcome))
+        }
     }
 
     fun forgetPrompts() {
@@ -554,6 +834,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             val reply = (outcome as? RemoteOutcome.Answered)?.reply
             val opened = if (reply?.status == RemoteStatus.OPENED) plays else null
             val phoneSearch = (command as? RemoteCommand.SearchYouTube)?.query
+            val page = pageAfter(command)
             when {
                 reply != null && reply.results.isNotEmpty() -> {
                     val items = itemsOf(reply)
@@ -573,11 +854,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                     moveTo(RemoteUiState.Chapters(reply.chapters, Lyrics.indexAt(reply.chapters, position)))
                 }
                 opened != null -> showOpened(opened)
-                reply?.status == RemoteStatus.OPENED && isForClaude(command) -> {
-                    // What was asked is on its way. Its answer is to be read on the phone's screen.
+                reply?.status == RemoteStatus.OPENED && page != null -> {
+                    // What was asked is on its way. Its answer is to be read on the phone's page.
                     pages.removeAll { it is RemoteUiState.AskClaude || it is RemoteUiState.Confirm }
-                    moveTo(RemoteUiState.Result(RemoteMessage.OPENED))
-                    screenRequests.trySend(MirrorView.CLAUDE)
+                    moveTo(RemoteUiState.PhoneText(page))
                 }
                 else -> {
                     val message = RemoteMessage.of(outcome)
@@ -596,8 +876,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         moveTo(RemoteUiState.App(_shortcuts.value.firstOrNull { it.kind == kind }))
     }
 
-    private fun isForClaude(command: RemoteCommand) =
-        command is RemoteCommand.AskClaude || command is RemoteCommand.OpenClaude
+    /** What opens again the page [command] leads to, if it is one to be read here. */
+    private fun pageAfter(command: RemoteCommand): RemoteCommand? = when (command) {
+        is RemoteCommand.AskClaude -> RemoteCommand.OpenClaude(command.page)
+        is RemoteCommand.OpenClaude, is RemoteCommand.OpenChat -> command
+        else -> null
+    }
 
     private fun currentApp(): RemoteShortcut? = (_state.value as? RemoteUiState.App)?.shortcut
 
@@ -614,7 +898,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         else -> null
     }
 
-    private fun decodePicture(base64: String?): ImageBitmap? {
+    private fun decodePicture(base64: String?, maxPx: Int = MAX_PICTURE_PX): ImageBitmap? {
         val data = try {
             Base64.decode(base64 ?: return null, Base64.DEFAULT)
         } catch (_: IllegalArgumentException) {
@@ -622,7 +906,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(data, 0, data.size, size)
-        if (size.outWidth !in 1..MAX_PICTURE_PX || size.outHeight !in 1..MAX_PICTURE_PX) return null
+        if (size.outWidth !in 1..maxPx || size.outHeight !in 1..maxPx) return null
         return BitmapFactory.decodeByteArray(data, 0, data.size)?.asImageBitmap()
     }
 
@@ -790,6 +1074,14 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         const val OPENING_MS = 10_000L
         const val MAX_PENDING = 5
         const val MAX_PICTURE_PX = 256
+
+        const val MAX_CHAT_PICTURES = 3
+        const val MAX_CHAT_PICTURE_PX = 512
+        const val MAX_KNOWN_PICTURES = 12
+
+        const val PAGE_REFRESH_MS = 4_000L
+        const val PAGE_SOON_MS = 700L
+        const val PAGE_STARTING_MS = 10_000L
     }
 }
 
