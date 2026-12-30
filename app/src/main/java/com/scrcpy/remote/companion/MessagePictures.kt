@@ -46,7 +46,7 @@ internal object MessagePictures {
         return bitmap?.let(::encode)
     }
 
-    private fun encode(picture: Bitmap): String? {
+    fun encode(picture: Bitmap): String? {
         val side = max(picture.width, picture.height)
         if (side == 0) return null
         val scale = minOf(1f, MAX_SIDE.toFloat() / side)

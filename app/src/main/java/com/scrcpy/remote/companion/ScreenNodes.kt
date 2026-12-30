@@ -62,6 +62,7 @@ internal fun outlineOf(window: AccessibilityNodeInfo, note: (String) -> String? 
             if (node.isScrollable) append(" scrolls")
             if (node.isClickable) append(" clicks")
             if (node.isLongClickable) append(" holds")
+            if (node.isCheckable) append(" ticks")
             append(" \"").append(YouTubeWords.masked(text.take(120))).append('"')
             note(text)?.let { append(" = ").append(it) }
             append('\n')

@@ -3,7 +3,9 @@ package com.scrcpy.remote.companion
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
@@ -12,6 +14,7 @@ import com.scrcpy.remote.watch.MessageRows
 import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PageRowKind
 import com.scrcpy.remote.watch.PhonePages
+import com.scrcpy.remote.watch.PictureNote
 import com.scrcpy.remote.watch.ReactionWords
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
@@ -21,6 +24,7 @@ import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import com.scrcpy.remote.watch.YouTubeWords
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What Claude's app, or one the user gets messages from, shows on this phone: its texts and its
@@ -38,7 +42,19 @@ internal object PhonePage {
     /** In dp. Messages are at least as high, and most of what is around them is not. */
     private const val MIN_MESSAGE_HEIGHT = 32
 
-    private class Shown(val row: ShownRow, val node: AccessibilityNodeInfo) {
+    /** In dp. The pictures of people and the ones in the texts are smaller. */
+    private const val MIN_PICTURE = 72
+
+    /** In dp. An answer of a poll, with its votes. */
+    private const val MAX_CHOICE_HEIGHT = 96
+    private val boxNames = listOf("CheckBox", "Radio", "Switch")
+    private const val PICTURE_TIMEOUT_MS = 1_500L
+
+    /** Android refuses two pictures of the screen in a row. */
+    private const val PICTURE_AGAIN_MS = 400L
+
+    /** [pressed] is what reacts for it, when that is a part of it. */
+    private class Shown(val row: ShownRow, val node: AccessibilityNodeInfo, val pressed: AccessibilityNodeInfo = node) {
         val kind get() = row.kind
         val text get() = row.text
     }
@@ -61,8 +77,56 @@ internal object PhonePage {
     suspend fun press(context: Context, requestId: String, row: String): RemoteReply = change(context, requestId) { window ->
         val shown = shownIn(window)
         val rows = rowsOf(shown)
-        val index = rows.indexOfFirst { it.id == row && it.kind == PageRowKind.BUTTON }
-        index >= 0 && press(shown[shown.size - rows.size + index].node)
+        val index = rows.indexOfFirst { it.id == row && it.kind.reacts }
+        index >= 0 && press(shown[shown.size - rows.size + index].pressed)
+    }
+
+    /**
+     * What the screen shows of a picture: the apps give theirs to nobody. NOT_FOUND when it has moved
+     * since, or when the app does not let it be seen, as for those to be looked at only once.
+     */
+    suspend fun picture(context: Context, requestId: String, row: String): RemoteReply {
+        var window: AccessibilityNodeInfo? = null
+        var place: Rect? = null
+        val found = act(context, requestId) { page ->
+            val shown = shownIn(page)
+            val rows = rowsOf(shown)
+            val index = rows.indexOfFirst { it.id == row && it.kind == PageRowKind.PICTURE }
+            if (index >= 0) {
+                window = page
+                place = boundsOf(shown[shown.size - rows.size + index].node)
+            }
+            RemoteReply(requestId, if (index >= 0) RemoteStatus.DONE else RemoteStatus.NOT_FOUND)
+        }
+        if (found.status != RemoteStatus.DONE) return found
+        val picture = cut(window ?: return found, place ?: return found)?.let(MessagePictures::encode)
+            ?: return RemoteReply(requestId, RemoteStatus.NOT_FOUND)
+        return RemoteReply(requestId, RemoteStatus.ICON, icon = picture)
+    }
+
+    /** The part of the screen at [place]. Like the messages, it is only ever kept in memory. */
+    private suspend fun cut(window: AccessibilityNodeInfo, place: Rect): Bitmap? {
+        val screen = screenOf(window) ?: run {
+            delay(PICTURE_AGAIN_MS)
+            screenOf(window)
+        } ?: return null
+        val part = Rect(place)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // It starts at the corner of the window, which may not be the one of the screen.
+            val corner = boundsOf(window)
+            part.offset(-corner.left, -corner.top)
+        }
+        if (!part.intersect(0, 0, screen.width, screen.height)) return null
+        return Bitmap.createBitmap(screen, part.left, part.top, part.width(), part.height())
+    }
+
+    private suspend fun screenOf(window: AccessibilityNodeInfo): Bitmap? = withTimeoutOrNull(PICTURE_TIMEOUT_MS) {
+        val service = YouTubeAccessService.current
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> service?.pictureOf(window.windowId)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> service?.picture()
+            else -> null
+        }
     }
 
     suspend fun write(context: Context, requestId: String, text: String): RemoteReply = change(context, requestId) { window ->
@@ -140,33 +204,113 @@ internal object PhonePage {
     private fun shownIn(window: AccessibilityNodeInfo): List<Shown> {
         val app = window.packageName?.toString()
         val isClaude = app == StoredShortcuts.CLAUDE_PACKAGE
-        val reader = Reader(boundsOf(window).height() / 3, mainListOf(window)?.let(::boundsOf), canBeWide = isClaude)
+        val reader = Reader(boundsOf(window).height() / 3, mainListOf(window)?.let(::boundsOf), isClaude)
         reader.read(window)
         if (isClaude) return reader.shown
         // Some lists of messages are built from the bottom up.
-        val shown = reader.shown.sortedBy { boundsOf(it.node).top }
+        val shown = reader.withoutRepeats().sortedBy { boundsOf(it.node).top }
+        // The page of a poll, over the conversation: all its buttons are of use.
+        if (shown.none { it.kind == PageRowKind.FIELD } && shown.any { it.kind.isChoice }) return shown
         val names = if (app == ChatScreen.MESSENGER) MessageBook.names(app) else null
         return MessageRows.of(shown.map { it.row }, names)
-            .mapIndexedNotNull { index, row -> row?.let { Shown(it, shown[index].node) } }
+            .mapIndexedNotNull { index, row -> row?.let { Shown(it, shown[index].node, shown[index].pressed) } }
     }
 
     /** Reads a page from its top to its bottom. [list] is the part of it that scrolls. */
-    private class Reader(private val maxButtonHeight: Int, private val list: Rect?, private val canBeWide: Boolean) {
+    private class Reader(private val maxButtonHeight: Int, private val list: Rect?, private val isClaude: Boolean) {
         val shown = mutableListOf<Shown>()
-        private val minMessageHeight = MIN_MESSAGE_HEIGHT * Resources.getSystem().displayMetrics.density
+        private val density = Resources.getSystem().displayMetrics.density
+        private val minMessageHeight = MIN_MESSAGE_HEIGHT * density
         private var seen = 0
 
-        private fun add(kind: PageRowKind, text: String, node: AccessibilityNodeInfo) {
+        /** Where the choices are, with all that is said of each. */
+        private val choices = mutableListOf<Rect>()
+
+        /** The name of a choice may be beside its box, and the one of a picture around it: both are then read twice. */
+        fun withoutRepeats(): List<Shown> {
+            val pictures = shown.filter { it.kind == PageRowKind.PICTURE }.map { boundsOf(it.node) }
+            return shown.filter { row ->
+                val bounds = boundsOf(row.node)
+                when (row.kind) {
+                    PageRowKind.TEXT -> choices.none { it.contains(bounds) } &&
+                        !(PhonePages.isPictureName(row.text) && pictures.any { bounds.contains(it) })
+                    PageRowKind.BUTTON -> choices.none { it.contains(bounds) }
+                    else -> true
+                }
+            }
+        }
+
+        private fun isInList(bounds: Rect) = list != null && list.contains(bounds.centerX(), bounds.centerY())
+
+        private fun isPicture(node: AccessibilityNodeInfo): Boolean {
             val bounds = boundsOf(node)
-            val place = if (list == null || kind == PageRowKind.FIELD || !list.contains(bounds.centerX(), bounds.centerY())) {
+            if (minOf(bounds.width(), bounds.height()) < MIN_PICTURE * density || !isInList(bounds)) return false
+            // The background of the conversation is an image too.
+            if (list == null || bounds.height() >= list.height()) return false
+            return node.className?.contains("Image") == true ||
+                ((node.isClickable || node.isLongClickable) && PhonePages.isPictureName(textOf(node).orEmpty()))
+        }
+
+        /** What a conversation has that is neither a text nor a button. */
+        private fun isSpecial(node: AccessibilityNodeInfo) = !isClaude && (isPicture(node) || isBox(node))
+
+        /** A message that can be ticked, to be deleted with others, is still a message. */
+        private fun isBox(node: AccessibilityNodeInfo): Boolean {
+            if (!node.isCheckable) return false
+            val bounds = boundsOf(node)
+            val isNamedSo = boxNames.any { node.className?.contains(it) == true }
+            return isInList(bounds) && bounds.height() <= MAX_CHOICE_HEIGHT * density && (isNamedSo || !node.isLongClickable)
+        }
+
+        private fun addPicture(node: AccessibilityNodeInfo) {
+            val bounds = boundsOf(node)
+            add(PageRowKind.PICTURE, PictureNote(bounds.width(), bounds.height()).toString(), node)
+        }
+
+        private fun addChoice(box: AccessibilityNodeInfo) {
+            var choice = box
+            // All that is around this box and no other is about it.
+            while (true) {
+                val around = choice.parent?.takeIf { boundsOf(it).height() <= MAX_CHOICE_HEIGHT * density } ?: break
+                if (boxesIn(around) != 1) break
+                choice = around
+            }
+            val texts = mutableListOf<String>()
+            visit(choice) { node, _ ->
+                textOf(node)?.let { texts += it }
+                true
+            }
+            val said = texts.distinct().filter { text -> texts.none { it != text && text in it } }
+            val label = WatchRemoteProtocol.cleanMessage(said.joinToString(" \u00B7 ")).orEmpty()
+            if (label.isEmpty()) return
+            choices += boundsOf(choice)
+            add(if (isTicked(box)) PageRowKind.CHOSEN else PageRowKind.CHOICE, label, choice, box)
+        }
+
+        // What replaces it only came with Android 16.
+        @Suppress("DEPRECATION")
+        private fun isTicked(box: AccessibilityNodeInfo) = box.isChecked
+
+        private fun boxesIn(node: AccessibilityNodeInfo): Int {
+            var boxes = 0
+            visit(node) { inner, _ ->
+                if (isBox(inner)) boxes++
+                boxes < 2
+            }
+            return boxes
+        }
+
+        private fun add(kind: PageRowKind, text: String, node: AccessibilityNodeInfo, pressed: AccessibilityNodeInfo = node) {
+            val bounds = boundsOf(node)
+            val place = if (list == null || kind == PageRowKind.FIELD || !isInList(bounds)) {
                 RowPlace.OUTSIDE
             } else {
                 PhonePages.placeOf(
-                    bounds.left - list.left, list.right - bounds.right, list.width(), canBeWide && kind == PageRowKind.BUTTON,
+                    bounds.left - list.left, list.right - bounds.right, list.width(), isClaude && kind == PageRowKind.BUTTON,
                 )
             }
             val row = ShownRow(kind, text, place, isSmall = bounds.height() < minMessageHeight, isHeld = node.isLongClickable)
-            shown += Shown(row, node)
+            shown += Shown(row, node, pressed)
         }
 
         fun read(node: AccessibilityNodeInfo) {
@@ -176,18 +320,25 @@ internal object PhonePage {
                 add(PageRowKind.FIELD, WatchRemoteProtocol.cleanMessage(text).orEmpty(), node)
                 return
             }
+            if (isSpecial(node)) {
+                if (isBox(node)) addChoice(node) else addPicture(node)
+                return
+            }
+            val inner = mutableListOf<AccessibilityNodeInfo>()
+            // A message around a picture or a poll is not one button, and its name only repeats what it has.
+            var isAround = false
             if (node.isClickable && boundsOf(node).height() < maxButtonHeight) {
-                val inner = mutableListOf<AccessibilityNodeInfo>()
                 val texts = mutableListOf<String>()
                 childrenOf(node).forEach { collect(it, texts, inner) }
+                isAround = inner.any(::isSpecial)
                 val label = WatchRemoteProtocol.cleanMessage(textOf(node) ?: texts.distinct().joinToString(" \u00B7 ")).orEmpty()
-                if (label.length in 1..MAX_BUTTON) {
+                if (!isAround && label.length in 1..MAX_BUTTON) {
                     add(PageRowKind.BUTTON, label, node)
                     inner.forEach(::read)
                     return
                 }
             }
-            textOf(node)?.let(WatchRemoteProtocol::cleanMessage)?.let { text ->
+            textOf(node)?.takeUnless { isAround }?.let(WatchRemoteProtocol::cleanMessage)?.let { text ->
                 // Many texts are said once by the row and once more inside it.
                 val again = shown.lastOrNull()?.let { text in it.text && boundsOf(it.node).contains(boundsOf(node)) } == true
                 if (!again) add(PageRowKind.TEXT, text, node)
@@ -198,7 +349,7 @@ internal object PhonePage {
         /** The texts of one button, without those of the buttons inside it. */
         private fun collect(node: AccessibilityNodeInfo, texts: MutableList<String>, inner: MutableList<AccessibilityNodeInfo>) {
             if (!node.isVisibleToUser || node.isPassword || seen++ > MAX_NODES) return
-            if (node.isClickable || node.isEditable) {
+            if (node.isClickable || node.isEditable || isSpecial(node)) {
                 inner += node
                 return
             }

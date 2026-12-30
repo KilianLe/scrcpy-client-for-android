@@ -3,7 +3,26 @@ package com.scrcpy.remote.watch
 import java.util.Locale
 import kotlin.math.abs
 
-enum class PageRowKind { TEXT, BUTTON, FIELD }
+enum class PageRowKind {
+    TEXT,
+    BUTTON,
+    FIELD,
+
+    /** Its text is a [PictureNote]. */
+    PICTURE,
+
+    /** An answer of a poll, or anything else that can be ticked. */
+    CHOICE,
+
+    /** The same, once ticked. */
+    CHOSEN,
+    ;
+
+    val isChoice: Boolean get() = this == CHOICE || this == CHOSEN
+
+    /** Whether it does something when it is pressed. */
+    val reacts: Boolean get() = this == BUTTON || isChoice
+}
 
 /** Where a row is in the list that fills most of a page, as a conversation does. */
 enum class RowPlace {
@@ -21,6 +40,27 @@ enum class RowPlace {
 
     /** From one side to the other: something to choose in a list. */
     WIDE,
+}
+
+/**
+ * What is told of a picture instead of the picture itself: its size on the phone's screen, which may
+ * only show a part of its height, and the time it was sent at when that is known.
+ */
+data class PictureNote(val width: Int, val height: Int, val time: String = "") {
+    override fun toString(): String = "${width}x$height $time".trim()
+
+    /** The same picture stays the same as it goes under the edge of the screen. */
+    fun isSame(other: PictureNote): Boolean =
+        width == other.width && (time == other.time || time.isEmpty() || other.time.isEmpty())
+
+    companion object {
+        private val pattern = Regex("(\\d{1,5})x(\\d{1,5})(?: (.+))?")
+
+        fun of(text: String): PictureNote? {
+            val (width, height, time) = pattern.matchEntire(text)?.destructured ?: return null
+            return PictureNote(width.toInt(), height.toInt(), time)
+        }
+    }
 }
 
 /** Something an app shows on the phone: a text, a button with its name, or a field to write in. */
@@ -65,6 +105,12 @@ object PhonePages {
     private const val MAX_LATEST = 4
     private const val MAX_LIST_TITLE = 30
     private val latest = Regex("\\b(recents?\\b|r\u00E9cent)", RegexOption.IGNORE_CASE)
+
+    private const val MAX_PICTURE_NAME = 80
+    private val pictureName = Regex("\\b(photo|image|picture|vid\u00E9o|video|gif|sticker|autocollant)", RegexOption.IGNORE_CASE)
+
+    /** Whether an app says that something is a picture, for those that do not draw it as one. */
+    fun isPictureName(name: String): Boolean = name.length <= MAX_PICTURE_NAME && pictureName.containsMatchIn(name)
 
     /** Gives each row its id. The end is kept when there is too much: conversations grow at the bottom. */
     fun rowsOf(shown: List<ShownRow>): List<PageRow> {
@@ -152,6 +198,17 @@ object MessageRows {
 
     private val me = setOf("vous", "you")
 
+    /** What a poll has besides its answers: "Voter", "Voir les votes". */
+    private val vote = Regex("\\b(vot(e|es|er|ez)|sondage|poll)\\b", RegexOption.IGNORE_CASE)
+    private const val MAX_VOTE = 40
+
+    /** "3 messages non lus", over the first of them. */
+    private val unreadTitle = Regex(
+        "\\W*\\d*\\s*(nouveaux? messages?|messages? non lus?|unread messages?|new messages?)\\W*", RegexOption.IGNORE_CASE,
+    )
+
+    internal fun isUnreadTitle(text: String): Boolean = unreadTitle.matches(text)
+
     /**
      * Null for each of [rows] to be left out; those outside of the conversation stay as they are.
      * [names]: of those who write there, for an app that says who wrote each message, and that shows
@@ -161,9 +218,9 @@ object MessageRows {
         val isSigned = names != null
         val known = me + names.orEmpty().map(::firstName)
         var isRepeated = false
-        return rows.map { row ->
+        return rows.mapIndexed { index, row ->
             when {
-                row.place == RowPlace.OUTSIDE -> row
+                row.place == RowPlace.OUTSIDE || row.kind.isChoice -> row
                 isSigned && MessageFinder.isAnswerTitle(row.text) -> {
                     isRepeated = true
                     null
@@ -171,12 +228,13 @@ object MessageRows {
                 row.kind == PageRowKind.BUTTON && !row.isHeld -> {
                     // The picture of who wrote what follows: the message shown again is over.
                     isRepeated = false
-                    null
+                    row.takeIf { it.text.length <= MAX_VOTE && vote.containsMatchIn(it.text) }
                 }
                 isRepeated -> {
                     isRepeated = false
                     null
                 }
+                row.kind == PageRowKind.PICTURE -> if (isSigned) row else dated(row, rows.getOrNull(index + 1))
                 isSigned -> signed(row, known)
                 else -> unsigned(row)
             }
@@ -193,11 +251,17 @@ object MessageRows {
         return row.copy(kind = PageRowKind.TEXT, text = parts.groupValues[2], sender = parts.groupValues[1])
     }
 
+    /** These apps write the time over the picture: it is what comes next. */
+    private fun dated(row: ShownRow, next: ShownRow?): ShownRow {
+        val at = next?.text?.takeIf(onlyTime::matches)?.let(time::find)?.value ?: return row
+        return row.copy(text = "${row.text} $at")
+    }
+
     private fun unsigned(row: ShownRow): ShownRow? = when {
         onlyTime.matches(row.text) -> null
         // How many reacted, or how many messages are not read.
         row.text.all { it.isDigit() } && row.isSmall && row.text.length < 3 -> null
-        row.place == RowPlace.CENTER -> caption(row)
+        row.place == RowPlace.CENTER || isUnreadTitle(row.text) -> caption(row)
         else -> row.copy(kind = PageRowKind.TEXT)
     }
 
@@ -215,21 +279,29 @@ data class Talk(
     val turn: Int = 0,
     /** The number of the first row on the phone's screen. */
     val shownFrom: Int = 0,
-    /** Whether the phone shows the end of it. */
+    /** The number after the one of the last row there. */
+    val shownTo: Int = 0,
+    /** Whether the phone shows the last of [rows]. */
     val isAtEnd: Boolean = true,
+    /** Whether nothing comes after them: an app may open a conversation on the first message not read yet. */
+    val isEndKnown: Boolean = false,
     val hasOlder: Boolean = true,
 ) {
-    /** With what the phone shows now. [above]: after it was asked for older messages. */
-    fun plus(page: List<PageRow>, above: Boolean = false): Talk {
+    /** With what the phone shows now. [above]: after it was asked for older messages, or [below] for later ones. */
+    fun plus(page: List<PageRow>, above: Boolean = false, below: Boolean = false): Talk {
         val shown = page.filter { it.place != RowPlace.OUTSIDE }
         if (shown.isEmpty()) return this
-        if (rows.isEmpty()) return Talk(shown, turn = turn + 1)
+        if (rows.isEmpty()) return startOf(shown)
         val inside = (0..rows.size - shown.size).firstOrNull { at -> isSame(rows.subList(at, at + shown.size), shown) }
         if (inside != null) {
+            val showsEnd = inside + shown.size == rows.size
             return copy(
                 rows = rows.take(inside) + shown + rows.drop(inside + shown.size),
                 shownFrom = first + inside,
-                isAtEnd = inside + shown.size == rows.size,
+                shownTo = first + inside + shown.size,
+                isAtEnd = showsEnd,
+                // It was there already, and could go no further.
+                isEndKnown = isEndKnown || (below && isAtEnd && showsEnd),
                 hasOlder = hasOlder && !(above && inside == 0),
             )
         }
@@ -237,27 +309,70 @@ data class Talk(
         val shared = (minOf(rows.size, shown.size) downTo 1).firstOrNull { isSame(rows.take(it), shown.takeLast(it)) }
         if (above || shared != null) return before(shown, shared ?: 0)
         // The last message may have been edited, or be still under way.
-        return after(rows.dropLast(1), shown) ?: Talk(shown, turn = turn + 1)
+        after(rows.dropLast(1), shown)?.let { return it }
+        // The page that follows may start right after the last row.
+        if (below && isAtEnd) return after(rows, shown, shared = 0)
+        return startOf(shown)
     }
+
+    /**
+     * The number of the first of the messages not read yet, which are [news] as the notifications told
+     * them. Null when more of the conversation is needed to find it.
+     */
+    fun firstUnread(news: List<ChatLine>): Int? {
+        val title = rows.indexOfLast { MessageRows.isUnreadTitle(it.text) }
+        if (title in 0 until rows.lastIndex) return first + title + 1
+        val said = news.firstOrNull() ?: return null
+        val theirs = rows.indices.filter { rows[it].place == RowPlace.START && !rows[it].kind.reacts }
+        val byCount = theirs.getOrNull(theirs.size - news.size)
+        val around = byCount ?: theirs.firstOrNull() ?: return null
+        // A short message may be there more than once.
+        val byText = theirs.filter { MessageFinder.shows(rows[it].text, said.text) }.minByOrNull { abs(it - around) }
+        return (byText ?: byCount)?.let { first + it }
+    }
+
+    private fun startOf(shown: List<PageRow>) = Talk(shown, turn = turn + 1, shownTo = shown.size)
 
     private fun after(known: List<PageRow>, shown: List<PageRow>): Talk? {
         val shared = (minOf(known.size, shown.size) downTo 1).firstOrNull { isSame(known.takeLast(it), shown.take(it)) }
             ?: return null
-        val start = known.dropLast(shared)
-        return copy(rows = start + shown, shownFrom = first + start.size, isAtEnd = true)
+        return after(known, shown, shared)
+    }
+
+    private fun after(known: List<PageRow>, shown: List<PageRow>, shared: Int): Talk {
+        val all = known.dropLast(shared) + shown
+        return copy(rows = all, shownFrom = first + all.size - shown.size, shownTo = first + all.size, isAtEnd = true)
     }
 
     private fun before(shown: List<PageRow>, shared: Int): Talk {
         val added = shown.size - shared
         val all = shown + rows.drop(shared)
-        return copy(rows = all, first = first - added, shownFrom = first - added, isAtEnd = false, hasOlder = all.size < MAX_ROWS)
+        return copy(
+            rows = all,
+            first = first - added,
+            shownFrom = first - added,
+            shownTo = first + shared,
+            isAtEnd = false,
+            hasOlder = all.size < MAX_ROWS,
+        )
     }
 
     private fun isSame(known: List<PageRow>, shown: List<PageRow>): Boolean = known.indices.all { index ->
         val (old, new) = known[index] to shown[index]
-        val isLonger = old.text.length >= MIN_START && new.text.startsWith(old.text)
-        old.place == new.place && old.sender == new.sender && (old.text == new.text || isLonger)
+        old.place == new.place && old.sender == new.sender && isSameText(old, new)
     }
+
+    private fun isSameText(old: PageRow, new: PageRow): Boolean = when {
+        old.text == new.text -> true
+        old.kind == PageRowKind.PICTURE && new.kind == PageRowKind.PICTURE ->
+            PictureNote.of(new.text)?.let { PictureNote.of(old.text)?.isSame(it) } == true
+        // The votes are counted again each time.
+        old.kind.isChoice && new.kind.isChoice -> withoutNumbers(old.text) == withoutNumbers(new.text)
+        MessageRows.isUnreadTitle(old.text) -> MessageRows.isUnreadTitle(new.text)
+        else -> old.text.length >= MIN_START && new.text.startsWith(old.text)
+    }
+
+    private fun withoutNumbers(text: String) = text.filterNot { it.isDigit() }
 
     private companion object {
         const val MAX_ROWS = 400

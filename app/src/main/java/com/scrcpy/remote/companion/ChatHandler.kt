@@ -48,6 +48,7 @@ internal object ChatHandler {
             RemoteCommand.ReadPage -> PhonePage.read(context, id)
             is RemoteCommand.ScrollPage -> acting { PhonePage.scroll(context, id, command.down) }
             is RemoteCommand.PressOnPage -> acting { PhonePage.press(context, id, command.row) }
+            is RemoteCommand.PagePicture -> PhonePage.picture(context, id, command.row)
             is RemoteCommand.WriteOnPage -> acting { PhonePage.write(context, id, command.text) }
             // Not in the middle of a reaction that is being put.
             RemoteCommand.ClosePage -> screen.withLock { PhonePage.close(context, id) }

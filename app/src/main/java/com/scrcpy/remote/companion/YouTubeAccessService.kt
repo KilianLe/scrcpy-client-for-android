@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.annotation.RequiresApi
 import com.scrcpy.remote.watch.StoredShortcuts
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -134,22 +135,27 @@ class YouTubeAccessService : AccessibilityService() {
 
     @RequiresApi(Build.VERSION_CODES.R)
     internal suspend fun picture(): Bitmap? = suspendCancellableCoroutine { waiting ->
-        takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            { it.run() },
-            object : TakeScreenshotCallback {
-                override fun onSuccess(screenshot: ScreenshotResult) {
-                    // The picture belongs to the graphics chip and cannot be cut up from there.
-                    val copy = screenshot.hardwareBuffer.use { buffer ->
-                        Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                            ?.copy(Bitmap.Config.ARGB_8888, false)
-                    }
-                    waiting.resume(copy)
-                }
+        takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, resuming(waiting))
+    }
 
-                override fun onFailure(errorCode: Int) = waiting.resume(null)
-            },
-        )
+    /** Of the app alone, without the small window a video may play in over it. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    internal suspend fun pictureOf(windowId: Int): Bitmap? = suspendCancellableCoroutine { waiting ->
+        takeScreenshotOfWindow(windowId, { it.run() }, resuming(waiting))
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun resuming(waiting: CancellableContinuation<Bitmap?>) = object : TakeScreenshotCallback {
+        override fun onSuccess(screenshot: ScreenshotResult) {
+            // The picture belongs to the graphics chip and cannot be cut up from there.
+            val copy = screenshot.hardwareBuffer.use { buffer ->
+                Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                    ?.copy(Bitmap.Config.ARGB_8888, false)
+            }
+            waiting.resume(copy)
+        }
+
+        override fun onFailure(errorCode: Int) = waiting.resume(null)
     }
 
     companion object {

@@ -113,6 +113,9 @@ sealed interface RemoteCommand {
     /** Presses a [PageRow]. */
     data class PressOnPage(val row: String) : RemoteCommand
 
+    /** Asks for what the phone's screen shows of a picture of the page. */
+    data class PagePicture(val row: String) : RemoteCommand
+
     /** Writes in the field of the page. Sending it is one more press, on the app's own button. */
     data class WriteOnPage(val text: String) : RemoteCommand
 
@@ -403,6 +406,7 @@ object WatchRemoteProtocol {
     private const val READ_PAGE = "READ_PAGE"
     private const val SCROLL_PAGE = "SCROLL_PAGE"
     private const val PRESS_ON_PAGE = "PRESS_ON_PAGE"
+    private const val PAGE_PICTURE = "PAGE_PICTURE"
     private const val WRITE_ON_PAGE = "WRITE_ON_PAGE"
     private const val CLOSE_PAGE = "CLOSE_PAGE"
     private const val REPORT_PAGE = "REPORT_PAGE"
@@ -482,6 +486,7 @@ object WatchRemoteProtocol {
             RemoteCommand.ReadPage -> READ_PAGE to null
             is RemoteCommand.ScrollPage -> SCROLL_PAGE to if (command.down) DOWN else UP
             is RemoteCommand.PressOnPage -> PRESS_ON_PAGE to command.row
+            is RemoteCommand.PagePicture -> PAGE_PICTURE to command.row
             is RemoteCommand.WriteOnPage -> WRITE_ON_PAGE to command.text
             RemoteCommand.ClosePage -> CLOSE_PAGE to null
             RemoteCommand.ReportPage -> REPORT_PAGE to null
@@ -538,6 +543,7 @@ object WatchRemoteProtocol {
                 else -> null
             }
             PRESS_ON_PAGE -> argument?.takeIf(Chats::isValidLineId)?.let(RemoteCommand::PressOnPage)
+            PAGE_PICTURE -> argument?.takeIf(Chats::isValidLineId)?.let(RemoteCommand::PagePicture)
             WRITE_ON_PAGE -> argument?.takeIf { cleanPrompt(it) == it }?.let(RemoteCommand::WriteOnPage)
             CLOSE_PAGE -> if (argument == null) RemoteCommand.ClosePage else null
             REPORT_PAGE -> if (argument == null) RemoteCommand.ReportPage else null

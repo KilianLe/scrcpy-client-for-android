@@ -216,7 +216,7 @@ internal object WatchRemoteHandler {
             RemoteCommand.ListChats, is RemoteCommand.GetChat, is RemoteCommand.ChatPicture,
             is RemoteCommand.ReplyToChat, is RemoteCommand.React, is RemoteCommand.ChatSeen,
             RemoteCommand.ReadPage, is RemoteCommand.ScrollPage, is RemoteCommand.PressOnPage,
-            is RemoteCommand.WriteOnPage, RemoteCommand.ClosePage, RemoteCommand.ReportPage,
+            is RemoteCommand.PagePicture, is RemoteCommand.WriteOnPage, RemoteCommand.ClosePage, RemoteCommand.ReportPage,
             -> return ChatHandler.handle(context, request)
             is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude,
             is RemoteCommand.OpenChat, RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions,

@@ -73,6 +73,7 @@ class WatchRemoteProtocolTest {
             RemoteCommand.ScrollPage(down = true),
             RemoteCommand.ScrollPage(down = false),
             RemoteCommand.PressOnPage("0123abcd"),
+            RemoteCommand.PagePicture("0123abcd"),
             RemoteCommand.WriteOnPage("Continue, mais plus simplement"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
@@ -92,6 +93,7 @@ class WatchRemoteProtocolTest {
         assertNull(decode("1\n$id\nREPLY_TO_CHAT\n$id"))
         assertNull(decode("1\n$id\nREPLY_TO_CHAT\nlea Coucou"))
         assertNull(decode("1\n$id\nPRESS_ON_PAGE\nAutoriser"))
+        assertNull(decode("1\n$id\nPAGE_PICTURE\n/sdcard/DCIM"))
         assertNull(decode("1\n$id\nSCROLL_PAGE\nLEFT"))
         assertNull(decode(""))
     }
