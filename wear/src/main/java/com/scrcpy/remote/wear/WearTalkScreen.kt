@@ -177,7 +177,7 @@ private fun TalkTitle(title: String, modifier: Modifier) {
     )
 }
 
-/** Claude's sessions one at a time: the crown goes from each to the next, and a tap opens it. */
+/** Claude's latest sessions one at a time: the crown goes from each to the next, and a tap opens it. */
 @Composable
 internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActions) {
     if (page.busy) {
@@ -203,9 +203,9 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
                 // The one above stops on each session; the list's own does not.
                 rotaryScrollableBehavior = null,
             ) {
-                page.sessions.forEachIndexed { index, session ->
+                page.latestSessions.forEachIndexed { index, session ->
                     item(key = session.id) {
-                        Session(session, index + 1, page.sessions.size, Modifier.fillParentMaxHeight(SESSION_HEIGHT)) {
+                        Session(session, index + 1, page.latestSessions.size, Modifier.fillParentMaxHeight(SESSION_HEIGHT)) {
                             actions.onSession(session)
                         }
                     }
@@ -213,14 +213,20 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
                 item(key = "new") {
                     ClaudeChip(stringResource(R.string.remote_claude_ask), WearIcons.Mic, primary = true, onClick = actions.onDictate)
                 }
-                item(key = "down") {
-                    ClaudeChip(stringResource(R.string.remote_page_down), Icons.Default.KeyboardArrowDown) {
-                        actions.onCommand(RemoteCommand.ScrollPage(down = true))
+                if (page.latestSessions.size < page.sessions.size) {
+                    item(key = "all") {
+                        ClaudeChip(stringResource(R.string.remote_claude_all), WearIcons.QueueMusic, onClick = actions.onAllSessions)
                     }
-                }
-                item(key = "up") {
-                    ClaudeChip(stringResource(R.string.remote_page_up), Icons.Default.KeyboardArrowUp) {
-                        actions.onCommand(RemoteCommand.ScrollPage(down = false))
+                } else {
+                    item(key = "down") {
+                        ClaudeChip(stringResource(R.string.remote_page_down), Icons.Default.KeyboardArrowDown) {
+                            actions.onCommand(RemoteCommand.ScrollPage(down = true))
+                        }
+                    }
+                    item(key = "up") {
+                        ClaudeChip(stringResource(R.string.remote_page_up), Icons.Default.KeyboardArrowUp) {
+                            actions.onCommand(RemoteCommand.ScrollPage(down = false))
+                        }
                     }
                 }
                 pageFooter(actions)

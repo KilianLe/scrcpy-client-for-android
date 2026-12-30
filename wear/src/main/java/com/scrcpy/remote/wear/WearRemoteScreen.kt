@@ -38,7 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -317,6 +320,7 @@ private fun RemotePage(
                 onHome = viewModel::goHome,
                 onSession = viewModel::openSession,
                 onList = viewModel::showAsList,
+                onAllSessions = viewModel::showAllSessions,
                 onReport = viewModel::reportPage,
             )
             when {
@@ -464,7 +468,7 @@ private fun RemoteRing(
             val (right, down) = PlaceRing.offsetOf(index, ring.around.size, page)
             RingButton(
                 label = labelOf(place),
-                logo = (place as? RingPlace.App)?.let { icons[it.shortcut.id] },
+                logo = logoOf(place, icons),
                 picture = pictureFor(place),
                 modifier = Modifier.offset(x = right.dp, y = down.dp),
                 halo = ring.haloOf(place, news)?.text,
@@ -489,7 +493,7 @@ private fun MoreMenu(
         item { ListTitle(stringResource(R.string.remote_more_places)) }
         for (place in ring.more) {
             item {
-                val logo = (place as? RingPlace.App)?.let { icons[it.shortcut.id] }
+                val logo = logoOf(place, icons)
                 val picture = pictureFor(place)
                 Chip(
                     modifier = Modifier.fillMaxWidth(),
@@ -522,10 +526,18 @@ private fun labelOf(place: RingPlace): String = when (place) {
     RingPlace.More -> stringResource(R.string.remote_more_places)
 }
 
+/** In its own colours, unlike [pictureFor]. */
+@Composable
+private fun logoOf(place: RingPlace, icons: Map<String, ImageBitmap>): Painter? = when (place) {
+    is RingPlace.App -> icons[place.shortcut.id]?.let { BitmapPainter(it) }
+    RingPlace.Messages -> painterResource(R.drawable.ic_remote_messages)
+    RingPlace.Screen, RingPlace.Playing, RingPlace.More -> null
+}
+
 @Composable
 private fun pictureFor(place: RingPlace): ImageVector? = when (place) {
     is RingPlace.App -> pictureFor(place.shortcut.kind)
-    RingPlace.Messages -> ImageVector.vectorResource(R.drawable.ic_face_chat)
+    RingPlace.Messages -> null
     RingPlace.Screen -> WearIcons.PhoneAndroid
     RingPlace.Playing -> WearIcons.MusicNote
     RingPlace.More -> ImageVector.vectorResource(R.drawable.ic_remote_more)
@@ -552,7 +564,7 @@ private fun SpeakingClock(onDictate: () -> Unit) {
 @Composable
 private fun RingButton(
     label: String,
-    logo: ImageBitmap?,
+    logo: Painter?,
     picture: ImageVector?,
     modifier: Modifier,
     /** Drawn around the app that is playing, the one with a ticket for today, and messages to read. */

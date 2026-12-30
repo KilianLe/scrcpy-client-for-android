@@ -91,6 +91,7 @@
     <string name="remote_open_on_phone">Open on the phone</string>
     <string name="remote_claude_prompt">What to ask Claude?</string>
     <string name="remote_claude_ask">Dictate a request</string>
+    <string name="remote_claude_all">All the sessions</string>
     <string name="remote_claude_chats">My conversations</string>
     <string name="remote_claude_recent">Ask again</string>
     <string name="remote_claude_forget">Clear this list</string>

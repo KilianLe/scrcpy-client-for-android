@@ -414,6 +414,7 @@ internal class PageActions(
     val onHome: () -> Unit,
     val onSession: (PageRow) -> Unit,
     val onList: () -> Unit,
+    val onAllSessions: () -> Unit,
     val onReport: () -> Unit,
 )
 

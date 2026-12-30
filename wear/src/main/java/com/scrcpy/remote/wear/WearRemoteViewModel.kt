@@ -195,6 +195,8 @@ internal sealed interface RemoteUiState {
         val talk: Talk = Talk(),
         /** The user wants to see everything, as it is on the phone. */
         val asList: Boolean = false,
+        /** The user wants all of Claude's sessions, and not only the latest ones. */
+        val allSessions: Boolean = false,
         /** The phone shows something else since: it has to be opened again. */
         val isLeft: Boolean = false,
     ) : RemoteUiState {
@@ -202,6 +204,7 @@ internal sealed interface RemoteUiState {
 
         /** Claude's sessions, when the page is their list. */
         val sessions: List<PageRow> = if (isLaidOut) PhonePages.choicesIn(rows).takeIf { it.size > 1 }.orEmpty() else emptyList()
+        val latestSessions: List<PageRow> = if (sessions.isEmpty() || allSessions) sessions else PhonePages.latestIn(rows)
         val isTalk: Boolean = isLaidOut && sessions.isEmpty() && talk.rows.isNotEmpty() && PhonePages.isConversation(rows)
     }
 
@@ -843,6 +846,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         if (shown.busy) return
         pages.addLast(shown.copy(rows = emptyList(), talk = Talk(), isLeft = true))
         onPage(RemoteCommand.PressOnPage(row.id))
+    }
+
+    fun showAllSessions() {
+        (_state.value as? RemoteUiState.PhoneText)?.let { _state.value = it.copy(allSessions = true, turn = it.turn + 1) }
     }
 
     fun showAsList() {

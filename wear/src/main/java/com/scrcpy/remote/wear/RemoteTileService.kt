@@ -167,7 +167,7 @@ class RemoteTileService : TileService() {
                 } else {
                     letters(monogram(place.shortcut.label))
                 }
-            RingPlace.Messages -> tinted(MESSAGES, GLYPH_DP)
+            RingPlace.Messages -> image(MESSAGES.resource, size, size).build()
             RingPlace.Screen -> tinted(SCREEN, GLYPH_DP)
             RingPlace.Playing -> tinted(PLAYING, GLYPH_DP)
             RingPlace.More -> tinted(MORE, GLYPH_DP)
@@ -303,13 +303,13 @@ class RemoteTileService : TileService() {
         }
 
         private val MIC = Glyph("mic", R.drawable.ic_remote_mic)
-        private val MESSAGES = Glyph("messages", R.drawable.ic_face_chat)
+        private val MESSAGES = Glyph("messages", R.drawable.ic_remote_messages)
         private val SCREEN = Glyph("screen", R.drawable.ic_remote_phone)
         private val PLAYING = Glyph("playing", R.drawable.ic_remote_media)
         private val MORE = Glyph("more", R.drawable.ic_remote_more)
 
         /** To be raised with each change of a drawable above, or of the digits. */
-        private const val OWN_IMAGES = 3
+        private const val OWN_IMAGES = 4
         private const val MINUTE_MS = 60_000L
         private const val SHOWN_MINUTES = 30
 

@@ -82,6 +82,21 @@ class PhonePagesTest {
         assertTrue(PhonePages.choicesIn(read).isEmpty())
     }
 
+    @Test fun theLatestSessionsAreTheFirstOnesUnderTheirTitle() {
+        val sessions = (1..6).map { button("Session $it \u00B7 main", RowPlace.WIDE) }
+        val device = button("Mon ordinateur", RowPlace.WIDE)
+        val first = sessions.take(4).map { it.text }
+        assertEquals(first, PhonePages.latestIn(PhonePages.rowsOf(sessions)).map { it.text })
+        for (title in listOf("R\u00E9centes", "Recents", "Sessions r\u00E9centes")) {
+            val rows = PhonePages.rowsOf(listOf(device, text(title)) + sessions)
+            assertEquals(first, PhonePages.latestIn(rows).map { it.text })
+        }
+        val two = PhonePages.rowsOf(listOf(text("R\u00E9centes")) + sessions.take(2))
+        assertEquals(2, PhonePages.latestIn(two).size)
+        // A title with nothing under it says nothing of the rest.
+        assertEquals(first, PhonePages.latestIn(PhonePages.rowsOf(sessions + text("R\u00E9centes"))).map { it.text })
+    }
+
     @Test fun aConversationHasItsFieldUnderTheMessages() {
         val field = ShownRow(PageRowKind.FIELD, "")
         assertTrue(PhonePages.isConversation(PhonePages.rowsOf(listOf(text("Coucou"), field))))

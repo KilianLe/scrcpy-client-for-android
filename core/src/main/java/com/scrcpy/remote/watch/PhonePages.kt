@@ -62,6 +62,10 @@ object PhonePages {
     /** Texts longer than that are not in a list to choose from. */
     private const val LONG_TEXT = 80
 
+    private const val MAX_LATEST = 4
+    private const val MAX_LIST_TITLE = 30
+    private val latest = Regex("\\b(recents?\\b|r\u00E9cent)", RegexOption.IGNORE_CASE)
+
     /** Gives each row its id. The end is kept when there is too much: conversations grow at the bottom. */
     fun rowsOf(shown: List<ShownRow>): List<PageRow> {
         val seen = mutableMapOf<Pair<PageRowKind, String>, Int>()
@@ -99,6 +103,17 @@ object PhonePages {
         // A list only has a few texts between its rows, as "Today".
         val isRead = hasLongText(rows) || textsIn(rows).size > choices.size
         return if (isRead) emptyList() else choices
+    }
+
+    /**
+     * The [choicesIn] of [rows] that were used last, which apps put first. What is above their title
+     * is something else, as the computers of Claude Code.
+     */
+    fun latestIn(rows: List<PageRow>): List<PageRow> {
+        val title = rows.indexOfFirst { it.kind == PageRowKind.TEXT && it.text.length < MAX_LIST_TITLE && latest.containsMatchIn(it.text) }
+        val choices = choicesIn(rows)
+        val under = choicesIn(rows.drop(title + 1)).filter { it in choices }
+        return under.ifEmpty { choices }.take(MAX_LATEST)
     }
 
     /** Whether the page is a conversation, with its field under the messages or with a long one. */
