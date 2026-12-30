@@ -173,7 +173,7 @@ private fun RemotePage(
             val tickets by viewModel.tickets.collectAsState()
             val hasMessages by viewModel.hasMessages.collectAsState()
             val playing = (media as? MediaView.Playing)?.media?.takeIf { it.playing }
-            val ring = Ring.of(shortcuts, hasMessages, playing != null && shortcuts.none { it.id == playing.shortcut })
+            val ring = PlaceRing.of(shortcuts, hasMessages, playing != null && shortcuts.none { it.id == playing.shortcut })
             val news = RingNews(
                 playing = playing?.shortcut,
                 hasTicket = LocalDateTime.now().let { now -> tickets.any { Tickets.isToday(it, now) } },
@@ -449,7 +449,7 @@ private fun CrashNote(crash: String, onClose: () -> Unit) {
 /** Drawn by [RemoteTileService] too: what changes here has to change there. */
 @Composable
 private fun RemoteRing(
-    ring: Ring,
+    ring: PlaceRing,
     news: RingNews,
     icons: Map<String, ImageBitmap>,
     onDictate: () -> Unit,
@@ -461,7 +461,7 @@ private fun RemoteRing(
     ) {
         val page = min(maxWidth, maxHeight).value
         ring.around.forEachIndexed { index, place ->
-            val (right, down) = Ring.offsetOf(index, ring.around.size, page)
+            val (right, down) = PlaceRing.offsetOf(index, ring.around.size, page)
             RingButton(
                 label = labelOf(place),
                 logo = (place as? RingPlace.App)?.let { icons[it.shortcut.id] },
@@ -479,7 +479,7 @@ private fun RemoteRing(
 /** The places the ring has no room for. */
 @Composable
 private fun MoreMenu(
-    ring: Ring,
+    ring: PlaceRing,
     news: RingNews,
     icons: Map<String, ImageBitmap>,
     onOpen: (RingPlace) -> Unit,
@@ -680,7 +680,7 @@ private fun ResultMessage(message: RemoteMessage, onClose: () -> Unit, action: P
     }
 }
 
-private val RING_BUTTON_SIZE = Ring.BUTTON.dp
+private val RING_BUTTON_SIZE = PlaceRing.BUTTON.dp
 private val CLOCK_SIZE = 86.dp
 private val CLOCK_DIGIT_HEIGHT = 32.dp
 private const val RESULT_DISPLAY_MS = 2_000L

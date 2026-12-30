@@ -31,7 +31,7 @@ internal class RingNews(
 )
 
 /** The home page of the app and the tile show the same thing, both drawn from here. */
-internal class Ring(val around: List<RingPlace>, val more: List<RingPlace>) {
+internal class PlaceRing(val around: List<RingPlace>, val more: List<RingPlace>) {
     /** The colour of the circle around [place], or null when it has nothing new. */
     fun haloOf(place: RingPlace, news: RingNews): RemoteAccent? = when (place) {
         is RingPlace.App -> when {
@@ -56,7 +56,7 @@ internal class Ring(val around: List<RingPlace>, val more: List<RingPlace>) {
         const val BUTTON = 48f
         private const val MARGIN = 4f
 
-        fun of(shortcuts: List<RemoteShortcut>, hasMessages: Boolean, otherPlays: Boolean): Ring {
+        fun of(shortcuts: List<RemoteShortcut>, hasMessages: Boolean, otherPlays: Boolean): PlaceRing {
             val apps = shortcuts.map { RingPlace.App(it) }
             val all = buildList {
                 addAll(apps.take(BEFORE_MESSAGES))
@@ -65,8 +65,8 @@ internal class Ring(val around: List<RingPlace>, val more: List<RingPlace>) {
                 add(RingPlace.Screen)
                 if (otherPlays) add(RingPlace.Playing)
             }
-            if (all.size <= MAX) return Ring(all, emptyList())
-            return Ring(all.take(MAX - 1) + RingPlace.More, all.drop(MAX - 1))
+            if (all.size <= MAX) return PlaceRing(all, emptyList())
+            return PlaceRing(all.take(MAX - 1) + RingPlace.More, all.drop(MAX - 1))
         }
 
         /**

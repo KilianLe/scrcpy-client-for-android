@@ -93,15 +93,15 @@ class RemoteTileService : TileService() {
         val shortcuts = store.shortcuts()
         val now = LocalDateTime.now()
         val playing = playingNow(this)
-        val ring = Ring.of(shortcuts, store.hasMessages, playing != null && shortcuts.none { it.id == playing.shortcut })
+        val ring = PlaceRing.of(shortcuts, store.hasMessages, playing != null && shortcuts.none { it.id == playing.shortcut })
         val news = RingNews(
             playing = playing?.shortcut,
             hasTicket = TicketStore(this).load().any { Tickets.isToday(it, now) },
             unread = ChatBook.unread,
         )
         return ring.around.mapIndexed { index, place ->
-            val (right, down) = Ring.offsetOf(index, ring.around.size, page)
-            val corner = (page - Ring.BUTTON) / 2
+            val (right, down) = PlaceRing.offsetOf(index, ring.around.size, page)
+            val corner = (page - PlaceRing.BUTTON) / 2
             placed(corner + right, corner + down, button(store, place, ring.haloOf(place, news)))
         }
     }
@@ -159,7 +159,7 @@ class RemoteTileService : TileService() {
 
     private fun button(store: WearRemoteStore, place: RingPlace, halo: RemoteAccent?): LayoutElement {
         // As in the app: the circle takes its room from the button.
-        val size = if (halo == null) Ring.BUTTON else Ring.BUTTON - 2 * HALO_ROOM_DP
+        val size = if (halo == null) PlaceRing.BUTTON else PlaceRing.BUTTON - 2 * HALO_ROOM_DP
         val content = when (place) {
             is RingPlace.App ->
                 if (store.icon(place.shortcut.id) != null) {
@@ -176,7 +176,7 @@ class RemoteTileService : TileService() {
         val inside = if (halo == null) {
             button
         } else {
-            disc(Ring.BUTTON - 2 * HALO_DP, BLACK, button).build()
+            disc(PlaceRing.BUTTON - 2 * HALO_DP, BLACK, button).build()
         }
         val modifiers = when (place) {
             is RingPlace.App ->
@@ -191,10 +191,10 @@ class RemoteTileService : TileService() {
             RingPlace.Playing -> opens("playing", getString(R.string.remote_media), WearMainActivity.EXTRA_MEDIA)
             RingPlace.More -> opens("more", getString(R.string.remote_more_places), WearMainActivity.EXTRA_MORE)
         }
-        modifiers.setBackground(round(halo?.text?.toArgb() ?: RemotePalette.BUTTON, Ring.BUTTON))
+        modifiers.setBackground(round(halo?.text?.toArgb() ?: RemotePalette.BUTTON, PlaceRing.BUTTON))
         return LayoutElementBuilders.Box.Builder()
-            .setWidth(dp(Ring.BUTTON))
-            .setHeight(dp(Ring.BUTTON))
+            .setWidth(dp(PlaceRing.BUTTON))
+            .setHeight(dp(PlaceRing.BUTTON))
             .setModifiers(modifiers.build())
             .addContent(inside)
             .build()

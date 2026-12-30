@@ -208,17 +208,17 @@ class WearRemoteTest {
         (1..count).map { RemoteShortcut("app_$it", if (it == 5) ShortcutKind.SNCF else ShortcutKind.APP, "App $it") }
 
     @Test fun theRingHasSixPlacesAtMost() {
-        val small = Ring.of(apps(4), hasMessages = true, otherPlays = false)
+        val small = PlaceRing.of(apps(4), hasMessages = true, otherPlays = false)
         assertEquals(apps(4).map { RingPlace.App(it) } + RingPlace.Messages + RingPlace.Screen, small.around)
         assertEquals(emptyList<RingPlace>(), small.more)
-        val full = Ring.of(apps(5), hasMessages = true, otherPlays = true)
+        val full = PlaceRing.of(apps(5), hasMessages = true, otherPlays = true)
         assertEquals(apps(4).map { RingPlace.App(it) } + RingPlace.Messages + RingPlace.More, full.around)
         assertEquals(listOf(RingPlace.App(apps(5)[4]), RingPlace.Screen, RingPlace.Playing), full.more)
-        assertEquals(listOf(RingPlace.Screen), Ring.of(emptyList(), hasMessages = false, otherPlays = false).around)
+        assertEquals(listOf(RingPlace.Screen), PlaceRing.of(emptyList(), hasMessages = false, otherPlays = false).around)
     }
 
     @Test fun moreTellsWhatIsNewBehindIt() {
-        val ring = Ring.of(apps(5), hasMessages = true, otherPlays = false)
+        val ring = PlaceRing.of(apps(5), hasMessages = true, otherPlays = false)
         val quiet = RingNews(playing = null, hasTicket = false, unread = false)
         assertNull(ring.haloOf(RingPlace.More, quiet))
         assertNull(ring.haloOf(RingPlace.Messages, quiet))
@@ -227,7 +227,7 @@ class WearRemoteTest {
     }
 
     @Test fun theFirstPlaceIsAtTheTop() {
-        val (right, down) = Ring.offsetOf(0, 6, page = 200f)
+        val (right, down) = PlaceRing.offsetOf(0, 6, page = 200f)
         assertEquals(0f, right, 0.01f)
         assertEquals(-72f, down, 0.01f)
     }
