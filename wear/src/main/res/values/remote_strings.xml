@@ -115,7 +115,16 @@
     <string name="remote_chat_react">React</string>
     <string name="remote_chat_reply">Reply</string>
     <string name="remote_chat_send">Send</string>
-    <string name="remote_chat_mark_read">Mark as read</string>
+    <string name="remote_chat_mine">You: %1$s</string>
+    <string name="remote_chat_from">%1$s: %2$s</string>
+    <plurals name="remote_unread">
+        <item quantity="one">%1$d unread</item>
+        <item quantity="other">%1$d unread</item>
+    </plurals>
+    <plurals name="remote_unread_messages">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
     <string name="remote_chat_unsent">Not confirmed: %1$s</string>
     <string name="remote_no_message_access">Choose the message apps in the app of the phone.</string>
     <string name="remote_chat_gone">The phone does not have this conversation any more. Wait for a new message.</string>

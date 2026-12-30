@@ -2,6 +2,7 @@ package com.scrcpy.remote.wear
 
 import android.content.Context
 import android.util.Base64
+import com.scrcpy.remote.watch.Chats
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
@@ -15,6 +16,8 @@ internal sealed interface FaceNews {
     data class Playing(val media: MediaState) : FaceNews
     data class Train(val ticket: Ticket) : FaceNews
 
+    data class Messages(val unread: Int) : FaceNews
+
     /** Nothing now: the way into the remote. */
     data object Remote : FaceNews
 
@@ -25,11 +28,22 @@ internal sealed interface FaceNews {
         /** A pause is only worth a place on the face while the user may still come back to it. */
         private const val PAUSE_SHOWN_MS = 60 * 60_000L
 
+        /** For that long after a message came, it goes before all the rest. */
+        const val MESSAGE_FIRST_MS = 30 * 60_000L
+
         /** A ticket still serves on board. */
         private const val TRIP_HOURS = 3L
 
-        /** [sinceMs]: for how long [media] has been as it is. */
-        fun of(media: MediaState?, sinceMs: Long, tickets: List<Ticket>, now: LocalDateTime): FaceNews {
+        /** [sinceMs]: for how long [media] has been as it is, and [unreadMs]: since the last of the [unread] messages. */
+        fun of(
+            media: MediaState?,
+            sinceMs: Long,
+            tickets: List<Ticket>,
+            now: LocalDateTime,
+            unread: Int = 0,
+            unreadMs: Long = 0L,
+        ): FaceNews {
+            if (unread > 0 && unreadMs in 0..MESSAGE_FIRST_MS) return Messages(unread)
             if (media?.playing == true && sinceMs in 0..PLAY_SHOWN_MS) return Playing(media)
             val train = Tickets.toCome(tickets, now).firstOrNull { ticket ->
                 val leaves = ticket.time?.let(ticket.day::atTime)
@@ -37,6 +51,7 @@ internal sealed interface FaceNews {
             }
             return when {
                 train != null -> Train(train)
+                unread > 0 -> Messages(unread)
                 media?.playing == false && sinceMs in 0..PAUSE_SHOWN_MS -> Playing(media)
                 else -> Remote
             }
@@ -62,6 +77,40 @@ internal fun playingNow(context: Context): MediaState? {
     val media = store.load()
     val news = FaceNews.of(media, store.sinceMs(media), emptyList(), LocalDateTime.now())
     return (news as? FaceNews.Playing)?.media?.takeIf { it.playing }
+}
+
+/**
+ * How many messages wait to be read in each conversation, for the face and the tile to know it even
+ * once this process is gone. Nothing else of the messages is written: the ids tell nothing of them.
+ */
+internal class UnreadStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("unread", Context.MODE_PRIVATE)
+
+    private val counts: Map<String, Int>
+        get() = prefs.all.filterKeys(Chats::isValidId).mapNotNull { (id, count) -> (count as? Int)?.let { id to it } }.toMap()
+
+    val count: Int get() = counts.values.sum()
+
+    /** Since the last one came. */
+    val sinceMs: Long get() = System.currentTimeMillis() - prefs.getLong(KEY_TIME, 0L)
+
+    /** True when something has changed. */
+    @Synchronized
+    fun save(told: Map<String, Int>, isAll: Boolean): Boolean {
+        val before = counts
+        val now = (if (isAll) told else before + told).filterValues { it > 0 }
+        if (now == before) return false
+        val edit = prefs.edit().clear()
+        val hasNew = now.any { (id, count) -> count > (before[id] ?: 0) }
+        edit.putLong(KEY_TIME, if (hasNew) System.currentTimeMillis() else prefs.getLong(KEY_TIME, 0L))
+        now.forEach { (id, count) -> edit.putInt(id, count) }
+        edit.apply()
+        return true
+    }
+
+    private companion object {
+        const val KEY_TIME = "time"
+    }
 }
 
 /** What played on the phone the last time it was heard of. */

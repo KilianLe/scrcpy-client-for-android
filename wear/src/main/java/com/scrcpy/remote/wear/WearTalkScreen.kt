@@ -84,8 +84,14 @@ internal fun TalkList(
     onMic: (() -> Unit)?,
     micLabel: String,
     onHome: () -> Unit,
-    /** A row, and the one before it. */
-    row: @Composable (PageRow, PageRow?) -> Unit,
+    /** The number of a row, then the row and the one before it. */
+    row: @Composable (Int, PageRow, PageRow?) -> Unit,
+    /** The number of the row to open it on, instead of its end. */
+    startAt: Int? = null,
+    /** The number of the row that is read, or null at the end. */
+    onReading: (Int?) -> Unit = {},
+    /** Whether the user is at the very end, which the phone is then asked to make sure of. */
+    onEnd: ((Boolean) -> Unit)? = null,
     /** Goes on to the next message as it comes. Otherwise there is only a word about it, for texts that are long to read. */
     follows: Boolean = true,
     /** What is under the conversation is what to see first. */
@@ -96,9 +102,12 @@ internal fun TalkList(
     key(talk.turn) {
         val last = talk.rows.size + ROWS_ABOVE - 1
         val end = talk.first + talk.rows.size
-        val listState = rememberScalingLazyListState(initialCenterItemIndex = if (startsUnder) last + 1 else last)
+        val start = startAt?.let { (it - talk.first + ROWS_ABOVE).coerceIn(ROWS_ABOVE, last) } ?: last
+        val listState = rememberScalingLazyListState(initialCenterItemIndex = if (startsUnder) last + 1 else start)
         val scope = rememberCoroutineScope()
         val scroll by rememberUpdatedState(onScroll)
+        val reading by rememberUpdatedState(onReading)
+        val atEnd by rememberUpdatedState(onEnd)
         var seenEnd by remember { mutableIntStateOf(end) }
         // The number of the row in the middle of the screen, once the list has been laid out.
         var middle by remember { mutableStateOf<Int?>(null) }
@@ -109,7 +118,7 @@ internal fun TalkList(
         LaunchedEffect(talk.first, talk.hasOlder) {
             val before = middle
             if (before == null) {
-                withTimeoutOrNull(LAYOUT_MS) { snapshotFlow { listState.centerItemIndex }.first { it >= last } }
+                withTimeoutOrNull(LAYOUT_MS) { snapshotFlow { listState.centerItemIndex }.first { it >= start } }
             } else if (before - talk.first + ROWS_ABOVE != listState.centerItemIndex) {
                 // Older ones have come above: the same row stays in the middle.
                 listState.scrollToItem(before - talk.first + ROWS_ABOVE)
@@ -117,17 +126,26 @@ internal fun TalkList(
             }
             var isAsked = false
             snapshotFlow { listState.centerItemIndex }.collect { center ->
-                middle = talk.first + (center - ROWS_ABOVE).coerceAtLeast(0)
+                val number = talk.first + (center - ROWS_ABOVE).coerceAtLeast(0)
+                middle = number
+                reading(number.takeIf { center < last })
                 val wantsOlder = talk.hasOlder && center < ROWS_ABOVE + OLDER_MARGIN
                 if (wantsOlder && !isAsked) scroll(true)
                 isAsked = wantsOlder
             }
         }
-        LaunchedEffect(isAtEnd, isAtStart, talk) { if (isAtEnd && !isAtStart && !talk.isAtEnd) scroll(false) }
+        LaunchedEffect(isAtEnd, isAtStart, talk) {
+            val hasMore = !talk.isAtEnd || (onEnd != null && !talk.isEndKnown)
+            // One way at a time, when all of it is short.
+            if (isAtEnd && hasMore && !(isAtStart && talk.hasOlder)) scroll(false)
+        }
+        LaunchedEffect(isAtEnd, talk.isAtEnd, talk.isEndKnown) { atEnd?.invoke(isAtEnd && talk.isAtEnd && talk.isEndKnown) }
         LaunchedEffect(end, isAtEnd) {
             val added = end - seenEnd
-            // Whoever was reading the last message goes on to the next one.
-            if (follows && added > 0 && !isAtEnd && listState.centerItemIndex >= last - added) listState.animateScrollToItem(last)
+            // Whoever was reading the last message goes on to the next one: the first of them, if there are more.
+            if (follows && added > 0 && !isAtEnd && listState.centerItemIndex == last - added) {
+                listState.animateScrollToItem(last - added + 1)
+            }
             if (listState.centerItemIndex >= last) seenEnd = end
         }
         LaunchedEffect(startsUnder) { if (startsUnder) listState.animateScrollToItem(last + 1) }
@@ -137,7 +155,7 @@ internal fun TalkList(
                 item(key = "title") { ListTitle(title) }
                 talk.rows.forEachIndexed { index, shown ->
                     // The place on the screen is kept while older ones come before.
-                    item(key = talk.first + index) { row(shown, talk.rows.getOrNull(index - 1)) }
+                    item(key = talk.first + index) { row(talk.first + index, shown, talk.rows.getOrNull(index - 1)) }
                 }
                 footer()
             }
@@ -295,7 +313,7 @@ internal fun WearClaudeTalkScreen(page: RemoteUiState.PhoneText, actions: PageAc
         onMic = actions.onDictate,
         micLabel = stringResource(R.string.remote_dictate),
         onHome = actions.onHome,
-        row = { row, _ -> ClaudeRow(row, page.busy, actions) },
+        row = { _, row, _ -> ClaudeRow(row, page.busy, actions) },
         follows = false,
         // What was written is still to be sent, with the button that is there.
         startsUnder = written.isNotEmpty() || page.unwritten != null,

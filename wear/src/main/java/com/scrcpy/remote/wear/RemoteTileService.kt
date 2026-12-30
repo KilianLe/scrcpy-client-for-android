@@ -97,7 +97,7 @@ class RemoteTileService : TileService() {
         val news = RingNews(
             playing = playing?.shortcut,
             hasTicket = TicketStore(this).load().any { Tickets.isToday(it, now) },
-            unread = ChatBook.unread,
+            unread = UnreadStore(this).count > 0,
         )
         return ring.around.mapIndexed { index, place ->
             val (right, down) = PlaceRing.offsetOf(index, ring.around.size, page)
@@ -292,7 +292,7 @@ class RemoteTileService : TileService() {
         /** Draws the tile again when the messages on it have changed. */
         @Synchronized
         fun onMessages(context: Context) {
-            val now = WearRemoteStore(context).hasMessages to ChatBook.unread
+            val now = WearRemoteStore(context).hasMessages to (UnreadStore(context).count > 0)
             if (now == shown) return
             shown = now
             refresh(context)

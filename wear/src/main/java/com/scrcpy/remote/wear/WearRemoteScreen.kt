@@ -266,6 +266,8 @@ private fun RemotePage(
                         onPicture = viewModel::showPicture,
                         onReply = { viewModel.openReply(chat.id) },
                         onRead = { viewModel.markRead(chat.id) },
+                        onPress = viewModel::pressWhole,
+                        onReading = viewModel::onReadingAt,
                         onScroll = viewModel::readWhole,
                         onRefresh = { viewModel.openAgain(chat.id) },
                         onOptions = { viewModel.openChatOptions(chat.id) },

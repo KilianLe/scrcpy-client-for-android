@@ -115,7 +115,18 @@
     <string name="remote_chat_react">Réagir</string>
     <string name="remote_chat_reply">Répondre</string>
     <string name="remote_chat_send">Envoyer</string>
-    <string name="remote_chat_mark_read">Marquer comme lu</string>
+    <string name="remote_chat_mine">Vous : %1$s</string>
+    <string name="remote_chat_from">%1$s : %2$s</string>
+    <plurals name="remote_unread">
+        <item quantity="one">%1$d non lu</item>
+        <item quantity="many">%1$d non lus</item>
+        <item quantity="other">%1$d non lus</item>
+    </plurals>
+    <plurals name="remote_unread_messages">
+        <item quantity="one">%1$d message non lu</item>
+        <item quantity="many">%1$d messages non lus</item>
+        <item quantity="other">%1$d messages non lus</item>
+    </plurals>
     <string name="remote_chat_unsent">Envoi non confirmé : %1$s</string>
     <string name="remote_no_message_access">Choisissez les applis de messages dans l\'appli du téléphone.</string>
     <string name="remote_chat_gone">Le téléphone n\'a plus cette conversation. Attendez un nouveau message.</string>

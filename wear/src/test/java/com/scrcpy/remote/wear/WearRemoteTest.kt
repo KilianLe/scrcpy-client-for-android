@@ -1,6 +1,8 @@
 package com.scrcpy.remote.wear
 
 import com.scrcpy.remote.session.MirrorViewModel
+import com.scrcpy.remote.watch.Chat
+import com.scrcpy.remote.watch.ChatLine
 import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.PhoneScreen
@@ -67,6 +69,32 @@ class WearRemoteTest {
         assertEquals("tomorrow", FaceNews.Remote, FaceNews.of(null, soon, listOf(train(now.toLocalDate().plusDays(1), null)), now))
         assertEquals("on board", FaceNews.Train(today), FaceNews.of(null, soon, listOf(today), now.plusHours(2)))
         assertEquals("arrived", FaceNews.Remote, FaceNews.of(null, soon, listOf(today), now.plusHours(4)))
+    }
+
+    @Test fun aNewMessageGoesBeforeWhatPlays() {
+        val video = media(true, 0, 0)
+        val today = train(now.toLocalDate(), LocalTime.of(14, 32))
+        val soon = 60_000L
+        val hour = 3_600_000L
+        assertEquals(FaceNews.Messages(2), FaceNews.of(video, soon, listOf(today), now, unread = 2, unreadMs = soon))
+        assertEquals("not for ever", FaceNews.Playing(video), FaceNews.of(video, soon, listOf(today), now, unread = 2, unreadMs = hour))
+        assertEquals(FaceNews.Train(today), FaceNews.of(null, soon, listOf(today), now, unread = 2, unreadMs = hour))
+        assertEquals(FaceNews.Messages(2), FaceNews.of(media(false, 0, 0), soon, emptyList(), now, unread = 2, unreadMs = 9 * hour))
+        assertEquals("all read", FaceNews.Playing(video), FaceNews.of(video, soon, emptyList(), now, unread = 0, unreadMs = soon))
+    }
+
+    @Test fun whatWasReadHereStaysReadUntilTheNextMessage() {
+        fun chat(vararg lines: String) = Chat(
+            "00112233445566aa", "WhatsApp", "L\u00E9a", unread = lines.size, canReply = true, canReact = false,
+            lines = lines.mapIndexed { index, text -> ChatLine("0123abc$index", 1_000L + index, "L\u00E9a", text) },
+        )
+        assertEquals(1, ChatBook.save(chat("Coucou")).unread)
+        ChatBook.markRead("00112233445566aa")
+        // The phone was out of reach, and still counts it.
+        assertEquals(0, ChatBook.save(chat("Coucou")).unread)
+        ChatBook.saveList(listOf(chat("Coucou")))
+        assertEquals(0, ChatBook.chats.value["00112233445566aa"]?.unread)
+        assertEquals(2, ChatBook.save(chat("Coucou", "Tu es l\u00E0 ?")).unread)
     }
 
     @Test fun aTrainIsKnownByWhereItGoes() {

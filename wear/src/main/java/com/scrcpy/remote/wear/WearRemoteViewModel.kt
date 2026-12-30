@@ -20,8 +20,10 @@ import com.scrcpy.remote.watch.MediaAction
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.MessageFinder
 import com.scrcpy.remote.watch.PageRow
+import com.scrcpy.remote.watch.PageRowKind
 import com.scrcpy.remote.watch.PhonePages
 import com.scrcpy.remote.watch.PhoneRelay
+import com.scrcpy.remote.watch.PictureNote
 import com.scrcpy.remote.watch.QueueItem
 import com.scrcpy.remote.watch.Reaction
 import com.scrcpy.remote.watch.RemoteCommand
@@ -52,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
+import kotlin.math.abs
 
 /** What the watch says about a command; [done] ones close by themselves. */
 internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Boolean = false) {
@@ -216,12 +219,23 @@ internal sealed interface RemoteUiState {
 internal data class WholeChat(
     val id: String,
     val talk: Talk = Talk(),
+    /** The messages that were not read yet when it was opened, as the notifications told them. */
+    val news: List<ChatLine> = emptyList(),
+    /** The number of the row to open it on; null is for the last one. */
+    val startAt: Int? = null,
+    /** What was seen of its pictures, by the numbers of their rows. */
+    val pictures: Map<Int, WholePicture> = emptyMap(),
+    /** The number of the row that is being pressed on the phone. */
+    val pressed: Int? = null,
     val isLoading: Boolean = true,
     /** Why it is not followed any more. */
     val problem: RemoteMessage? = null,
     /** When the phone last showed it. */
     val readAtMs: Long = 0L,
 )
+
+/** [height]: how much of it the phone's screen showed. */
+internal class WholePicture(val height: Int, val picture: ImageBitmap)
 
 /** A row of a search with its picture ready to draw. */
 internal class ResultItem(val result: RemoteResult, val picture: ImageBitmap?)
@@ -311,8 +325,19 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     /** The conversation was opened on the phone, which may still show it. */
     private var wholeOpen = false
 
-    /** True for older messages, and false for the latest ones. */
-    private val wholeScrolls = Channel<Boolean>(Channel.CONFLATED)
+    /** What the user wants to see next of it: true for older messages, and false for the latest ones. */
+    private var wholeAsked: Boolean? = null
+    private val wholeWakeUp = Channel<Unit>(Channel.CONFLATED)
+
+    /** A row to press on the phone, once it shows it. [opens]: something else than the conversation comes next. */
+    private class WholePress(val row: Int, val turn: Int, val opens: Boolean)
+    private var wholePress: WholePress? = null
+
+    /** How many times each picture was asked for. */
+    private val pictureTries = mutableMapOf<Int, Int>()
+
+    /** The row in the middle of the conversation on the watch, or null at its end. */
+    private var readingAt: Int? = null
 
     private val pending = ArrayDeque<RemoteCommand>()
     private var pendingVolume = 0
@@ -494,23 +519,35 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         ChatBook.saveList(reply.chats)
         store.hasMessages = reply.status == RemoteStatus.CHATS
         _hasMessages.value = reply.status == RemoteStatus.CHATS
-        RemoteTileService.onMessages(getApplication())
+        tellUnread(getApplication(), isAll = true)
+        // Read here while the phone was out of reach.
+        for (chat in reply.chats) if (chat.unread > 0 && ChatBook.isRead(chat)) ask(seenCommand(chat))
     }
 
+    /** When only one conversation has something new, it is the one that is wanted: back leads to the others. */
     fun openChats() {
         keepPage()
-        moveTo(RemoteUiState.ChatList)
+        val unread = ChatBook.chats.value.values.filter { it.unread > 0 }
+        if (unread.size == 1) {
+            pages.addLast(RemoteUiState.ChatList)
+            readingAt = null
+            moveTo(RemoteUiState.ChatShown(unread.single().id))
+        } else {
+            moveTo(RemoteUiState.ChatList)
+        }
         viewModelScope.launch { refreshChats() }
     }
 
     fun openChat(id: String) {
         keepPage()
+        readingAt = null
         moveTo(RemoteUiState.ChatShown(id))
     }
 
     /** From a notification: on the message [line] to react to, or with an answer to send again. */
     fun openChat(id: String, line: String?, text: String?) {
         pages.addLast(RemoteUiState.ChatList)
+        readingAt = null
         moveTo(RemoteUiState.ChatShown(id))
         val message = ChatBook.chats.value[id]?.lines?.firstOrNull { it.id == line }
         val answer = text?.let(WatchRemoteProtocol::cleanPrompt)
@@ -530,6 +567,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             if (chat != null) {
                 ChatBook.save(chat)
                 if (known == null) openWholeOf(chat)
+                // The list only had the last message, and the count may be gone since the phone has opened it.
+                val news = newsIn(chat, known?.unread ?: chat.unread)
+                if (news.isNotEmpty()) showWhole(id) { if (it.talk.rows.isEmpty()) it.copy(news = news) else it }
             } else if (id !in ChatBook.chats.value) {
                 // Nothing to show: both the phone and this app have been started again since.
                 moveTo(RemoteUiState.Result(if (reply == null) RemoteMessage.NO_ANSWER else RemoteMessage.CHAT_GONE))
@@ -564,64 +604,191 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         closeJob?.cancel()
         wholeJob?.cancel()
         val before = _whole.value
-        if (before?.id == id) {
-            _whole.value = before.copy(isLoading = true, problem = null)
+        val chat = ChatBook.chats.value[id]
+        val news = chat?.let { newsIn(it, it.unread) }.orEmpty()
+        val isKept = before?.id == id && (news.isEmpty() || readingAt != null)
+        if (before != null && isKept) {
+            _whole.value = before.copy(isLoading = true, problem = null, startAt = readingAt, pressed = null)
         } else {
-            _whole.value = WholeChat(id)
-            wholeOpen = false
+            _whole.value = WholeChat(id, news = news)
         }
-        while (wholeScrolls.tryReceive().isSuccess) Unit
-        wholeJob = viewModelScope.launch {
-            var openedAt = if (wholeOpen) SystemClock.elapsedRealtime() else null
-            var openedHere = false
-            var isFound = false
-            var older: Boolean? = null
-            while (true) {
-                if (openedAt == null) {
-                    val problem = openWhole(id)
-                    if (problem != null) {
-                        showWhole(id) { it.copy(isLoading = false, problem = problem) }
-                        // It opens as soon as the user unlocks the phone, unless there is already something to read.
-                        if (problem != RemoteMessage.LOCKED || _whole.value?.talk?.rows?.isNotEmpty() == true) return@launch
-                        delay(PAGE_REFRESH_MS)
-                        continue
-                    }
-                    openedAt = SystemClock.elapsedRealtime()
-                    openedHere = true
+        if (before?.id != id) wholeOpen = false
+        wholePress = null
+        wholeAsked = null
+        pictureTries.clear()
+        wholeJob = viewModelScope.launch { followOnPhone(id) }
+    }
+
+    private fun newsIn(chat: Chat, unread: Int): List<ChatLine> = chat.lines.filter { it.sender.isNotEmpty() }.takeLast(unread)
+
+    private suspend fun followOnPhone(id: String) {
+        var openedAt = if (wholeOpen) SystemClock.elapsedRealtime() else null
+        var openedHere = false
+        var isFound = false
+        var steps = 0
+        // What is read before the first message to show has been found.
+        var draft: Talk? = null
+        var pulls = 0
+        while (true) {
+            if (openedAt == null) {
+                val problem = openWhole(id)
+                if (problem != null) {
+                    showWhole(id) { it.copy(isLoading = false, problem = problem) }
+                    // It opens as soon as the user unlocks the phone, unless there is already something to read.
+                    if (problem != RemoteMessage.LOCKED || _whole.value?.talk?.rows?.isNotEmpty() == true) return
+                    delay(PAGE_REFRESH_MS)
+                    continue
                 }
-                val asked = older
-                older = null
-                val command = if (asked == null) RemoteCommand.ReadPage else RemoteCommand.ScrollPage(down = !asked)
-                val outcome = WearRemoteClient.send(getApplication(), command)
-                val reply = (outcome as? RemoteOutcome.Answered)?.reply
-                val age = SystemClock.elapsedRealtime() - openedAt
-                if (reply?.status == RemoteStatus.PAGE && isWhole(id, reply.page, age)) isFound = true
-                when {
-                    reply?.status == RemoteStatus.PAGE && isFound -> showWhole(id) {
-                        it.copy(
-                            talk = it.talk.plus(reply.page, above = asked == true),
-                            isLoading = false,
-                            problem = null,
-                            readAtMs = System.currentTimeMillis(),
-                        )
-                    }
-                    (reply?.status == RemoteStatus.PAGE || reply?.status == RemoteStatus.NO_PAGE) && !openedHere -> {
-                        // The phone has done something else since, such as putting a reaction.
-                        openedAt = null
-                        continue
-                    }
-                    (reply?.status == RemoteStatus.PAGE || reply?.status == RemoteStatus.NO_PAGE) && age < PAGE_STARTING_MS -> Unit
-                    else -> {
-                        wholeOpen = false
-                        val problem = if (reply?.status == RemoteStatus.PAGE) RemoteMessage.NO_PAGE else RemoteMessage.of(outcome)
-                        showWhole(id) { it.copy(isLoading = false, problem = problem) }
-                        return@launch
-                    }
-                }
-                val pause = if (_whole.value?.isLoading == true) PAGE_SOON_MS else PAGE_REFRESH_MS
-                older = withTimeoutOrNull(pause) { wholeScrolls.receive() }
+                openedAt = SystemClock.elapsedRealtime()
+                openedHere = true
             }
+            val whole = _whole.value?.takeIf { it.id == id } ?: return
+            val press = wholePress?.takeIf { it.turn == whole.talk.turn && steps < MAX_PRESS_STEPS }
+            if (press == null) {
+                steps = 0
+                forgetPress(id)
+            }
+            val isDrafting = draft != null
+            // Until then, where the phone is in the conversation is not known.
+            val canMove = isFound && !isDrafting
+            val wanted = if (canMove && press == null) wholeAsked.also { wholeAsked = null } else null
+            val picture = if (canMove && press == null && wanted == null) pictureToReach(whole) else null
+            if (picture != null) pictureTries.merge(picture, 1, Int::plus)
+            // What is to be pressed or seen has to be on the phone's screen first.
+            val goal = if (canMove) press?.row ?: picture else null
+            val older = when {
+                isDrafting -> true
+                goal == null -> wanted
+                goal < whole.talk.shownFrom -> true
+                goal >= whole.talk.shownTo -> false
+                else -> null
+            }
+            val pressing = press?.takeIf { canMove && older == null }
+            val command = when {
+                pressing != null -> RemoteCommand.PressOnPage(whole.talk.rows[pressing.row - whole.talk.first].id)
+                older == null -> RemoteCommand.ReadPage
+                else -> RemoteCommand.ScrollPage(down = !older)
+            }
+            val outcome = WearRemoteClient.send(getApplication(), command)
+            val reply = (outcome as? RemoteOutcome.Answered)?.reply
+            if (pressing != null) forgetPress(id) else if (press != null && canMove) steps++
+            val page = reply?.takeIf { it.status == RemoteStatus.PAGE }?.page
+            if (pressing?.opens == true && page != null) {
+                // What it leads to is read as any page of the phone.
+                keepWhole()
+                keepPage()
+                moveTo(RemoteUiState.PhoneText(RemoteCommand.OpenChat(id)))
+                return
+            }
+            val age = SystemClock.elapsedRealtime() - openedAt
+            if (page != null && isWhole(id, page, age)) isFound = true
+            val isPhoneThere = page != null || reply?.status == RemoteStatus.NO_PAGE
+            when {
+                page != null && isFound -> {
+                    val talk = (draft ?: whole.talk).plus(page, above = older == true, below = older == false)
+                    val isOpening = whole.talk.rows.isEmpty()
+                    val start = if (isOpening) talk.firstUnread(whole.news) else whole.startAt
+                    if (isOpening && start == null && whole.news.isNotEmpty() && talk.hasOlder && pulls < MAX_PULLS) {
+                        pulls++
+                        draft = talk
+                        continue
+                    }
+                    draft = null
+                    showPages(id, talk, start ?: talk.first.takeIf { isOpening && whole.news.isNotEmpty() })
+                }
+                // The row has changed since: it is only to be read again.
+                pressing != null && reply?.status == RemoteStatus.NO_BUTTON -> Unit
+                isPhoneThere && !openedHere -> {
+                    // The phone has done something else since, such as putting a reaction.
+                    openedAt = null
+                    isFound = false
+                    continue
+                }
+                isPhoneThere && age < PAGE_STARTING_MS -> Unit
+                else -> {
+                    wholeOpen = false
+                    val problem = if (page != null) RemoteMessage.NO_PAGE else RemoteMessage.of(outcome)
+                    showWhole(id) { it.copy(isLoading = false, problem = problem, pressed = null) }
+                    return
+                }
+            }
+            // What the user asks for goes before the next picture.
+            if (isFound && (wholePress != null || wholeAsked != null || readPicture(id))) continue
+            val pause = if (_whole.value?.isLoading == true) PAGE_SOON_MS else PAGE_REFRESH_MS
+            withTimeoutOrNull(pause) { wholeWakeUp.receive() }
         }
+    }
+
+    private fun showPages(id: String, talk: Talk, startAt: Int?) = showWhole(id) {
+        val isOther = talk.turn != it.talk.turn
+        if (isOther) pictureTries.clear()
+        it.copy(
+            talk = talk,
+            // The numbers of the rows are not the same any more.
+            startAt = startAt.takeIf { _ -> !isOther || it.talk.rows.isEmpty() },
+            pictures = if (isOther) emptyMap() else it.pictures,
+            isLoading = false,
+            problem = null,
+            readAtMs = System.currentTimeMillis(),
+        )
+    }
+
+    /** Whether the row [number] is a picture that is still to be seen. */
+    private fun isMissing(whole: WholeChat, number: Int): Boolean {
+        val row = whole.talk.rows.getOrNull(number - whole.talk.first)?.takeIf { it.kind == PageRowKind.PICTURE } ?: return false
+        if ((pictureTries[number] ?: 0) >= MAX_PICTURE_TRIES) return false
+        val seen = whole.pictures[number] ?: return true
+        // One that was cut by the edge of the screen is asked for again once there is more of it.
+        return number in whole.talk.shownFrom until whole.talk.shownTo && heightOf(row) > seen.height
+    }
+
+    private fun heightOf(row: PageRow): Int = PictureNote.of(row.text)?.height ?: 0
+
+    /** A picture around what the user reads, which the phone went past. */
+    private fun pictureToReach(whole: WholeChat): Int? {
+        val talk = whole.talk
+        val middle = readingAt ?: (talk.first + talk.rows.size - 1)
+        return (middle - PICTURES_AROUND..middle + PICTURES_AROUND)
+            .filter { it !in talk.shownFrom until talk.shownTo && isMissing(whole, it) }
+            .minByOrNull { abs(it - middle) }
+    }
+
+    /** Asks for one of the pictures that the phone shows now, from the last one. False when there is none to ask for. */
+    private suspend fun readPicture(id: String): Boolean {
+        val whole = _whole.value?.takeIf { it.id == id } ?: return false
+        val talk = whole.talk
+        val number = (talk.shownFrom until talk.shownTo).lastOrNull { isMissing(whole, it) } ?: return false
+        val row = talk.rows[number - talk.first]
+        pictureTries.merge(number, 1, Int::plus)
+        val icon = ask(RemoteCommand.PagePicture(row.id))?.icon ?: return true
+        val picture = withContext(Dispatchers.Default) { decodePicture(icon, MAX_CHAT_PICTURE_PX) } ?: return true
+        showWhole(id) { now ->
+            if (now.talk.turn != talk.turn) return@showWhole now
+            val pictures = now.pictures - number + (number to WholePicture(heightOf(row), picture))
+            now.copy(pictures = pictures.entries.toList().takeLast(MAX_WHOLE_PICTURES).associate { it.key to it.value })
+        }
+        return true
+    }
+
+    /** Votes in a poll, or opens its page when it [opens] one. */
+    fun pressWhole(row: Int, opens: Boolean) {
+        val whole = _whole.value ?: return
+        if (whole.pressed != null || whole.problem != null) return
+        wholePress = WholePress(row, whole.talk.turn, opens)
+        _whole.value = whole.copy(pressed = row)
+        wholeWakeUp.trySend(Unit)
+    }
+
+    private fun forgetPress(id: String) {
+        wholePress = null
+        if (_whole.value?.pressed != null) showWhole(id) { it.copy(pressed = null) }
+    }
+
+    /** Where the user is in the conversation, to come back to it from a picture or a reaction. */
+    fun onReadingAt(row: Int?) {
+        if (row == readingAt) return
+        readingAt = row
+        if (_whole.value?.let(::pictureToReach) != null) wholeWakeUp.trySend(Unit)
     }
 
     /** Null when the phone shows it. A phone that is locked is left asleep. */
@@ -651,11 +818,13 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     /** What comes before the first message, or after the last one, is wanted. */
     fun readWhole(older: Boolean) {
-        wholeScrolls.trySend(older)
+        wholeAsked = older
+        wholeWakeUp.trySend(Unit)
     }
 
     fun openAgain(id: String) {
         wholeOpen = false
+        readingAt = null
         followWhole(id)
     }
 
@@ -772,6 +941,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         sendJob = viewModelScope.launch {
             val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.ReplyToChat(id, text))
             if ((outcome as? RemoteOutcome.Answered)?.reply?.status == RemoteStatus.DONE) {
+                // The answer is at the end.
+                readingAt = null
+                markRead(id)
                 backToChat()
             } else {
                 moveTo(RemoteUiState.Result(chatMessage(outcome)))
@@ -779,10 +951,16 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
     }
 
+    /** The user has seen the last message. */
     fun markRead(id: String) {
-        ChatBook.chats.value[id]?.let { ChatBook.save(it.copy(unread = 0)) }
-        viewModelScope.launch { ask(RemoteCommand.ChatSeen(id, read = true)) }
+        val chat = ChatBook.chats.value[id]?.takeIf { it.unread > 0 } ?: return
+        ChatBook.markRead(id)
+        tellUnread(getApplication())
+        viewModelScope.launch { ask(seenCommand(chat)) }
     }
+
+    /** The others are only told where opening the conversation on the phone would tell them too. */
+    private fun seenCommand(chat: Chat) = RemoteCommand.ChatSeen(chat.id, read = opensByItself(chat))
 
     private fun backToChat() {
         pages.removeAll {
@@ -1346,6 +1524,15 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         const val MAX_CHAT_PICTURES = 3
         const val MAX_CHAT_PICTURE_PX = 512
         const val MAX_KNOWN_PICTURES = 12
+        const val MAX_WHOLE_PICTURES = 24
+        const val MAX_PICTURE_TRIES = 4
+
+        /** Rows on each side of what is read whose pictures are wanted. */
+        const val PICTURES_AROUND = 3
+
+        /** Pages gone through to find the first message not read yet, then what is to be pressed. */
+        const val MAX_PULLS = 3
+        const val MAX_PRESS_STEPS = 8
 
         const val PAGE_REFRESH_MS = 4_000L
         const val PAGE_SOON_MS = 700L

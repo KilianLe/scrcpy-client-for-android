@@ -17,10 +17,9 @@ class TicketListenerService : WearableListenerService() {
         if (path != WatchRemoteProtocol.PATH_TICKETS && !aboutChat) return
         val reply = WatchRemoteProtocol.decodeReply(messageEvent.data) ?: return
         if (aboutChat) {
-            val chat = reply.chat?.takeIf { it.lines.isNotEmpty() } ?: return
-            ChatBook.save(chat)
+            val chat = reply.chat?.takeIf { it.lines.isNotEmpty() }?.let(ChatBook::save) ?: return
             ChatNotifier.update(this, chat, new = path == WatchRemoteProtocol.PATH_CHAT_NEW)
-            RemoteTileService.onMessages(this)
+            tellUnread(this)
         } else if (reply.status == RemoteStatus.TICKETS) {
             TicketStore(this).save(reply.tickets)
             RemoteComplicationService.refresh(this)

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 /** The conversations the phone told about, by their ids. In memory only, as on the phone. */
 internal object ChatBook {
@@ -34,22 +35,47 @@ internal object ChatBook {
     @Volatile
     var shown: String? = null
 
-    /** Whether a message waits to be read. */
-    val unread: Boolean get() = _chats.value.values.any { it.unread > 0 }
+    /** The last message of each conversation that was read here, which the phone may not have heard of yet. */
+    private val readTo = ConcurrentHashMap<String, String>()
 
-    fun save(chat: Chat) {
-        if (chat.lines.isNotEmpty()) _chats.update { it + (chat.id to chat) }
+    fun isRead(chat: Chat): Boolean = chat.unread == 0 || chat.lines.lastOrNull()?.let { readTo[chat.id] == it.id } == true
+
+    private fun asRead(chat: Chat): Chat = if (isRead(chat)) chat.copy(unread = 0) else chat
+
+    /** The conversation as it is known from now on. */
+    fun save(chat: Chat): Chat {
+        val known = asRead(chat)
+        if (chat.lines.isNotEmpty()) _chats.update { it + (chat.id to known) }
+        return known
     }
 
     /** A list only has the start of the last message of each: what is known of the others stays. */
     fun saveList(list: List<Chat>) = _chats.update { known ->
-        list.associate { chat -> chat.id to chat.copy(lines = Chats.merged(known[chat.id]?.lines.orEmpty(), chat.lines)) }
+        list.associate { chat ->
+            chat.id to asRead(chat).copy(lines = Chats.merged(known[chat.id]?.lines.orEmpty(), chat.lines))
+        }
+    }
+
+    fun markRead(id: String) {
+        val chat = _chats.value[id] ?: return
+        chat.lines.lastOrNull()?.let { readTo[id] = it.id }
+        _chats.update { known -> known[id]?.let { known + (id to it.copy(unread = 0)) } ?: known }
     }
 
     fun reacted(id: String, line: String, reaction: Reaction) = _chats.update { known ->
         val chat = known[id] ?: return@update known
         known + (id to chat.copy(lines = chat.lines.map { if (it.id == line) it.copy(reaction = reaction) else it }))
     }
+}
+
+/**
+ * Has the face and the tile say how many messages wait to be read, as soon as it changes. [isAll]:
+ * the phone has just told of all its conversations, and those it did not name are gone.
+ */
+internal fun tellUnread(context: Context, isAll: Boolean = false) {
+    val changed = UnreadStore(context).save(ChatBook.chats.value.mapValues { it.value.unread }, isAll)
+    if (changed) RemoteComplicationService.refresh(context)
+    RemoteTileService.onMessages(context)
 }
 
 /** The watch's own notifications for messages, in place of those the phone would have sent it. */
@@ -181,7 +207,11 @@ class ChatActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 when {
-                    intent.action == ACTION_SEEN -> ask(app, RemoteCommand.ChatSeen(id))
+                    intent.action == ACTION_SEEN -> {
+                        ChatBook.markRead(id)
+                        tellUnread(app)
+                        ask(app, RemoteCommand.ChatSeen(id))
+                    }
                     answer != null -> reply(app, id, answer)
                 }
             } finally {
@@ -199,7 +229,13 @@ class ChatActionReceiver : BroadcastReceiver() {
         // This process may have been started for the answer only, and then knows nothing of the conversation.
         val chat = ChatBook.chats.value[id]
             ?: Chat(id, "", context.getString(R.string.remote_messages), 1, canReply = true, canReact = false, lines = emptyList())
-        if (sent) ChatNotifier.cancel(context, id) else ChatNotifier.tellNotSent(context, chat, text)
+        if (sent) {
+            ChatNotifier.cancel(context, id)
+            ChatBook.markRead(id)
+            tellUnread(context)
+        } else {
+            ChatNotifier.tellNotSent(context, chat, text)
+        }
     }
 
     internal companion object {

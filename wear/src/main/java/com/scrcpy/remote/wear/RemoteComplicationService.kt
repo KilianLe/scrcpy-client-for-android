@@ -30,8 +30,9 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 /**
- * The remote on the watch face: what plays on the phone, or else today's train, or else the way
- * into the remote. The face chooses the colours, the font and how much of the text fits.
+ * The remote on the watch face: a message that has just come, or else what plays on the phone, or
+ * today's train, or else the way into the remote. A dot tells of the messages that still wait. The
+ * face chooses the colours, the font and how much of the text fits.
  */
 class RemoteComplicationService : ComplicationDataSourceService() {
     /** [heading] is empty when [text] says it all. */
@@ -52,7 +53,9 @@ class RemoteComplicationService : ComplicationDataSourceService() {
 
     override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
         scope.launch {
-            askPhone()
+            // A message is not to wait for what plays.
+            val unread = UnreadStore(this@RemoteComplicationService)
+            if (unread.count == 0 || unread.sinceMs > FaceNews.MESSAGE_FIRST_MS) askPhone()
             listener.onComplicationData(dataFor(request.complicationType, shownNow()))
         }
     }
@@ -75,22 +78,38 @@ class RemoteComplicationService : ComplicationDataSourceService() {
         val playing = PlayingStore(this)
         val shortcuts = WearRemoteStore(this).shortcuts()
         val media = playing.load()
-        val news = FaceNews.of(media, playing.sinceMs(media), TicketStore(this).load(), LocalDateTime.now())
+        val unread = UnreadStore(this)
+        val news = FaceNews.of(
+            media, playing.sinceMs(media), TicketStore(this).load(), LocalDateTime.now(), unread.count, unread.sinceMs,
+        )
+        val dot = if (unread.count > 0) "\u25CF " else ""
         return when (news) {
+            is FaceNews.Messages -> {
+                val count = resources.getQuantityString(R.plurals.remote_unread, news.unread, news.unread)
+                Shown(
+                    picture = R.drawable.ic_face_unread,
+                    // Who wrote, but never what: anyone can see the face.
+                    heading = ChatBook.chats.value.values.filter { it.unread > 0 }.sortedByDescending { it.lines.last().atMs }
+                        .joinToString(", ") { it.title }.ifEmpty { getString(R.string.remote_messages) },
+                    text = resources.getQuantityString(R.plurals.remote_unread_messages, news.unread, news.unread),
+                    brief = count,
+                    opens = WearMainActivity.EXTRA_MESSAGES,
+                )
+            }
             is FaceNews.Playing -> Shown(
                 picture = when {
                     !news.media.playing -> R.drawable.ic_face_pause
                     shortcuts.any { it.id == news.media.shortcut && it.kind == ShortcutKind.YOUTUBE } -> R.drawable.ic_face_video
                     else -> R.drawable.ic_remote_media
                 },
-                heading = news.media.app,
+                heading = dot + news.media.app,
                 text = news.media.title.ifEmpty { getString(R.string.remote_media) },
                 brief = FaceNews.shortened(news.media.title.ifEmpty { news.media.app }),
                 opens = WearMainActivity.EXTRA_MEDIA,
             )
             is FaceNews.Train -> Shown(
                 picture = R.drawable.ic_face_train,
-                heading = news.ticket.time?.let { String.format(Locale.ROOT, "%02d:%02d", it.hour, it.minute) }.orEmpty(),
+                heading = dot + news.ticket.time?.let { String.format(Locale.ROOT, "%02d:%02d", it.hour, it.minute) }.orEmpty(),
                 text = news.ticket.title,
                 brief = FaceNews.shortened(FaceNews.destination(news.ticket.title)),
                 opens = WearMainActivity.EXTRA_TICKETS,
@@ -132,6 +151,7 @@ class RemoteComplicationService : ComplicationDataSourceService() {
         val number = when (page) {
             WearMainActivity.EXTRA_MEDIA -> 1
             WearMainActivity.EXTRA_TICKETS -> 2
+            WearMainActivity.EXTRA_MESSAGES -> 3
             else -> 0
         }
         return PendingIntent.getActivity(this, number, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
