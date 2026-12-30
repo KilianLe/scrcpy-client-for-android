@@ -320,6 +320,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private var chatJob: Job? = null
     private var pageJob: Job? = null
     private var wholeJob: Job? = null
+
+    /** The last conversations that were read, for when the phone is locked. In memory only, as [whole] is. */
+    private val keptWholes = LinkedHashMap<String, WholeChat>()
     private var closeJob: Job? = null
 
     /** The conversation was opened on the phone, which may still show it. */
@@ -603,16 +606,22 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private fun followWhole(id: String) {
         closeJob?.cancel()
         wholeJob?.cancel()
-        val before = _whole.value
+        val shown = _whole.value
+        if (shown != null && shown.talk.rows.isNotEmpty()) {
+            keptWholes.remove(shown.id)
+            keptWholes[shown.id] = shown
+            if (keptWholes.size > MAX_KEPT_WHOLES) keptWholes.remove(keptWholes.keys.first())
+        }
+        val before = if (shown?.id == id) shown else keptWholes[id]
         val chat = ChatBook.chats.value[id]
         val news = chat?.let { newsIn(it, it.unread) }.orEmpty()
-        val isKept = before?.id == id && (news.isEmpty() || readingAt != null)
+        val isKept = news.isEmpty() || readingAt != null
         if (before != null && isKept) {
             _whole.value = before.copy(isLoading = true, problem = null, startAt = readingAt, pressed = null)
         } else {
             _whole.value = WholeChat(id, news = news)
         }
-        if (before?.id != id) wholeOpen = false
+        if (shown?.id != id) wholeOpen = false
         wholePress = null
         wholeAsked = null
         pictureTries.clear()
@@ -633,7 +642,13 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             if (openedAt == null) {
                 val problem = openWhole(id)
                 if (problem != null) {
-                    showWhole(id) { it.copy(isLoading = false, problem = problem) }
+                    showWhole(id) { now ->
+                        // What was read of it before, with its pictures, is better than the notifications alone.
+                        val kept = keptWholes[id]?.takeIf { now.talk.rows.isEmpty() }
+                        val talk = kept?.talk
+                        (kept?.copy(news = now.news, startAt = talk?.let { it.first + it.rows.size - 1 }, pressed = null) ?: now)
+                            .copy(isLoading = false, problem = problem)
+                    }
                     // It opens as soon as the user unlocks the phone, unless there is already something to read.
                     if (problem != RemoteMessage.LOCKED || _whole.value?.talk?.rows?.isNotEmpty() == true) return
                     delay(PAGE_REFRESH_MS)
@@ -1525,6 +1540,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         const val MAX_CHAT_PICTURE_PX = 512
         const val MAX_KNOWN_PICTURES = 12
         const val MAX_WHOLE_PICTURES = 24
+        const val MAX_KEPT_WHOLES = 4
         const val MAX_PICTURE_TRIES = 4
 
         /** Rows on each side of what is read whose pictures are wanted. */

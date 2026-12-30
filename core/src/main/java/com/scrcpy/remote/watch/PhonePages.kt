@@ -209,6 +209,9 @@ object MessageRows {
 
     internal fun isUnreadTitle(text: String): Boolean = unreadTitle.matches(text)
 
+    /** Whether Messenger reads it out as a message of the user: "Vous, à demain". */
+    fun isMine(text: String): Boolean = signerOf(MessageFinder.withoutHint(text), me) != null
+
     /**
      * Null for each of [rows] to be left out; those outside of the conversation stay as they are.
      * [names]: of those who write there, for an app that says who wrote each message, and that shows
@@ -225,7 +228,7 @@ object MessageRows {
                     isRepeated = true
                     null
                 }
-                row.kind == PageRowKind.BUTTON && !row.isHeld -> {
+                row.kind == PageRowKind.BUTTON && !row.isHeld && !(isSigned && isMine(row.text)) -> {
                     // The picture of who wrote what follows: the message shown again is over.
                     isRepeated = false
                     row.takeIf { it.text.length <= MAX_VOTE && vote.containsMatchIn(it.text) }
@@ -245,11 +248,16 @@ object MessageRows {
 
     private fun signed(row: ShownRow, known: Set<String>): ShownRow? {
         val said = MessageFinder.withoutHint(row.text)
-        if (row.isSmall) return caption(row).takeIf { time.containsMatchIn(said) }
-        val parts = signed.matchEntire(said)?.takeIf { firstName(it.groupValues[1]) in known }
-            ?: return row.copy(kind = PageRowKind.TEXT, text = said)
-        return row.copy(kind = PageRowKind.TEXT, text = parts.groupValues[2], sender = parts.groupValues[1])
+        if (row.isSmall && signerOf(said, me) == null) return caption(row).takeIf { time.containsMatchIn(said) }
+        val parts = signerOf(said, known) ?: return row.copy(kind = PageRowKind.TEXT, text = said)
+        val (name, text) = parts.destructured
+        // The row of a message may take the whole width, whoever wrote it.
+        val place = if (firstName(name) in me) RowPlace.END else row.place
+        return row.copy(kind = PageRowKind.TEXT, text = text, place = place, sender = name)
     }
+
+    private fun signerOf(said: String, known: Set<String>): MatchResult? =
+        signed.matchEntire(said)?.takeIf { firstName(it.groupValues[1]) in known }
 
     /** These apps write the time over the picture: it is what comes next. */
     private fun dated(row: ShownRow, next: ShownRow?): ShownRow {

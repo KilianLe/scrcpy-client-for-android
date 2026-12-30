@@ -1,0 +1,79 @@
+package com.scrcpy.remote.watch
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ScreenMessagesTest {
+    private val now = 100_000L
+
+    private fun line(atMs: Long, sender: String, text: String) = checkNotNull(Chats.lineOf(atMs, sender, text, false))
+
+    private fun chat(vararg lines: ChatLine, title: String = "L\u00E9a Martin") =
+        Chat(Chats.idOf(title), "Messenger", title, 0, canReply = true, canReact = true, lines = lines.toList())
+
+    private fun row(kind: PageRowKind, text: String, place: RowPlace, sender: String = "") =
+        PageRow(Chats.hash("$kind$text", 8), kind, text, place, sender)
+
+    private fun title(text: String) = row(PageRowKind.BUTTON, text, RowPlace.OUTSIDE)
+    private fun lea(text: String) = row(PageRowKind.TEXT, text, RowPlace.START, "L\u00E9a")
+    private fun mine(text: String) = row(PageRowKind.TEXT, text, RowPlace.END)
+    private val field = row(PageRowKind.FIELD, "", RowPlace.OUTSIDE)
+
+    private fun newIn(chat: Chat, vararg rows: PageRow) = ScreenMessages.newIn(rows.toList(), chat, now)
+
+    @Test fun whatTheUserWroteOnThePhoneIsPutInItsPlace() {
+        val chat = chat(line(1_000, "L\u00E9a Martin", "Tu viens ?"), line(5_000, "L\u00E9a Martin", "Super"))
+        val new = newIn(chat, lea("Tu viens ?"), mine("Oui"), mine("Vers 8h"), lea("Super"), mine("A plus"))
+        assertEquals(listOf("Oui", "Vers 8h", "A plus"), new.map { it.text })
+        assertEquals(listOf("", "", ""), new.map { it.sender })
+        assertEquals(listOf(1_001L, 1_002L, now + 1), new.map { it.atMs })
+        val all = chat.copy(lines = (chat.lines + new).sortedBy { it.atMs })
+        assertEquals(listOf("Tu viens ?", "Oui", "Vers 8h", "Super", "A plus"), all.lines.map { it.text })
+        // The page is read again and again.
+        assertEquals(0, newIn(all, lea("Tu viens ?"), mine("Oui"), mine("Vers 8h"), lea("Super"), mine("A plus")).size)
+        assertEquals(listOf("Oui"), newIn(all, mine("Vers 8h"), lea("Super"), mine("A plus"), mine("Oui")).map { it.text })
+    }
+
+    @Test fun whatCameWhileThePhoneShowedItIsAddedToo() {
+        val new = newIn(chat(line(1_000, "L\u00E9a Martin", "Tu viens ?")), lea("Tu viens ?"), mine("Oui"), lea("Super"))
+        assertEquals(listOf("", "L\u00E9a Martin"), new.map { it.sender })
+    }
+
+    @Test fun inDoubtNothingIsAdded() {
+        val chat = chat(line(1_000, "L\u00E9a Martin", "Tu viens ?"), line(2_000, "L\u00E9a Martin", "Demain soir"))
+        assertEquals("nothing known on the page", 0, newIn(chat, lea("Autre chose"), mine("Oui")).size)
+        assertEquals("above what is known", 0, newIn(chat, mine("Oui"), lea("Tu viens ?")).size)
+        assertEquals("edited", 0, newIn(chat, lea("Tu viens ?"), lea("Demain midi")).size)
+        val quote = arrayOf(lea("Demain soir"), mine("L\u00E9a Martin"), mine("Tu viens ?"), mine("Oui"))
+        val asked = chat(line(1_000, "L\u00E9a Martin", "Tu viens demain ?"), line(2_000, "L\u00E9a Martin", "Demain soir"))
+        quote[2] = mine("Tu viens demain ?")
+        assertEquals(listOf("Oui"), newIn(asked, *quote).map { it.text })
+    }
+
+    @Test fun aPhotoIsWhatItsNotificationSays() {
+        val chat = chat(line(1_000, "L\u00E9a Martin", "Regarde"), line(2_000, "L\u00E9a Martin", "A envoy\u00E9 une photo."))
+        val photo = row(PageRowKind.PICTURE, "388x319", RowPlace.START)
+        assertEquals(listOf(now + 1), newIn(chat, lea("Regarde"), photo, mine("Superbe")).map { it.atMs })
+    }
+
+    @Test fun theConversationIsKnownByItsTitle() {
+        val first = chat(line(1_000, "L\u00E9a Martin", "Salut"))
+        val tom = chat(line(1_000, "Tom", "Salut"), title = "Tom")
+        val salut = row(PageRowKind.TEXT, "Salut", RowPlace.START)
+        assertEquals(tom, ScreenMessages.chatOf(listOf(title("Tom, En ligne"), salut, field), listOf(first, tom)))
+        assertNull(ScreenMessages.chatOf(listOf(title("Tomas"), salut, field), listOf(first, tom)))
+        assertNull("the list of conversations", ScreenMessages.chatOf(listOf(title("Tom"), field, salut), listOf(first, tom)))
+        assertNull("another one of that name", ScreenMessages.chatOf(listOf(title("Tom"), lea("Autre"), field), listOf(first, tom)))
+    }
+
+    @Test fun theNotificationThatComesLaterDoesNotRepeatIt() {
+        val seen = line(now, "L\u00E9a Martin", "Super")
+        val known = listOf(line(1_000, "L\u00E9a Martin", "Tu viens ?"), seen)
+        val told = listOf(line(90_000, "L\u00E9a Martin", "Super"), line(95_000, "L\u00E9a Martin", "A demain"))
+        val settled = ScreenMessages.settled(known, setOf(seen.id), told)
+        assertEquals(listOf(known[0], told[0]), settled)
+        assertEquals(1, Chats.countNew(settled, told))
+        assertEquals("told before", known, ScreenMessages.settled(known, emptySet(), told))
+    }
+}

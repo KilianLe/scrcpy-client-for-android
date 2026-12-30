@@ -18,9 +18,11 @@ import androidx.core.app.RemoteInput
 import com.scrcpy.remote.watch.Chat
 import com.scrcpy.remote.watch.ChatLine
 import com.scrcpy.remote.watch.Chats
+import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.Reaction
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
+import com.scrcpy.remote.watch.ScreenMessages
 import com.scrcpy.remote.watch.WatchRemoteProtocol
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +61,9 @@ internal object MessageBook {
         /** What the buttons of the notification are for, by Android's own numbers. */
         var buttons: List<Int> = emptyList()
 
+        /** The messages that no notification has told yet, by their ids. */
+        val seen = mutableSetOf<String>()
+
         /** In Base64, by the id of the message. */
         val pictures = LinkedHashMap<String, String>()
     }
@@ -93,6 +98,30 @@ internal object MessageBook {
                 known.notificationKey = null
                 known.chat = known.chat.copy(unread = 0)
                 id
+            }
+            tell(context, id, new = false)
+        }
+    }
+
+    /**
+     * Adds what the user writes on the phone, which no notification tells, to the conversation that
+     * [rows] show. In doubt about which one it is, it does nothing.
+     */
+    fun shown(context: Context, packageName: String, rows: List<PageRow>) {
+        // Not while a notification is being put with what is known.
+        scope.launch(reading) {
+            val id = synchronized(book) {
+                val chats = book.values.filter { it.packageName == packageName }.map { it.chat }
+                val chat = ScreenMessages.chatOf(rows, chats) ?: return@launch
+                val known = book[chat.id] ?: return@launch
+                val new = ScreenMessages.newIn(rows, chat, System.currentTimeMillis())
+                val lines = (chat.lines + new).sortedBy { it.atMs }.takeLast(Chats.MAX_LINES)
+                if (lines == chat.lines) return@launch
+                known.seen += new.map { it.id }
+                known.seen.retainAll(lines.mapTo(mutableSetOf()) { it.id })
+                // Who has answered has read what came before.
+                known.chat = chat.copy(lines = lines, unread = if (lines.last().sender.isEmpty()) 0 else chat.unread)
+                chat.id
             }
             tell(context, id, new = false)
         }
@@ -211,7 +240,8 @@ internal object MessageBook {
         } else {
             plain(context, sbn, before?.chat?.lines?.lastOrNull(), known)
         }
-        val old = before?.chat?.lines.orEmpty()
+        val shown = before?.chat?.lines.orEmpty()
+        val old = ScreenMessages.settled(shown, before?.seen.orEmpty(), told.lines)
         val lines = Chats.merged(old, told.lines)
         if (lines.isEmpty()) return
         val new = Chats.countNew(old, told.lines)
@@ -240,7 +270,7 @@ internal object MessageBook {
                 book.entries.minByOrNull { it.value.chat.lines.last().atMs }?.let { book.remove(it.key) }
             }
         }
-        if (new > 0 || lines != old) tell(context, id, new = alerts && new > 0)
+        if (new > 0 || lines != shown) tell(context, id, new = alerts && new > 0)
     }
 
     private fun conversation(

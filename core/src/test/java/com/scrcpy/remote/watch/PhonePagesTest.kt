@@ -52,6 +52,14 @@ class PhonePagesTest {
         assertEquals(listOf("Oui, demain", "À demain"), kept.map { it.text })
     }
 
+    @Test fun theUsersOwnMessagesStayWhateverTheyAreDrawnAs() {
+        val shown = listOf(button("Vous, J'arrive"), text("Vous, ok", small = true), button("J'aime"))
+        val kept = MessageRows.of(shown, setOf("L\u00E9a")).filterNotNull()
+        assertEquals(listOf("J'arrive", "ok"), kept.map { it.text })
+        assertEquals(listOf(RowPlace.END, RowPlace.END), kept.map { it.place })
+        assertEquals(listOf(PageRowKind.TEXT, PageRowKind.TEXT), kept.map { it.kind })
+    }
+
     @Test fun otherAppsAreReadToo() {
         val shown = listOf(
             text("Hier", RowPlace.CENTER, small = true),

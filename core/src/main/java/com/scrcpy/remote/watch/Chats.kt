@@ -175,6 +175,7 @@ object Chats {
 object MessageFinder {
     /** Shorter messages are part of too many others. */
     private const val MIN_PART = 4
+    private const val MIN_CUT = 100
 
     /** An app may read a message out with its sender and its time. */
     private const val MAX_AROUND = 60
@@ -208,6 +209,12 @@ object MessageFinder {
         val at = seen.indexOf(wanted)
         if (at < 0) return false
         return !isInWord(seen, at - 1, at) && !isInWord(seen, at + wanted.length - 1, at + wanted.length)
+    }
+
+    /** Whether both are one message, which an app may cut when it is long. */
+    internal fun isSame(one: String, other: String): Boolean {
+        val (short, long) = listOf(plain(one), plain(other)).sortedBy { it.length }
+        return short == long || (short.length >= MIN_CUT && long.startsWith(short))
     }
 
     /** [label] without what Messenger adds for screen readers. */

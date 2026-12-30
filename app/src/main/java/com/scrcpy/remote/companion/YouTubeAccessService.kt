@@ -17,19 +17,44 @@ import android.view.accessibility.AccessibilityWindowInfo
 import androidx.annotation.RequiresApi
 import com.scrcpy.remote.watch.StoredShortcuts
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 
 /**
  * Lets [YouTubeScreen], [ChatScreen] and [PhonePage] look at YouTube, at Claude and at the apps whose
- * messages the user wants on the watch, when the watch asks. It acts on nothing by itself: of what
- * Android tells it, only the touches are noticed, and the content of any other app is left alone.
+ * messages the user wants on the watch, when the watch asks. By itself it only presses the button that
+ * skips YouTube's ads, and notes what the user writes in those conversations for the watch to show it
+ * too. Any other app is left alone.
  */
 class YouTubeAccessService : AccessibilityService() {
     override fun onServiceConnected() {
         current = this
         follow(RemoteShortcutStore(this).readApps)
+        watching?.cancel()
+        watching = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope ->
+            scope.launch { for (change in videoChanges) YouTubeScreen.skipAds() }
+            scope.launch {
+                for (app in chatChanges) {
+                    // For the message that was just sent to be in its place.
+                    delay(WRITTEN_MS)
+                    PhonePage.rowsIn(this@YouTubeAccessService, app)?.let { MessageBook.shown(applicationContext, app, it) }
+                }
+            }
+        }
     }
+
+    // Many changes come together, and only the last one matters.
+    private val videoChanges = Channel<Unit>(Channel.CONFLATED)
+    private val chatChanges = Channel<String>(Channel.CONFLATED)
+    private var watching: CoroutineScope? = null
 
     /** Some apps only give the texts of their pages to a service that follows them. */
     internal fun follow(messageApps: Set<String>) {
@@ -40,6 +65,7 @@ class YouTubeAccessService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         current = null
+        watching?.cancel()
         return super.onUnbind(intent)
     }
 
@@ -68,23 +94,36 @@ class YouTubeAccessService : AccessibilityService() {
         performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
-    /** What is pressed until then is pressed for the watch. */
+    /** How many things are being done for the user. An ad may be skipped during another one. */
+    private val actions = AtomicInteger()
+
+    /** What is pressed until then is not pressed by a finger. */
     @Volatile
     private var actingUntilMs = 0L
 
     internal suspend fun <T> acting(action: suspend () -> T): T {
-        actingUntilMs = Long.MAX_VALUE
+        actions.incrementAndGet()
         try {
             return action()
         } finally {
             // Android tells about it a little later.
             actingUntilMs = SystemClock.elapsedRealtime() + TOLD_LATER_MS
+            actions.decrementAndGet()
         }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val isClick = event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED
-        if (isClick && SystemClock.elapsedRealtime() > actingUntilMs) isTouched = true
+        if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (actions.get() == 0 && SystemClock.elapsedRealtime() > actingUntilMs) isTouched = true
+            return
+        }
+        val app = event.packageName?.toString() ?: return
+        if (app == StoredShortcuts.YOUTUBE_PACKAGE) {
+            videoChanges.trySend(Unit)
+        } else if (app in RemoteShortcutStore(this).readApps) {
+            chatChanges.trySend(app)
+        }
     }
 
     override fun onInterrupt() = Unit
@@ -161,6 +200,7 @@ class YouTubeAccessService : AccessibilityService() {
     companion object {
         private const val HOLD_MS = 700L
         private const val TOLD_LATER_MS = 2_000L
+        private const val WRITTEN_MS = 700L
 
         /** Null while the user has not turned the service on. */
         @Volatile

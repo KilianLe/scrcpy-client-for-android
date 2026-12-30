@@ -21,7 +21,8 @@ import java.io.ByteArrayOutputStream
 
 /**
  * What YouTube's app shows on this phone, already signed in to the user's account: the button that
- * ends an ad, and the videos it suggests. Read only when the watch asks for it; nothing is saved.
+ * ends an ad, pressed as soon as it is there, and the videos it suggests, read only when the watch
+ * asks for them. Nothing is saved.
  */
 internal object YouTubeScreen {
     /** Names YouTube has given its button over the years. */
@@ -33,6 +34,9 @@ internal object YouTubeScreen {
     private val playButtons = listOf("player_control_play_pause_replay_button", "player_control_play_pause_replay_button_touch_area")
 
     private val likeButtons = listOf("like_button")
+
+    private const val ADS_MS = 3 * 60_000L
+    private const val AD_POLL_MS = 1_000L
 
     private const val MAX_SCROLLS = 8
     private const val MAX_LISTS = 3
@@ -107,6 +111,19 @@ internal object YouTubeScreen {
     fun skipAd() {
         val window = YouTubeAccessService.current?.youTubeWindow() ?: return
         find(window, skipButtons)?.let(::press)
+    }
+
+    /** Follows the ads that are playing to their ends, and presses YouTube's button once it lets them be skipped. */
+    suspend fun skipAds() {
+        val end = SystemClock.elapsedRealtime() + ADS_MS
+        while (SystemClock.elapsedRealtime() < end) {
+            when (ad()) {
+                AdState.NONE -> return
+                AdState.SKIPPABLE -> YouTubeAccessService.current?.acting { skipAd() }
+                AdState.PLAYING -> Unit
+            }
+            delay(AD_POLL_MS)
+        }
     }
 
     /** False when its button is not on the screen. */

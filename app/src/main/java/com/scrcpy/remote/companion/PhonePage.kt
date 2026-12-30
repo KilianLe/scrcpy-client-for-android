@@ -66,6 +66,12 @@ internal object PhonePage {
 
     fun read(context: Context, requestId: String): RemoteReply = act(context, requestId) { rowsReply(requestId, shownIn(it)) }
 
+    /** What [app] shows, or null when it is not in front of an unlocked phone. */
+    fun rowsIn(context: Context, app: String): List<PageRow>? {
+        if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return null
+        return YouTubeAccessService.current?.windowInFront(setOf(app))?.let { rowsOf(shownIn(it)) }
+    }
+
     suspend fun scroll(context: Context, requestId: String, down: Boolean): RemoteReply = change(context, requestId) { window ->
         val action = if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         // At its end a list does not move, and the page is sent as it is.
@@ -247,9 +253,27 @@ internal object PhonePage {
             if (minOf(bounds.width(), bounds.height()) < MIN_PICTURE * density || !isInList(bounds)) return false
             // The background of the conversation is an image too.
             if (list == null || bounds.height() >= list.height()) return false
-            return node.className?.contains("Image") == true ||
-                ((node.isClickable || node.isLongClickable) && PhonePages.isPictureName(textOf(node).orEmpty()))
+            if (node.className?.contains("Image") == true) return true
+            val name = textOf(node).orEmpty()
+            // A message may also be about a photo.
+            if (MessageRows.isMine(name)) return false
+            return ((node.isClickable || node.isLongClickable) && PhonePages.isPictureName(name)) ||
+                (node.className?.endsWith("Button") == true && node.isLongClickable && ',' !in name && !hasTextInside(node))
         }
+
+        /** Messenger draws a photo as a high button to be held, and its texts as something else. */
+        private fun hasTextInside(node: AccessibilityNodeInfo): Boolean {
+            var isFound = false
+            visit(node) { inner, depth ->
+                if (depth > 0 && textOf(inner) != null) isFound = true
+                !isFound
+            }
+            return isFound
+        }
+
+        /** The ticks under a message, whose name is no message. */
+        private fun isIcon(node: AccessibilityNodeInfo, bounds: Rect) = !isClaude && node.className?.contains("Image") == true &&
+            bounds.height() < minMessageHeight && isInList(bounds)
 
         /** What a conversation has that is neither a text nor a button. */
         private fun isSpecial(node: AccessibilityNodeInfo) = !isClaude && (isPicture(node) || isBox(node))
@@ -338,7 +362,7 @@ internal object PhonePage {
                     return
                 }
             }
-            textOf(node)?.takeUnless { isAround }?.let(WatchRemoteProtocol::cleanMessage)?.let { text ->
+            textOf(node)?.takeUnless { isAround || isIcon(node, boundsOf(node)) }?.let(WatchRemoteProtocol::cleanMessage)?.let { text ->
                 // Many texts are said once by the row and once more inside it.
                 val again = shown.lastOrNull()?.let { text in it.text && boundsOf(it.node).contains(boundsOf(node)) } == true
                 if (!again) add(PageRowKind.TEXT, text, node)
