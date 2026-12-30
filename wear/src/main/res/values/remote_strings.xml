@@ -134,6 +134,7 @@
     <string name="remote_page_reopen">Open again</string>
     <string name="remote_page_screen">See the screen</string>
     <string name="remote_chat_opening">Opening it on the phone…</string>
+    <string name="remote_chat_unopened">Not opened on the phone: the sender would know it.</string>
     <string name="remote_chat_new">New message</string>
     <string name="remote_chat_options">Options</string>
     <string name="remote_chat_pictures">Latest pictures</string>

@@ -211,7 +211,7 @@ private fun WatchRemoteScreen(
         store.messageApps = changed
         (messageApps - changed).forEach(MessageBook::forget)
         messageApps = changed
-        YouTubeAccessService.current?.follow(changed)
+        YouTubeAccessService.current?.follow(store.readApps)
         MessageAccessService.current?.readAll()
     }
 

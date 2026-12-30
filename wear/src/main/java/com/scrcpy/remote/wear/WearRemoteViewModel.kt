@@ -520,7 +520,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     /** Called each time the page of a conversation comes back on the screen. */
     private fun showChat(id: String) {
         ChatBook.shown = id
-        followWhole(id)
+        val known = ChatBook.chats.value[id]
+        if (known != null) openWholeOf(known)
         ChatNotifier.cancel(getApplication(), id)
         chatJob?.cancel()
         chatJob = viewModelScope.launch {
@@ -528,6 +529,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             val chat = reply?.chat
             if (chat != null) {
                 ChatBook.save(chat)
+                if (known == null) openWholeOf(chat)
             } else if (id !in ChatBook.chats.value) {
                 // Nothing to show: both the phone and this app have been started again since.
                 moveTo(RemoteUiState.Result(if (reply == null) RemoteMessage.NO_ANSWER else RemoteMessage.CHAT_GONE))
@@ -543,6 +545,18 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         pageJob?.cancel()
         wholeJob?.cancel()
         ChatBook.shown = null
+    }
+
+    private fun openWholeOf(chat: Chat) = if (opensByItself(chat)) followWhole(chat.id) else closeWhole()
+
+    /** For an app that is only opened when the user asks for it. */
+    fun openOnPhone(id: String) {
+        if (_state.value == RemoteUiState.Sending) return
+        keepPage()
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            moveTo(RemoteUiState.Result(chatMessage(WearRemoteClient.send(getApplication(), RemoteCommand.OpenChat(id)))))
+        }
     }
 
     /** Opens the conversation on the phone, then reads it there every few seconds. */

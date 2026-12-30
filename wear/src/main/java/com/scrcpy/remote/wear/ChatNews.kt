@@ -167,6 +167,9 @@ internal object ChatNotifier {
 /** Whether the name of who speaks says more than the title of the conversation. */
 internal fun isGroup(chat: Chat): Boolean = chat.lines.any { it.sender.isNotEmpty() && it.sender != chat.title }
 
+/** Whether a conversation read here may be opened on the phone too: the messages and the snaps of Snapchat go away once seen. */
+internal fun opensByItself(chat: Chat): Boolean = chat.app != "Snapchat"
+
 /** The answer given in a notification, and the notifications swiped away. */
 class ChatActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

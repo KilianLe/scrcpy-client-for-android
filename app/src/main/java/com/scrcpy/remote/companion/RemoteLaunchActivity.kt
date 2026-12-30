@@ -135,7 +135,11 @@ class RemoteLaunchActivity : Activity() {
             Intent(context, RemoteLaunchActivity::class.java)
                 .putExtra(EXTRA_REQUEST, WatchRemoteProtocol.encodeRequest(request))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                // Otherwise YouTube takes this for the user leaving, and shrinks its video to a small window.
-                .addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+                // Without it, YouTube takes this for the user leaving, and its video goes on in a small window:
+                // that is for the pages that take its place, and not for what is asked of YouTube itself.
+                .addFlags(if (takesThePlace(request.command)) 0 else Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
+        internal fun takesThePlace(command: RemoteCommand): Boolean =
+            command is RemoteCommand.OpenChat || command is RemoteCommand.OpenClaude || command is RemoteCommand.AskClaude
     }
 }

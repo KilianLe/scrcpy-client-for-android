@@ -66,6 +66,8 @@ import kotlin.math.sin
 private fun colorOf(app: String): Color = when (app) {
     "Messenger" -> Color(0xFF8B5CF6)
     "WhatsApp" -> Color(0xFF1FA855)
+    // A yellow dark enough for a white text.
+    "Snapchat" -> Color(0xFF857500)
     else -> Color(0xFF3B6FD4)
 }
 
@@ -128,6 +130,9 @@ internal class ChatActions(
     val onScroll: (Boolean) -> Unit,
     val onRefresh: () -> Unit,
     val onOptions: () -> Unit,
+    /** Opens it on the phone, when it does not by itself. */
+    val onOpen: () -> Unit,
+    val onScreen: () -> Unit,
     val onHome: () -> Unit,
 )
 
@@ -137,7 +142,7 @@ internal class ChatActions(
  */
 @Composable
 internal fun WearChatScreen(chat: Chat, whole: WholeChat?, pictures: Map<String, ImageBitmap>, actions: ChatActions) {
-    val known = whole?.takeIf { it.id == chat.id }
+    val known = whole?.takeIf { it.id == chat.id && opensByItself(chat) }
     if (known != null && known.talk.rows.isNotEmpty()) {
         WholeTalk(chat, known, pictures, actions)
         return
@@ -149,7 +154,7 @@ internal fun WearChatScreen(chat: Chat, whole: WholeChat?, pictures: Map<String,
             for (line in chat.lines) {
                 item { Bubble(chat, line, group, pictures[line.id], actions) }
             }
-            item { WholeStatus(known) }
+            item { WholeStatus(known, opensByItself(chat)) }
             if (chat.canReply) {
                 item {
                     ClaudeChip(stringResource(R.string.remote_chat_reply), WearIcons.Mic, primary = true, onClick = actions.onReply)
@@ -161,9 +166,10 @@ internal fun WearChatScreen(chat: Chat, whole: WholeChat?, pictures: Map<String,
 }
 
 @Composable
-private fun WholeStatus(whole: WholeChat?) {
+private fun WholeStatus(whole: WholeChat?, opens: Boolean = true) {
+    val text = whole?.problem?.text ?: if (opens) R.string.remote_chat_opening else R.string.remote_chat_unopened
     Text(
-        stringResource(whole?.problem?.text ?: R.string.remote_chat_opening),
+        stringResource(text),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
         style = MaterialTheme.typography.caption3,
         color = MaterialTheme.colors.onSurfaceVariant,
@@ -174,7 +180,12 @@ private fun WholeStatus(whole: WholeChat?) {
 private fun ScalingLazyListScope.chatFooter(chat: Chat, whole: WholeChat?, actions: ChatActions) {
     if (whole?.problem != null) item { SmallChip(stringResource(R.string.remote_page_refresh), actions.onRefresh) }
     if (chat.unread > 0) item { SmallChip(stringResource(R.string.remote_chat_mark_read), actions.onRead) }
-    item { SmallChip(stringResource(R.string.remote_chat_options), actions.onOptions) }
+    if (opensByItself(chat)) {
+        item { SmallChip(stringResource(R.string.remote_chat_options), actions.onOptions) }
+    } else {
+        item { SmallChip(stringResource(R.string.remote_open_on_phone), actions.onOpen) }
+        item { SmallChip(stringResource(R.string.remote_page_screen), actions.onScreen) }
+    }
 }
 
 @Composable

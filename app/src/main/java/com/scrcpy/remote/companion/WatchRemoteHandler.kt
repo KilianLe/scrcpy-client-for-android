@@ -366,7 +366,7 @@ internal object WatchRemoteHandler {
         if (!Settings.canDrawOverlays(context)) return askForTap(context, request)
         val result = CompletableDeferred<RemoteStatus>()
         pending[request.requestId] = result
-        YouTubeAccessService.current?.isTouched = false
+        YouTubeAccessService.current?.onOpening(RemoteLaunchActivity.takesThePlace(request.command))
         try {
             try {
                 context.startActivity(RemoteLaunchActivity.intent(context, request))

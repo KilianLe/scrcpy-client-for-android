@@ -42,6 +42,9 @@ internal class RemoteShortcutStore(context: Context) {
         get() = prefs.getStringSet(KEY_MESSAGE_APPS, null).orEmpty().toSet()
         set(value) = prefs.edit().putStringSet(KEY_MESSAGE_APPS, value).apply()
 
+    /** Those whose pages may be read on the screen too: Snapchat only gives its notifications. */
+    val readApps: Set<String> get() = messageApps - SNAPCHAT
+
     /** Where wireless debugging was last found, or 0. */
     var debugPort: Int
         get() = prefs.getInt(KEY_DEBUG_PORT, 0)
@@ -84,6 +87,9 @@ internal class RemoteShortcutStore(context: Context) {
     }
 
     companion object {
+        /** Its messages and its snaps may go away once seen, and it locks the accounts of those who use tools on it. */
+        private const val SNAPCHAT = "com.snapchat.android"
+
         private const val KEY_SHORTCUTS = "shortcuts"
         private const val KEY_YOUTUBE_KEY = "youtube_key"
         private const val KEY_YOUTUBE_REFUSED = "youtube_key_refused"

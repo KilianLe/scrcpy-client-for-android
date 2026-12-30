@@ -269,6 +269,8 @@ private fun RemotePage(
                         onScroll = viewModel::readWhole,
                         onRefresh = { viewModel.openAgain(chat.id) },
                         onOptions = { viewModel.openChatOptions(chat.id) },
+                        onOpen = { viewModel.openOnPhone(chat.id) },
+                        onScreen = { onOpenScreen(MirrorView.PHONE) },
                         onHome = viewModel::goHome,
                     ),
                 )

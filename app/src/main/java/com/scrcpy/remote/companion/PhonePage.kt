@@ -87,10 +87,10 @@ internal object PhonePage {
     /** Leaves the conversation, which may still be opening, unless someone is using the phone. */
     suspend fun close(context: Context, requestId: String): RemoteReply {
         val service = YouTubeAccessService.current ?: return RemoteReply(requestId, RemoteStatus.NO_SCREEN_ACCESS)
-        val apps = RemoteShortcutStore(context).messageApps
+        val apps = RemoteShortcutStore(context).readApps
         val end = SystemClock.elapsedRealtime() + SETTLE_MS
         while (service.windowInFront(apps) == null && SystemClock.elapsedRealtime() < end) delay(POLL_MS)
-        if (service.windowInFront(apps) != null && !service.isTouched) service.leaveApp()
+        if (service.windowInFront(apps) != null && !service.isTouched) service.leaveOpened()
         return RemoteReply(requestId, RemoteStatus.DONE)
     }
 
@@ -125,7 +125,7 @@ internal object PhonePage {
     }
 
     private fun packages(context: Context): Set<String> =
-        RemoteShortcutStore(context).messageApps + StoredShortcuts.CLAUDE_PACKAGE
+        RemoteShortcutStore(context).readApps + StoredShortcuts.CLAUDE_PACKAGE
 
     private fun rowsReply(requestId: String, shown: List<Shown>): RemoteReply {
         val rows = rowsOf(shown)

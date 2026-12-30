@@ -27,7 +27,7 @@ import kotlin.coroutines.resume
 class YouTubeAccessService : AccessibilityService() {
     override fun onServiceConnected() {
         current = this
-        follow(RemoteShortcutStore(this).messageApps)
+        follow(RemoteShortcutStore(this).readApps)
     }
 
     /** Some apps only give the texts of their pages to a service that follows them. */
@@ -45,6 +45,27 @@ class YouTubeAccessService : AccessibilityService() {
     /** Whether one of these apps was used on the phone itself since the watch last opened something. */
     @Volatile
     internal var isTouched = false
+        private set
+
+    /** YouTube was on the screen before what the watch has opened there. */
+    @Volatile
+    private var isYouTubeUnder = false
+
+    /** The watch opens something, which [takesThePlace] of what is on the screen, or belongs to it. */
+    internal fun onOpening(takesThePlace: Boolean) {
+        isTouched = false
+        // From one conversation to another, YouTube is still what was there before them.
+        val goesOn = isYouTubeUnder && windowInFront(RemoteShortcutStore(this).readApps) != null
+        isYouTubeUnder = takesThePlace && (goesOn || youTubeWindow() != null)
+    }
+
+    /** Leaves what the watch has opened, for the video that was there before or else for the home page. */
+    internal fun leaveOpened() {
+        val wasYouTube = isYouTubeUnder
+        isYouTubeUnder = false
+        if (wasYouTube && MediaRemote.hasYouTubeVideo(this) && MediaRemote.showYouTubeVideo(this)) return
+        performGlobalAction(GLOBAL_ACTION_HOME)
+    }
 
     /** What is pressed until then is pressed for the watch. */
     @Volatile
@@ -91,8 +112,6 @@ class YouTubeAccessService : AccessibilityService() {
         val front = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
         return front?.root?.takeIf { it.packageName?.toString() in packages }
     }
-
-    internal fun leaveApp(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
 
     /** Closes what is open over the page of [packageName], when it is on the screen. */
     internal fun goBackIn(packageName: String): Boolean =

@@ -76,7 +76,7 @@ internal object ChatScreen {
             // Whatever is open over the conversation is not to be left there.
             if (choicesIn(service, emptySet()).isNotEmpty()) service.goBackIn(MESSENGER)
         }
-        if (!wasInFront && service.windowInFront(setOf(MESSENGER)) != null) service.leaveApp()
+        if (!wasInFront && service.windowInFront(setOf(MESSENGER)) != null) service.leaveOpened()
         return if (problem.isEmpty()) RemoteStatus.DONE else RemoteStatus.NO_REACTION
     }
 
