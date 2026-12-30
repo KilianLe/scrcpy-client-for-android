@@ -284,7 +284,7 @@ class WatchRemoteProtocolTest {
         assertNull(reply("1\n$id\nOPENED\nweb\tWEB\tWeb"))
         assertNull(reply("1\n$id\nSHORTCUTS\nweb\tOTHER\tWeb"))
         assertNull(reply("1\n$id\nSHORTCUTS\nweb\tWEB"))
-        assertNull(reply("1\n$id\nSHORTCUTS\n" + (1..7).joinToString("\n") { "a$it\tAPP\tApp" }))
+        assertNull(reply("1\n$id\nSHORTCUTS\n" + (0..WatchRemoteProtocol.MAX_SHORTCUTS).joinToString("\n") { "a$it\tAPP\tApp" }))
     }
 
     @Test fun packageNamesStayOnThePhone() {
