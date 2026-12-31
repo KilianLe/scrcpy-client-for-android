@@ -218,4 +218,20 @@
     <string name="remote_chat_unopened_choice">Only what the notifications said, as chosen in the settings.</string>
     <string name="remote_chat_picture_ask">Tap to see the picture.</string>
     <string name="remote_chat_picture_see">See the picture</string>
+    <string name="remote_settings_alerts">Notifications</string>
+    <string name="remote_chat_read">Mark as read</string>
+    <string name="remote_chat_mute">Mute for 1 h</string>
+    <string name="remote_chat_unmute">Muted until %1$s. Tap to stop.</string>
+    <string name="remote_buzz">Vibration</string>
+    <string name="remote_buzz_soft">Light</string>
+    <string name="remote_buzz_strong">Strong</string>
+    <string name="remote_buzz_none">None</string>
+    <string name="remote_buzz_channel">%1$s: %2$s</string>
+    <string name="remote_buttons">Buttons</string>
+    <string name="remote_buttons_note">A button only shows when the app allows it for that message.</string>
+    <string name="remote_alerts_none">Each app will be here after its first message.</string>
+    <string name="remote_answers">My quick answers</string>
+    <string name="remote_answer_add">Add one</string>
+    <string name="remote_answer_remove">Remove “%1$s”?</string>
+    <string name="remote_answers_reset">Back to the first ones</string>
 </resources>

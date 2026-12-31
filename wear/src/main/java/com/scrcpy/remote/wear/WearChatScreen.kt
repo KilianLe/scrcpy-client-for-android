@@ -3,6 +3,7 @@ package com.scrcpy.remote.wear
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
@@ -80,6 +82,7 @@ import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RowPlace
 import com.scrcpy.remote.watch.ScreenMessages
 import kotlinx.coroutines.flow.first
+import java.util.Date
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -260,6 +263,7 @@ private fun ScalingLazyListScope.chatFooter(whole: WholeChat?, opens: Boolean, a
     } else {
         item { SmallChip(stringResource(R.string.remote_open_on_phone), actions.onOpen) }
         item { SmallChip(stringResource(R.string.remote_page_screen), actions.onScreen) }
+        item { SmallChip(stringResource(R.string.remote_chat_options), actions.onOptions) }
     }
 }
 
@@ -514,6 +518,7 @@ private fun Picture(picture: ImageBitmap, onClick: (ImageBitmap) -> Unit) {
 
 /** What the options of a conversation do. */
 internal class ChatOptionActions(
+    val onMute: (Boolean) -> Unit,
     val onPicture: (ImageBitmap) -> Unit,
     val onRefresh: () -> Unit,
     val onScreen: () -> Unit,
@@ -522,15 +527,33 @@ internal class ChatOptionActions(
     val onHome: () -> Unit,
 )
 
+/** [opens]: the conversation is read on the phone's screen. [mutedUntil]: its notifications are kept back until then. */
 @Composable
-internal fun WearChatOptionsScreen(chat: Chat, pictures: Map<String, ImageBitmap>, actions: ChatOptionActions) {
+internal fun WearChatOptionsScreen(
+    chat: Chat,
+    pictures: Map<String, ImageBitmap>,
+    opens: Boolean,
+    mutedUntil: Long?,
+    actions: ChatOptionActions,
+) {
+    val time = DateFormat.getTimeFormat(LocalContext.current)
     val shown = chat.lines.mapNotNull { pictures[it.id] }
     RemoteList(actions.onHome) {
         item { ListTitle(chat.title) }
-        item { ClaudeChip(stringResource(R.string.remote_page_refresh), Icons.Default.Refresh, onClick = actions.onRefresh) }
-        item { ClaudeChip(stringResource(R.string.remote_page_screen), WearIcons.PhoneAndroid, onClick = actions.onScreen) }
-        item { ClaudeChip(stringResource(R.string.remote_page_list), WearIcons.QueueMusic, onClick = actions.onList) }
-        item { SmallChip(stringResource(R.string.remote_page_report), actions.onReport) }
+        if (opens) {
+            item { ClaudeChip(stringResource(R.string.remote_page_refresh), Icons.Default.Refresh, onClick = actions.onRefresh) }
+            item { ClaudeChip(stringResource(R.string.remote_page_screen), WearIcons.PhoneAndroid, onClick = actions.onScreen) }
+            item { ClaudeChip(stringResource(R.string.remote_page_list), WearIcons.QueueMusic, onClick = actions.onList) }
+        }
+        item {
+            val label = if (mutedUntil == null) {
+                stringResource(R.string.remote_chat_mute)
+            } else {
+                stringResource(R.string.remote_chat_unmute, time.format(Date(mutedUntil)))
+            }
+            ClaudeChip(label, Icons.Default.Notifications, primary = mutedUntil != null) { actions.onMute(mutedUntil == null) }
+        }
+        if (opens) item { SmallChip(stringResource(R.string.remote_page_report), actions.onReport) }
         if (shown.isNotEmpty()) item { ListTitle(stringResource(R.string.remote_chat_pictures)) }
         for (picture in shown) item { Picture(picture, actions.onPicture) }
     }
@@ -608,8 +631,13 @@ internal fun WearLockedReactionScreen(reaction: Reaction, onLater: () -> Unit, o
 }
 
 @Composable
-internal fun WearReplyScreen(title: String, onDictate: () -> Unit, onWrite: () -> Unit, onText: (String) -> Unit) {
-    val answers = stringArrayResource(R.array.remote_message_answers)
+internal fun WearReplyScreen(
+    title: String,
+    answers: List<String>,
+    onDictate: () -> Unit,
+    onWrite: () -> Unit,
+    onText: (String) -> Unit,
+) {
     RemoteList {
         item { ListTitle(title) }
         item { ClaudeChip(stringResource(R.string.remote_dictate), WearIcons.Mic, primary = true, onClick = onDictate) }

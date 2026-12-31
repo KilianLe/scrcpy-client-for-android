@@ -111,7 +111,9 @@ internal fun WearRemoteScreen(
     val prompt = stringResource(
         when (state) {
             is RemoteUiState.Claude, is RemoteUiState.AskClaude -> R.string.remote_claude_prompt
-            is RemoteUiState.ChatReply, is RemoteUiState.ChatConfirm, is RemoteUiState.PhoneText -> R.string.remote_message_prompt
+            is RemoteUiState.ChatReply, is RemoteUiState.ChatConfirm, is RemoteUiState.PhoneText,
+            RemoteUiState.Answers,
+            -> R.string.remote_message_prompt
             else -> R.string.remote_dictation_prompt
         },
     )
@@ -179,15 +181,19 @@ private fun SettingsPage(
 ) {
     val choices by viewModel.choices.collectAsState()
     val phone by viewModel.phoneChoices.collectAsState()
+    val chats by viewModel.chats.collectAsState()
+    val apps = (chats.values.map { it.app } + choices.alerts.keys).distinct().sorted()
     val actions = SettingsActions(
         onSection = viewModel::openSettings,
         onChange = viewModel::change,
         onPhone = viewModel::changeOnPhone,
         onScreen = onStreamConfig,
         onSaveHotspot = viewModel::saveHotspot,
+        onAnswers = viewModel::openAnswers,
+        onApp = viewModel::openAppSettings,
         onHome = viewModel::goHome,
     )
-    WearSettingsScreen(state.section, choices, phone, streamConfig, actions)
+    WearSettingsScreen(state.section, choices, phone, streamConfig, apps, actions)
 }
 
 private fun accentOf(state: RemoteUiState): RemoteAccent = when (state) {
@@ -218,6 +224,21 @@ private fun RemotePage(
     when (state) {
         // Has a page of its own.
         is RemoteUiState.Settings -> Unit
+        is RemoteUiState.AppSettings -> WearAppAlertsScreen(
+            state.app,
+            choices.alertsOf(state.app),
+            onChange = { alerts -> viewModel.change { it.copy(alerts = it.alerts + (state.app to alerts)) } },
+            onHome = viewModel::goHome,
+        )
+        RemoteUiState.Answers -> WearAnswersScreen(
+            choices.answers(LocalContext.current),
+            canReset = choices.answers != null,
+            onDictate = dictate,
+            onWrite = write,
+            onRemove = viewModel::removeAnswer,
+            onReset = viewModel::resetAnswers,
+            onHome = viewModel::goHome,
+        )
         RemoteUiState.Home, RemoteUiState.More -> {
             val tickets by viewModel.tickets.collectAsState()
             val hasMessages by viewModel.hasMessages.collectAsState()
@@ -330,10 +351,14 @@ private fun RemotePage(
         }
         is RemoteUiState.ChatOptions -> chats[state.id]?.let { chat ->
             val pictures by viewModel.chatPictures.collectAsState()
+            val muted by viewModel.muted.collectAsState()
             WearChatOptionsScreen(
                 chat,
                 pictures,
+                opens = choices.opens(chat),
+                mutedUntil = muted[chat.id],
                 ChatOptionActions(
+                    onMute = { viewModel.mute(chat.id, it) },
                     onPicture = viewModel::showPicture,
                     onRefresh = viewModel::refreshWhole,
                     onScreen = { viewModel.openPageScreen(MirrorView.PHONE) },
@@ -352,6 +377,7 @@ private fun RemotePage(
         )
         is RemoteUiState.ChatReply -> WearReplyScreen(
             chats[state.id]?.title.orEmpty(),
+            choices.answers(LocalContext.current),
             onDictate = dictate,
             onWrite = write,
             onText = { viewModel.confirmReply(state.id, it) },

@@ -96,6 +96,17 @@ class WearRemoteTest {
         assertEquals("all read", FaceNews.Playing(video), first(FaceFirst.MESSAGES, unread = 0))
     }
 
+    @Test fun theNotificationsOfAnAppAreKeptAsChosen() {
+        val own = AppAlerts().with(ChatButton.MUTE, on = false).copy(buzz = Buzz.SOFT)
+        for (alerts in listOf(AppAlerts(), own, AppAlerts(emptySet(), Buzz.NONE))) {
+            assertEquals(alerts, AppAlerts.decode(alerts.encode()))
+        }
+        assertEquals("something else was saved", AppAlerts(emptySet()), AppAlerts.decode("?"))
+        val choices = WatchChoices(alerts = mapOf("Messenger" to own))
+        assertEquals(own, choices.alertsOf("Messenger"))
+        assertEquals(AppAlerts(), choices.alertsOf("WhatsApp"))
+    }
+
     @Test fun whatWasReadHereStaysReadUntilTheNextMessage() {
         fun chat(vararg lines: String) = Chat(
             "00112233445566aa", "WhatsApp", "L\u00E9a", unread = lines.size, canReply = true, canReact = false,

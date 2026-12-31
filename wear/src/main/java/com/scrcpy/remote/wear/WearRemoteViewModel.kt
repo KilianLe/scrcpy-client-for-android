@@ -134,6 +134,12 @@ internal sealed interface RemoteUiState {
     /** Null is for the list of the sections. */
     data class Settings(val section: SettingsSection? = null) : RemoteUiState
 
+    /** For the notifications of one app. */
+    data class AppSettings(val app: String) : RemoteUiState
+
+    /** The user's own answers, ready to send. */
+    data object Answers : RemoteUiState
+
     /** An app's page: its controls while it plays, or else what it can do. Null is for whatever plays. */
     data class App(val shortcut: RemoteShortcut?) : RemoteUiState
 
@@ -271,6 +277,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     private val _choices = MutableStateFlow(settings.load())
     val choices: StateFlow<WatchChoices> = _choices.asStateFlow()
+
+    private val mutedChats = MutedChats(application)
+    private val _muted = MutableStateFlow(mutedChats.all())
+
+    /** Until when each of these conversations comes without a notification. */
+    val muted: StateFlow<Map<String, Long>> = _muted.asStateFlow()
 
     private val _phoneChoices = MutableStateFlow(PhoneChoices())
     val phoneChoices: StateFlow<PhoneChoices> = _phoneChoices.asStateFlow()
@@ -508,7 +520,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             text?.let(WatchRemoteProtocol::cleanPrompt)?.let(::askClaude)
             return
         }
-        if (page is RemoteUiState.ChatReply || page is RemoteUiState.ChatConfirm || page is RemoteUiState.PhoneText) {
+        val isMessage = page is RemoteUiState.ChatReply || page is RemoteUiState.ChatConfirm || page is RemoteUiState.PhoneText
+        if (isMessage || page is RemoteUiState.Answers) {
             text?.let(WatchRemoteProtocol::cleanPrompt)?.let(::onWritten)
             return
         }
@@ -936,6 +949,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     }
 
     fun openChatOptions(id: String) {
+        _muted.value = mutedChats.all()
         keepPage()
         moveTo(RemoteUiState.ChatOptions(id))
     }
@@ -1021,6 +1035,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             is RemoteUiState.ChatReply -> confirmReply(page.id, text)
             is RemoteUiState.ChatConfirm -> confirmReply(page.id, text)
             is RemoteUiState.PhoneText -> onPage(RemoteCommand.WriteOnPage(text))
+            RemoteUiState.Answers -> changeAnswers { (it + text).distinct().take(MAX_ANSWERS) }
             else -> Unit
         }
     }
@@ -1196,6 +1211,28 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             if (reply?.status != RemoteStatus.SETTINGS) _phoneChoices.value = before
             showPhoneChoices(reply)
         }
+    }
+
+    fun openAppSettings(app: String) {
+        keepPage()
+        moveTo(RemoteUiState.AppSettings(app))
+    }
+
+    fun openAnswers() {
+        keepPage()
+        moveTo(RemoteUiState.Answers)
+    }
+
+    private fun changeAnswers(edit: (List<String>) -> List<String>) =
+        change { it.copy(answers = edit(it.answers(getApplication<Application>()))) }
+
+    fun removeAnswer(text: String) = changeAnswers { it - text }
+
+    fun resetAnswers() = change { it.copy(answers = null) }
+
+    fun mute(id: String, on: Boolean) {
+        if (on) mutedChats.mute(id) else mutedChats.unmute(id)
+        _muted.value = mutedChats.all()
     }
 
     /** The watch only joins by itself a Wi-Fi that it knows: the hotspot is turned on for the user to choose it once. */

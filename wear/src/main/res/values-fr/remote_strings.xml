@@ -220,4 +220,20 @@
     <string name="remote_chat_unopened_choice">Seulement ce que disaient les notifications, comme choisi dans les réglages.</string>
     <string name="remote_chat_picture_ask">Touchez pour voir la photo.</string>
     <string name="remote_chat_picture_see">Voir la photo</string>
+    <string name="remote_settings_alerts">Notifications</string>
+    <string name="remote_chat_read">Marquer comme lu</string>
+    <string name="remote_chat_mute">Silence pendant 1 h</string>
+    <string name="remote_chat_unmute">Silence jusqu\'à %1$s. Touchez pour arrêter.</string>
+    <string name="remote_buzz">Vibration</string>
+    <string name="remote_buzz_soft">Légère</string>
+    <string name="remote_buzz_strong">Forte</string>
+    <string name="remote_buzz_none">Aucune</string>
+    <string name="remote_buzz_channel">%1$s : %2$s</string>
+    <string name="remote_buttons">Boutons</string>
+    <string name="remote_buttons_note">Un bouton n\'apparaît que si l\'appli le permet pour ce message.</string>
+    <string name="remote_alerts_none">Chaque appli sera ici après son premier message.</string>
+    <string name="remote_answers">Mes réponses rapides</string>
+    <string name="remote_answer_add">En ajouter une</string>
+    <string name="remote_answer_remove">Retirer « %1$s » ?</string>
+    <string name="remote_answers_reset">Remettre celles du départ</string>
 </resources>

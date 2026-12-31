@@ -102,14 +102,14 @@ internal class UnreadStore(context: Context) {
     /** Since the last one came. */
     val sinceMs: Long get() = System.currentTimeMillis() - prefs.getLong(KEY_TIME, 0L)
 
-    /** True when something has changed. */
+    /** True when something has changed. What comes in the [quiet] conversations is counted, and is no news. */
     @Synchronized
-    fun save(told: Map<String, Int>, isAll: Boolean): Boolean {
+    fun save(told: Map<String, Int>, isAll: Boolean, quiet: Set<String> = emptySet()): Boolean {
         val before = counts
         val now = (if (isAll) told else before + told).filterValues { it > 0 }
         if (now == before) return false
         val edit = prefs.edit().clear()
-        val hasNew = now.any { (id, count) -> count > (before[id] ?: 0) }
+        val hasNew = now.any { (id, count) -> id !in quiet && count > (before[id] ?: 0) }
         edit.putLong(KEY_TIME, if (hasNew) System.currentTimeMillis() else prefs.getLong(KEY_TIME, 0L))
         now.forEach { (id, count) -> edit.putInt(id, count) }
         edit.apply()

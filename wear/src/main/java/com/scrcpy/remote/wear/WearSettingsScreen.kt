@@ -3,9 +3,15 @@ package com.scrcpy.remote.wear
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -24,6 +30,7 @@ internal enum class SettingsSection(@param:StringRes val label: Int) {
     PLAYER(R.string.remote_media),
     SCREEN(R.string.remote_screen),
     MESSAGES(R.string.remote_messages),
+    ALERTS(R.string.remote_settings_alerts),
     FACE(R.string.remote_settings_face),
 }
 
@@ -36,6 +43,8 @@ internal class SettingsActions(
     val onPhone: (PhoneSetting, Boolean) -> Unit,
     val onScreen: ((WearStreamConfig) -> WearStreamConfig) -> Unit,
     val onSaveHotspot: () -> Unit,
+    val onAnswers: () -> Unit,
+    val onApp: (String) -> Unit,
     val onHome: () -> Unit,
 )
 
@@ -46,6 +55,8 @@ internal fun WearSettingsScreen(
     choices: WatchChoices,
     phone: PhoneChoices,
     screen: WearStreamConfig,
+    /** Those that have sent a message. */
+    apps: List<String>,
     actions: SettingsActions,
 ) = key(section) {
     RemoteList(actions.onHome) {
@@ -57,6 +68,7 @@ internal fun WearSettingsScreen(
             SettingsSection.PLAYER -> playerSettings(choices, phone, actions)
             SettingsSection.SCREEN -> screenSettings(screen, actions)
             SettingsSection.MESSAGES -> messageSettings(choices, actions)
+            SettingsSection.ALERTS -> alertSettings(choices, apps, actions)
             SettingsSection.FACE -> faceSettings(choices, actions)
         }
     }
@@ -66,6 +78,7 @@ private fun pictureOf(section: SettingsSection): ImageVector = when (section) {
     SettingsSection.PLAYER -> Icons.Default.PlayArrow
     SettingsSection.SCREEN -> WearIcons.PhoneAndroid
     SettingsSection.MESSAGES -> WearIcons.Chat
+    SettingsSection.ALERTS -> Icons.Default.Notifications
     SettingsSection.FACE -> WearIcons.Clock
 }
 
@@ -143,7 +156,78 @@ private fun ScalingLazyListScope.messageSettings(choices: WatchChoices, actions:
             actions.onChange { it.copy(tellsRead = on) }
         }
     }
+    item { ClaudeChip(stringResource(R.string.remote_answers), Icons.Default.Edit, onClick = actions.onAnswers) }
 }
+
+private fun ScalingLazyListScope.alertSettings(choices: WatchChoices, apps: List<String>, actions: SettingsActions) {
+    if (apps.isEmpty()) item { PromptText(stringResource(R.string.remote_alerts_none)) }
+    for (app in apps) {
+        item {
+            Chip(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { actions.onApp(app) },
+                label = { Text(app, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                secondaryLabel = { Text(stringResource(choices.alertsOf(app).buzz.label), maxLines = 1) },
+                colors = ChipDefaults.secondaryChipColors(),
+            )
+        }
+    }
+}
+
+/** The buttons and the vibration of the notifications of [app]. */
+@Composable
+internal fun WearAppAlertsScreen(app: String, alerts: AppAlerts, onChange: (AppAlerts) -> Unit, onHome: () -> Unit) {
+    RemoteList(onHome) {
+        item { ListTitle(app) }
+        item {
+            Choice(R.string.remote_buzz, stringResource(alerts.buzz.label)) { onChange(alerts.copy(buzz = alerts.buzz.following())) }
+        }
+        item { ListTitle(stringResource(R.string.remote_buttons)) }
+        for (button in ChatButton.entries) {
+            item { OnOff(button.label, button in alerts.buttons) { onChange(alerts.with(button, it)) } }
+        }
+        item { PromptText(stringResource(R.string.remote_buttons_note)) }
+    }
+}
+
+/** A first tap on an answer asks whether to take it away, and a second one does. */
+@Composable
+internal fun WearAnswersScreen(
+    answers: List<String>,
+    canReset: Boolean,
+    onDictate: () -> Unit,
+    onWrite: () -> Unit,
+    onRemove: (String) -> Unit,
+    onReset: () -> Unit,
+    onHome: () -> Unit,
+) {
+    var chosen by remember { mutableStateOf<String?>(null) }
+    RemoteList(onHome) {
+        item { ListTitle(stringResource(R.string.remote_answers)) }
+        for (answer in answers) {
+            item(key = answer) {
+                val isChosen = chosen == answer
+                ClaudeChip(
+                    if (isChosen) stringResource(R.string.remote_answer_remove, answer) else answer,
+                    picture = null,
+                    primary = isChosen,
+                ) {
+                    chosen = answer.takeIf { !isChosen }
+                    if (isChosen) onRemove(answer)
+                }
+            }
+        }
+        if (answers.size < MAX_ANSWERS) {
+            item { ListTitle(stringResource(R.string.remote_answer_add)) }
+            item { ClaudeChip(stringResource(R.string.remote_dictate), WearIcons.Mic, onClick = onDictate) }
+            item { ClaudeChip(stringResource(R.string.remote_write), Icons.Default.Edit, onClick = onWrite) }
+        }
+        if (canReset) item { SmallChip(stringResource(R.string.remote_answers_reset), onReset) }
+    }
+}
+
+/** More of them would be long to go through. */
+internal const val MAX_ANSWERS = 12
 
 private fun ScalingLazyListScope.faceSettings(choices: WatchChoices, actions: SettingsActions) {
     item {

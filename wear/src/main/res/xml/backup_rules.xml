@@ -5,4 +5,6 @@
     <exclude domain="sharedpref" path="scrcpy_remote.xml" />
     <exclude domain="sharedpref" path="wear_mirror_prefs.xml" />
     <exclude domain="sharedpref" path="wear_prompts.xml" />
+    <exclude domain="sharedpref" path="watch_settings.xml" />
+    <exclude domain="sharedpref" path="muted.xml" />
 </full-backup-content>
