@@ -58,6 +58,7 @@ class WatchRemoteProtocolTest {
             RemoteCommand.ListTickets,
             RemoteCommand.OpenClaude(ClaudePage.CHAT),
             RemoteCommand.OpenClaude(ClaudePage.CODE),
+            RemoteCommand.OpenClaude(ClaudePage.CHAT, list = true),
             RemoteCommand.AskClaude(ClaudePage.CHAT, "Pourquoi le ciel est-il bleu ?"),
             RemoteCommand.AskClaude(ClaudePage.CODE, "\u00E9".repeat(WatchRemoteProtocol.MAX_PROMPT_LENGTH)),
             RemoteCommand.OpenResult(ResultKind.SUGGESTION, "0123456789abcdef"),

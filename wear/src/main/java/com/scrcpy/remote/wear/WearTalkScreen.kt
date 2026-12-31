@@ -226,8 +226,13 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
             ) {
                 page.latestSessions.forEachIndexed { index, session ->
                     item(key = session.id) {
-                        Session(session, index + 1, page.latestSessions.size, look, Modifier.fillParentMaxHeight(SESSION_HEIGHT)) {
-                            actions.onSession(session)
+                        // All of them are to be looked through, more than the latest ones.
+                        if (page.allSessions) {
+                            SessionRow(session, look) { actions.onSession(session) }
+                        } else {
+                            Session(session, index + 1, page.latestSessions.size, look, Modifier.fillParentMaxHeight(SESSION_HEIGHT)) {
+                                actions.onSession(session)
+                            }
                         }
                     }
                 }
@@ -258,6 +263,30 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
 }
 
 private const val SESSION_HEIGHT = 0.8f
+
+@Composable
+private fun SessionRow(session: PageRow, look: ClaudeLook, onOpen: () -> Unit) {
+    val said = PhonePages.partsOf(session.text)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(look.card)
+            .clickable(onClickLabel = stringResource(R.string.remote_open), role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+    ) {
+        Text(said.first(), style = MaterialTheme.typography.button, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (said.size > 1) {
+            Text(
+                said.drop(1).joinToString(" \u00B7 "),
+                style = MaterialTheme.typography.caption3,
+                color = look.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 @Composable
 private fun Session(session: PageRow, position: Int, count: Int, look: ClaudeLook, modifier: Modifier, onOpen: () -> Unit) {

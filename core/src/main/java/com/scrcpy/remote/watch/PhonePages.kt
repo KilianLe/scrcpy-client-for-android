@@ -155,13 +155,13 @@ object PhonePages {
     }
 
     /**
-     * The [choicesIn] of [rows] that were used last, which apps put first. What is above their title
+     * The conversations of [rows] that were used last, which apps put first. What is above their title
      * is something else, as the computers of Claude Code.
      */
     fun latestIn(rows: List<PageRow>): List<PageRow> {
         val title = rows.indexOfFirst { it.kind == PageRowKind.TEXT && it.text.length < MAX_LIST_TITLE && latest.containsMatchIn(it.text) }
-        val choices = choicesIn(rows)
-        val under = choicesIn(rows.drop(title + 1)).filter { it in choices }
+        val choices = ClaudeList.conversationsIn(rows)
+        val under = ClaudeList.conversationsIn(rows.drop(title + 1)).filter { it in choices }
         return under.ifEmpty { choices }.take(MAX_LATEST)
     }
 

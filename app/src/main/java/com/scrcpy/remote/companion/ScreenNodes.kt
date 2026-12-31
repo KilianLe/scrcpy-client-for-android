@@ -47,6 +47,26 @@ internal fun mainListOf(window: AccessibilityNodeInfo): AccessibilityNodeInfo? {
     return list
 }
 
+/** How wide a menu that slides over a page is, in hundredths of it. */
+private val drawerWidths = 50..96
+
+/** The list of the menu that is open over the page of [window], at its left. */
+internal fun drawerOf(window: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    val page = boundsOf(window)
+    var drawer: AccessibilityNodeInfo? = null
+    visit(window) { node, _ ->
+        if (drawer == null && node.isScrollable) {
+            val bounds = boundsOf(node)
+            val isTall = bounds.height() * 2 > page.height()
+            val isAtLeft = (bounds.left - page.left) * 20 < page.width()
+            val right = (bounds.right - page.left) * 100 / page.width().coerceAtLeast(1)
+            if (isTall && isAtLeft && right in drawerWidths) drawer = node
+        }
+        drawer == null
+    }
+    return drawer
+}
+
 /**
  * Shapes and names of what is on the screen, to see how an app is built today. Letters become x and
  * digits 0, but for the names of buttons and for what [note] says of a text.

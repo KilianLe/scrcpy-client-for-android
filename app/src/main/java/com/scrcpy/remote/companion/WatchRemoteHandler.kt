@@ -249,7 +249,9 @@ internal object WatchRemoteHandler {
             LastVideo.forgetStart()
         }
         search(context, command)?.let { return resultsReply(request, it) }
-        return RemoteReply(request.requestId, open(context, request))
+        val opened = open(context, request)
+        if (command is RemoteCommand.OpenClaude && command.list && opened == RemoteStatus.OPENED) ClaudeScreen.showList(command.page)
+        return RemoteReply(request.requestId, opened)
     }
 
     /** An error tells the watch to show YouTube's own screen instead. */

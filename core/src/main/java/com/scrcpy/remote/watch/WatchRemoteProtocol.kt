@@ -89,8 +89,8 @@ sealed interface RemoteCommand {
     /** Asks for the tickets the user added on the phone. */
     data object ListTickets : RemoteCommand
 
-    /** Opens one of the pages of Claude's app. */
-    data class OpenClaude(val page: ClaudePage) : RemoteCommand
+    /** Opens one of the pages of Claude's app, as it was left or, for a [list], where one can be chosen. */
+    data class OpenClaude(val page: ClaudePage, val list: Boolean = false) : RemoteCommand
 
     /** Writes [text] in Claude's app, where the user still has to send it. */
     data class AskClaude(val page: ClaudePage, val text: String) : RemoteCommand
@@ -424,6 +424,7 @@ object WatchRemoteProtocol {
     private const val OPEN_DEBUGGING = "OPEN_DEBUGGING"
     private const val LIST_TICKETS = "LIST_TICKETS"
     private const val OPEN_CLAUDE = "OPEN_CLAUDE"
+    private const val LIST = "LIST"
     private const val ASK_CLAUDE = "ASK_CLAUDE"
     private const val LIST_CHATS = "LIST_CHATS"
     private const val GET_CHAT = "GET_CHAT"
@@ -507,7 +508,7 @@ object WatchRemoteProtocol {
             RemoteCommand.CloseWay -> CLOSE_WAY to null
             RemoteCommand.OpenDebugging -> OPEN_DEBUGGING to null
             RemoteCommand.ListTickets -> LIST_TICKETS to null
-            is RemoteCommand.OpenClaude -> OPEN_CLAUDE to command.page.name
+            is RemoteCommand.OpenClaude -> OPEN_CLAUDE to words(command.page.name, LIST.takeIf { command.list })
             is RemoteCommand.AskClaude -> ASK_CLAUDE to "${command.page.name} ${command.text}"
             RemoteCommand.ListChats -> LIST_CHATS to null
             is RemoteCommand.GetChat -> GET_CHAT to command.id
@@ -564,7 +565,8 @@ object WatchRemoteProtocol {
             CLOSE_WAY -> if (argument == null) RemoteCommand.CloseWay else null
             OPEN_DEBUGGING -> if (argument == null) RemoteCommand.OpenDebugging else null
             LIST_TICKETS -> if (argument == null) RemoteCommand.ListTickets else null
-            OPEN_CLAUDE -> claudePage(argument)?.let(RemoteCommand::OpenClaude)
+            OPEN_CLAUDE -> claudePage(argument?.removeSuffix(" $LIST"))
+                ?.let { RemoteCommand.OpenClaude(it, list = argument.orEmpty().endsWith(" $LIST")) }
             ASK_CLAUDE -> claudePage(argument?.substringBefore(' '))?.let { page ->
                 val text = argument.orEmpty().substringAfter(' ', "")
                 if (cleanPrompt(text) == text) RemoteCommand.AskClaude(page, text) else null

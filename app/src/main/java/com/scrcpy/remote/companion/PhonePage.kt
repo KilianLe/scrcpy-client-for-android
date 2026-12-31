@@ -84,7 +84,7 @@ internal object PhonePage {
     suspend fun scroll(context: Context, requestId: String, down: Boolean): RemoteReply = change(context, requestId) { window ->
         val action = if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         // At its end a list does not move, and the page is sent as it is.
-        mainListOf(window)?.performAction(action)
+        listOf(window)?.performAction(action)
         true
     }
 
@@ -258,14 +258,24 @@ internal object PhonePage {
         return RemoteReply(requestId, status, page = rows)
     }
 
+    private fun isClaude(window: AccessibilityNodeInfo) = window.packageName?.toString() == StoredShortcuts.CLAUDE_PACKAGE
+
+    /** What scrolls in the page, or in the menu that is open over it. */
+    private fun listOf(window: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        (if (isClaude(window)) drawerOf(window) else null) ?: mainListOf(window)
+
+    /** What Claude's app shows, or its menu when it is open. */
+    fun rowsInClaude(window: AccessibilityNodeInfo): List<PageRow> = rowsOf(shownIn(window))
+
     /** One for each of the last of [shown]: only the beginning may be left out. */
     private fun rowsOf(shown: List<Shown>): List<PageRow> = PhonePages.rowsOf(shown.map { it.row })
 
     private fun shownIn(window: AccessibilityNodeInfo): List<Shown> {
         val app = window.packageName?.toString()
-        val isClaude = app == StoredShortcuts.CLAUDE_PACKAGE
-        val reader = Reader(boundsOf(window).height() / 3, mainListOf(window)?.let(::boundsOf), isClaude)
-        reader.read(window)
+        val isClaude = isClaude(window)
+        val reader = Reader(boundsOf(window).height() / 3, listOf(window)?.let(::boundsOf), isClaude)
+        // What is behind an open menu cannot be touched.
+        reader.read((if (isClaude) drawerOf(window) else null) ?: window)
         if (isClaude) return reader.shown
         // Some lists of messages are built from the bottom up.
         val shown = reader.withoutRepeats().sortedBy { boundsOf(it.node).top }

@@ -13,6 +13,7 @@ import androidx.wear.tiles.TileService
 import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.Chat
 import com.scrcpy.remote.watch.ChatLine
+import com.scrcpy.remote.watch.ClaudeList
 import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.LyricLine
 import com.scrcpy.remote.watch.Lyrics
@@ -206,7 +207,7 @@ internal sealed interface RemoteUiState {
         private val isLaidOut = !asList && from is RemoteCommand.OpenClaude
 
         /** Claude's sessions, when the page is their list. */
-        val sessions: List<PageRow> = if (isLaidOut) PhonePages.choicesIn(rows).takeIf { it.size > 1 }.orEmpty() else emptyList()
+        val sessions: List<PageRow> = if (isLaidOut) ClaudeList.conversationsIn(rows).takeIf { it.size > 1 }.orEmpty() else emptyList()
         val latestSessions: List<PageRow> = if (sessions.isEmpty() || allSessions) sessions else PhonePages.latestIn(rows)
         val isTalk: Boolean = isLaidOut && sessions.isEmpty() && talk.rows.isNotEmpty() && PhonePages.isConversation(rows)
     }
@@ -1097,6 +1098,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         val shown = _state.value as? RemoteUiState.PhoneText ?: return
         if (shown.busy) return
         pages.addLast(shown.copy(rows = emptyList(), talk = Talk(), isLeft = true))
+        // From now on, what is to be opened again is the one that was chosen.
+        (shown.from as? RemoteCommand.OpenClaude)?.let { _state.value = shown.copy(from = it.copy(list = false)) }
         onPage(RemoteCommand.PressOnPage(row.id))
     }
 
@@ -1154,7 +1157,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             // The sessions open at once, and back leads from them to what else there is.
             keepPage()
             moveTo(RemoteUiState.Claude)
-            send(RemoteCommand.OpenClaude(ClaudePage.CODE))
+            send(RemoteCommand.OpenClaude(ClaudePage.CODE, list = true))
             return
         }
         val known = (_media.value as? MediaView.Playing)?.media?.takeIf { it.shortcut == shortcut.id }

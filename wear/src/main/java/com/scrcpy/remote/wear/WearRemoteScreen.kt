@@ -233,7 +233,7 @@ private fun RemotePage(
             WearClaudeScreen(
                 prompts,
                 onDictate = dictate,
-                onOpen = { viewModel.send(RemoteCommand.OpenClaude(it)) },
+                onOpen = { viewModel.send(RemoteCommand.OpenClaude(it, list = true)) },
                 onPrompt = viewModel::askClaude,
                 onForget = viewModel::forgetPrompts,
                 onHome = viewModel::goHome,
@@ -327,7 +327,7 @@ private fun RemotePage(
                 onList = viewModel::showAsList,
                 onAllSessions = viewModel::showAllSessions,
                 onReport = viewModel::reportPage,
-                onClaude = { viewModel.send(RemoteCommand.OpenClaude(it)) },
+                onClaude = { viewModel.send(RemoteCommand.OpenClaude(it, list = true)) },
             )
             when {
                 state.sessions.isNotEmpty() && state.problem == null -> WearSessionsScreen(state, actions)
