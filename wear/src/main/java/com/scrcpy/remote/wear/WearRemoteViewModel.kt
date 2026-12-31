@@ -13,6 +13,7 @@ import androidx.wear.tiles.TileService
 import com.scrcpy.remote.watch.AdState
 import com.scrcpy.remote.watch.Chat
 import com.scrcpy.remote.watch.ChatLine
+import com.scrcpy.remote.watch.ChatSearch
 import com.scrcpy.remote.watch.ClaudeList
 import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.LyricLine
@@ -86,6 +87,8 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
     NO_SCREEN_ACCESS(R.string.remote_no_screen_access),
     NO_PAGE(R.string.remote_no_page),
     REPORTED(R.string.remote_reported),
+    NO_SEARCH(R.string.remote_find_failed),
+    MAYBE_NOT_SENT(R.string.remote_find_not_sent),
     ;
 
     companion object {
@@ -193,6 +196,25 @@ internal sealed interface RemoteUiState {
     /** What a conversation has no room for. */
     data class ChatOptions(val id: String) : RemoteUiState
 
+    /** Where to look for somebody to write to. [app] is null until it is chosen. */
+    data class FindChat(val apps: List<RemoteShortcut>, val app: RemoteShortcut? = null) : RemoteUiState
+
+    /** Those called [query]: the conversations that are here already, and what the app itself has found. */
+    data class FoundChats(
+        val app: RemoteShortcut,
+        val query: String,
+        val known: List<Chat> = emptyList(),
+        /** Null when it was not asked to look. */
+        val rows: List<PageRow>? = null,
+        /** The phone shows something else since. */
+        val isLeft: Boolean = false,
+    ) : RemoteUiState
+
+    data class FoundReply(val to: FoundChat) : RemoteUiState
+
+    /** Read back before it is sent. */
+    data class FoundConfirm(val to: FoundChat, val text: String) : RemoteUiState
+
     /** What an app shows on the phone, as texts and buttons. */
     data class PhoneText(
         /** Opens it again, once the phone shows something else. */
@@ -214,6 +236,8 @@ internal sealed interface RemoteUiState {
         val allSessions: Boolean = false,
         /** The phone shows something else since: it has to be opened again. */
         val isLeft: Boolean = false,
+        /** Whose conversation it is, when it was searched for. */
+        val found: FoundChat? = null,
     ) : RemoteUiState {
         private val isLaidOut = !asList && from is RemoteCommand.OpenClaude
 
@@ -226,6 +250,9 @@ internal sealed interface RemoteUiState {
     /** [phoneSearch]: what was searched, when the phone can show the search itself. */
     data class Result(val message: RemoteMessage, val phoneSearch: String? = null) : RemoteUiState
 }
+
+/** A conversation that was searched for, which only the phone's screen knows. */
+internal data class FoundChat(val app: String, val name: String)
 
 /** The whole of a conversation, as its app shows it on the phone. */
 internal data class WholeChat(
@@ -402,6 +429,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         viewModelScope.launch { loadTickets() }
         refreshShortcuts()
         if (followsMedia(_state.value)) followMedia()
+        // Back from dictating, the conversation that was searched for is still wanted.
+        if (isAboutFound(_state.value)) closeJob?.cancel()
         if (_state.value is RemoteUiState.PhoneText) followPage()
         (_state.value as? RemoteUiState.ChatShown)?.let { showChat(it.id) }
     }
@@ -412,7 +441,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         leaveMedia()
         leaveChat()
         // Also the time to dictate, on a page of the watch itself.
-        closeWhole(HIDDEN_CLOSE_MS)
+        closeWhole(if (isAboutFound(_state.value)) FOUND_CLOSE_MS else HIDDEN_CLOSE_MS)
     }
 
     /** The last known list and icons stay on screen when the phone does not answer. */
@@ -490,6 +519,12 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         is RemoteUiState.LockedReaction, is RemoteUiState.ChatReply, is RemoteUiState.ChatConfirm,
         RemoteUiState.Sending, is RemoteUiState.Result,
         -> true
+        else -> isAboutFound(state)
+    }
+
+    private fun isAboutFound(state: RemoteUiState): Boolean = when (state) {
+        is RemoteUiState.FindChat, is RemoteUiState.FoundChats, is RemoteUiState.FoundReply, is RemoteUiState.FoundConfirm -> true
+        is RemoteUiState.PhoneText -> state.found != null
         else -> false
     }
 
@@ -520,8 +555,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             text?.let(WatchRemoteProtocol::cleanPrompt)?.let(::askClaude)
             return
         }
-        val isMessage = page is RemoteUiState.ChatReply || page is RemoteUiState.ChatConfirm || page is RemoteUiState.PhoneText
-        if (isMessage || page is RemoteUiState.Answers) {
+        val isMessage = page is RemoteUiState.ChatReply || page is RemoteUiState.ChatConfirm || isAboutFound(page)
+        if (isMessage || page is RemoteUiState.PhoneText || page is RemoteUiState.Answers) {
             text?.let(WatchRemoteProtocol::cleanPrompt)?.let(::onWritten)
             return
         }
@@ -1018,6 +1053,125 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
     }
 
+    /** To write to somebody whose conversation is not here. */
+    fun openFind() {
+        if (_state.value == RemoteUiState.Sending) return
+        keepPage()
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.ListChatApps)
+            val apps = (outcome as? RemoteOutcome.Answered)?.reply?.shortcuts.orEmpty()
+            val page = if (apps.isEmpty()) {
+                RemoteUiState.Result(RemoteMessage.of(outcome))
+            } else {
+                RemoteUiState.FindChat(apps, apps.singleOrNull())
+            }
+            moveTo(page)
+        }
+    }
+
+    fun findIn(app: RemoteShortcut) {
+        val page = _state.value as? RemoteUiState.FindChat ?: return
+        keepPage()
+        moveTo(page.copy(app = app))
+    }
+
+    /** Those that are here already are shown at once, and then the app is only asked [onPhone] if the user wants. */
+    fun findChats(query: String, onPhone: Boolean = false) {
+        val page = _state.value
+        val app = (page as? RemoteUiState.FindChat)?.app ?: (page as? RemoteUiState.FoundChats)?.app ?: return
+        // Dictating again replaces what was found instead of adding a page.
+        if (page is RemoteUiState.FindChat || onPhone) keepPage()
+        val known = if (onPhone) {
+            emptyList()
+        } else {
+            ChatBook.chats.value.values.filter { it.app == app.label && ChatSearch.matches(it.title, query) }
+        }
+        if (known.isNotEmpty()) {
+            moveTo(RemoteUiState.FoundChats(app, query, known.sortedByDescending { it.lines.last().atMs }))
+            return
+        }
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            val outcome = askToFind(app, query)
+            val reply = (outcome as? RemoteOutcome.Answered)?.reply
+            val isFound = reply?.status == RemoteStatus.PAGE
+            if (isFound || reply?.status == RemoteStatus.NO_RESULTS) {
+                moveTo(RemoteUiState.FoundChats(app, query, rows = reply?.page.orEmpty()))
+            } else {
+                moveTo(RemoteUiState.Result(foundMessage(outcome)))
+            }
+        }
+    }
+
+    private suspend fun askToFind(app: RemoteShortcut, query: String): RemoteOutcome {
+        closeJob?.cancel()
+        // From now on, the app is on the phone's screen, to be left once it is not needed any more.
+        wholeOpen = true
+        return WearRemoteClient.send(getApplication(), RemoteCommand.FindChat(app.id, query))
+    }
+
+    fun openFound(row: PageRow) {
+        val page = _state.value as? RemoteUiState.FoundChats ?: return
+        // Once the phone shows another page, the search is to be made again.
+        val isThere = wholeOpen && !page.isLeft
+        pages.addLast(page.copy(isLeft = true))
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            if (!isThere) {
+                val again = askToFind(page.app, page.query)
+                if ((again as? RemoteOutcome.Answered)?.reply?.status != RemoteStatus.PAGE) {
+                    moveTo(RemoteUiState.Result(foundMessage(again)))
+                    return@launch
+                }
+            }
+            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.OpenFound(row.id))
+            val reply = (outcome as? RemoteOutcome.Answered)?.reply
+            if (reply?.status != RemoteStatus.PAGE) {
+                moveTo(RemoteUiState.Result(foundMessage(outcome)))
+                return@launch
+            }
+            val found = FoundChat(page.app.label, ChatSearch.nameIn(row.text, page.query))
+            val from = RemoteCommand.FindChat(page.app.id, page.query)
+            moveTo(RemoteUiState.PhoneText(from, rows = reply.page, talk = Talk().plus(reply.page), found = found))
+        }
+    }
+
+    fun replyToFound() {
+        val found = (_state.value as? RemoteUiState.PhoneText)?.found ?: return
+        keepPage()
+        moveTo(RemoteUiState.FoundReply(found))
+    }
+
+    fun confirmFound(text: String) {
+        val page = _state.value
+        val to = (page as? RemoteUiState.FoundReply)?.to ?: (page as? RemoteUiState.FoundConfirm)?.to ?: return
+        // Dictating again replaces the text instead of adding a page.
+        if (page is RemoteUiState.FoundReply) keepPage()
+        moveTo(RemoteUiState.FoundConfirm(to, text))
+    }
+
+    fun sendToFound(text: String) {
+        // Kept until the phone has said that it was sent.
+        keepPage()
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            val outcome = WearRemoteClient.send(getApplication(), RemoteCommand.SendToFound(text))
+            if ((outcome as? RemoteOutcome.Answered)?.reply?.status == RemoteStatus.DONE) {
+                pages.removeAll { it is RemoteUiState.FoundReply || it is RemoteUiState.FoundConfirm }
+                moveTo(pages.removeLastOrNull() ?: RemoteUiState.Home)
+            } else {
+                moveTo(RemoteUiState.Result(foundMessage(outcome)))
+            }
+        }
+    }
+
+    private fun foundMessage(outcome: RemoteOutcome): RemoteMessage = when (val message = RemoteMessage.of(outcome)) {
+        RemoteMessage.NO_BUTTON, RemoteMessage.NOT_FOUND -> RemoteMessage.NO_SEARCH
+        RemoteMessage.NOT_SENT -> RemoteMessage.MAYBE_NOT_SENT
+        else -> message
+    }
+
     fun openReply(id: String) {
         keepPage()
         moveTo(RemoteUiState.ChatReply(id))
@@ -1035,6 +1189,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             is RemoteUiState.ChatReply -> confirmReply(page.id, text)
             is RemoteUiState.ChatConfirm -> confirmReply(page.id, text)
             is RemoteUiState.PhoneText -> onPage(RemoteCommand.WriteOnPage(text))
+            is RemoteUiState.FindChat, is RemoteUiState.FoundChats ->
+                WatchRemoteProtocol.cleanQuery(text)?.let { findChats(it) }
+            is RemoteUiState.FoundReply -> confirmFound(text)
+            is RemoteUiState.FoundConfirm -> confirmFound(text)
             RemoteUiState.Answers -> changeAnswers { (it + text).distinct().take(MAX_ANSWERS) }
             else -> Unit
         }
@@ -1159,6 +1317,11 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     fun reopenPage() {
         val shown = (_state.value as? RemoteUiState.PhoneText ?: return).copy(isLeft = false)
+        if (shown.found != null) {
+            // Back to what was found: it is chosen there again.
+            goBack()
+            return
+        }
         _state.value = shown.copy(rows = emptyList(), talk = Talk(), problem = null, busy = false)
         pageJob?.cancel()
         pageJob = viewModelScope.launch {
@@ -1721,6 +1884,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         /** And so is any page of its app, whose field may not look like one. */
         const val PAGE_UNKNOWN_MS = 7_000L
         const val HIDDEN_CLOSE_MS = 20_000L
+
+        /** Longer: a conversation that was searched for does not open again by itself. */
+        const val FOUND_CLOSE_MS = 60_000L
     }
 }
 

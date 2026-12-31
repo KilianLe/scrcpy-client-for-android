@@ -53,6 +53,14 @@ internal object ChatHandler {
             // Not in the middle of a reaction that is being put.
             RemoteCommand.ClosePage -> screen.withLock { PhonePage.close(context, id) }
             RemoteCommand.ReportPage -> PhonePage.report(context, id)
+            RemoteCommand.ListChatApps -> {
+                val apps = ChatFinder.apps(context)
+                if (apps.isEmpty()) return RemoteReply(id, RemoteStatus.NO_MESSAGE_ACCESS)
+                RemoteReply(id, RemoteStatus.SHORTCUTS, apps)
+            }
+            is RemoteCommand.FindChat -> screen.withLock { acting { ChatFinder.find(context, request, command) } }
+            is RemoteCommand.OpenFound -> screen.withLock { acting { ChatFinder.open(context, id, command.row) } }
+            is RemoteCommand.SendToFound -> screen.withLock { acting { RemoteReply(id, ChatFinder.send(context, command.text)) } }
             else -> null
         }
     }

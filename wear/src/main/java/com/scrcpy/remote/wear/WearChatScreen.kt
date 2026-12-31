@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,15 +71,18 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.scrcpy.remote.watch.Chat
 import com.scrcpy.remote.watch.ChatLine
+import com.scrcpy.remote.watch.ChatSearch
 import com.scrcpy.remote.watch.Chats
 import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.MessageFinder
 import com.scrcpy.remote.watch.MessageRows
 import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PageRowKind
+import com.scrcpy.remote.watch.PhonePages
 import com.scrcpy.remote.watch.PictureNote
 import com.scrcpy.remote.watch.Reaction
 import com.scrcpy.remote.watch.RemoteCommand
+import com.scrcpy.remote.watch.RemoteShortcut
 import com.scrcpy.remote.watch.RowPlace
 import com.scrcpy.remote.watch.ScreenMessages
 import kotlinx.coroutines.flow.first
@@ -97,32 +101,161 @@ private fun colorOf(app: String): Color = when (app) {
 }
 
 @Composable
-internal fun WearChatsScreen(chats: List<Chat>, onPick: (Chat) -> Unit, onHome: () -> Unit) {
+internal fun WearChatsScreen(chats: List<Chat>, onPick: (Chat) -> Unit, onFind: () -> Unit, onHome: () -> Unit) {
     AskToNotify()
     RemoteList(onHome) {
         item { ListTitle(stringResource(R.string.remote_messages)) }
+        item { ClaudeChip(stringResource(R.string.remote_find), Icons.Default.Search, onClick = onFind) }
         if (chats.isEmpty()) item { PromptText(stringResource(R.string.remote_chats_none)) }
         for (chat in chats) {
             item(key = chat.id) {
-                val last = chat.lines.last()
-                val weight = if (chat.unread > 0) FontWeight.Bold else FontWeight.Normal
-                Chip(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { onPick(chat) },
-                    label = { Text(chat.title, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    secondaryLabel = {
-                        Text(
-                            startOf(chat, last),
-                            fontWeight = weight,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    icon = { Monogram(chat) },
-                    colors = ChipDefaults.secondaryChipColors(),
-                )
+                ChatRow(chat) { onPick(chat) }
             }
         }
+    }
+}
+
+@Composable
+private fun ChatRow(chat: Chat, onClick: () -> Unit) {
+    val last = chat.lines.last()
+    val weight = if (chat.unread > 0) FontWeight.Bold else FontWeight.Normal
+    Chip(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        label = { Text(chat.title, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        secondaryLabel = {
+            Text(
+                startOf(chat, last),
+                fontWeight = weight,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        icon = { Monogram(chat.title, chat.app, chat.unread) },
+        colors = ChipDefaults.secondaryChipColors(),
+    )
+}
+
+/** First the app, then the name, dictated or typed. */
+@Composable
+internal fun WearFindChatScreen(
+    page: RemoteUiState.FindChat,
+    onApp: (RemoteShortcut) -> Unit,
+    onDictate: () -> Unit,
+    onWrite: () -> Unit,
+    onHome: () -> Unit,
+) {
+    RemoteList(onHome) {
+        item { ListTitle(page.app?.label ?: stringResource(R.string.remote_find)) }
+        if (page.app == null) {
+            for (app in page.apps) {
+                item {
+                    Chip(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onApp(app) },
+                        label = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        icon = { Monogram(app.label, app.label) },
+                        colors = ChipDefaults.secondaryChipColors(),
+                    )
+                }
+            }
+        } else {
+            item { PromptText(stringResource(R.string.remote_find_prompt)) }
+            findAgain(R.string.remote_dictate, onDictate, onWrite)
+        }
+    }
+}
+
+private fun ScalingLazyListScope.findAgain(@StringRes dictate: Int, onDictate: () -> Unit, onWrite: () -> Unit) {
+    item { ClaudeChip(stringResource(dictate), WearIcons.Mic, primary = true, onClick = onDictate) }
+    item { ClaudeChip(stringResource(R.string.remote_write), Icons.Default.Edit, onClick = onWrite) }
+}
+
+/** [onPhone]: looks in the app too, when only what is here was shown. */
+@Composable
+internal fun WearFoundChatsScreen(
+    page: RemoteUiState.FoundChats,
+    onChat: (Chat) -> Unit,
+    onRow: (PageRow) -> Unit,
+    onPhone: () -> Unit,
+    onDictate: () -> Unit,
+    onWrite: () -> Unit,
+    onHome: () -> Unit,
+) {
+    RemoteList(onHome) {
+        item { ListTitle(page.query) }
+        for (chat in page.known) item { ChatRow(chat) { onChat(chat) } }
+        val rows = page.rows
+        if (rows == null) {
+            item { ClaudeChip(stringResource(R.string.remote_find_on_phone, page.app.label), Icons.Default.Search, onClick = onPhone) }
+        } else {
+            if (rows.isEmpty()) item { PromptText(stringResource(R.string.remote_no_results)) }
+            for (row in rows) {
+                item {
+                    val name = ChatSearch.nameIn(row.text, page.query)
+                    val rest = PhonePages.partsOf(row.text).filter { it != name }.joinToString(" \u00B7 ")
+                    Chip(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onRow(row) },
+                        label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        secondaryLabel = if (rest.isEmpty()) null else ({ Text(rest, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
+                        icon = { Monogram(name, page.app.label) },
+                        colors = ChipDefaults.secondaryChipColors(),
+                    )
+                }
+            }
+        }
+        findAgain(R.string.remote_dictate_again, onDictate, onWrite)
+    }
+}
+
+/** The conversation that was searched for, as the phone's screen shows it: no notification tells about it yet. */
+@Composable
+internal fun WearFoundTalkScreen(
+    page: RemoteUiState.PhoneText,
+    found: FoundChat,
+    actions: PageActions,
+    onReply: () -> Unit,
+    onScreen: () -> Unit,
+) {
+    val talk = page.talk
+    val isGroup = talk.rows.filter { it.place == RowPlace.START && it.sender.isNotEmpty() }.distinctBy { it.sender }.size > 1
+    TalkList(
+        title = found.name,
+        // Nothing was ever written there, or the phone shows something else.
+        talk = if (talk.rows.isEmpty() || page.problem != null) talk.copy(isAtEnd = true, hasOlder = false) else talk,
+        onScroll = { older -> actions.onCommand(RemoteCommand.ScrollPage(down = !older)) },
+        onMic = onReply,
+        micLabel = stringResource(R.string.remote_write),
+        onHome = actions.onHome,
+        row = { _, row, before ->
+            val press = { actions.onCommand(RemoteCommand.PressOnPage(row.id)) }
+            if (row.kind == PageRowKind.TEXT) {
+                val sender = row.sender.takeIf { isGroup && row.place == RowPlace.START && it != before?.sender }.orEmpty()
+                WholeBubble(row, colorOf(found.app), sender, reaction = null, onClick = null)
+            } else {
+                Box(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                    contentAlignment = if (row.place == RowPlace.END) Alignment.CenterEnd else Alignment.CenterStart,
+                ) {
+                    when (row.kind) {
+                        PageRowKind.PICTURE -> PictureToCome(PictureNote.of(row.text), R.string.remote_chat_picture_see, onScreen)
+                        PageRowKind.CHOICE, PageRowKind.CHOSEN ->
+                            PollAnswer(row.text, isChosen = row.kind == PageRowKind.CHOSEN, isBusy = page.busy, onClick = press)
+                        PageRowKind.VOICE -> VoiceButton(row.text, isBusy = page.busy, onClick = press)
+                        else -> SmallChip(row.text, press)
+                    }
+                }
+            }
+        },
+    ) {
+        page.problem?.let { problem ->
+            item { PromptText(stringResource(problem.text)) }
+            item { SmallChip(stringResource(R.string.remote_page_reopen), actions.onReopen) }
+        }
+        item { SmallChip(stringResource(R.string.remote_page_screen), onScreen) }
+        item { SmallChip(stringResource(R.string.remote_page_list), actions.onList) }
+        item { SmallChip(stringResource(R.string.remote_page_report), actions.onReport) }
     }
 }
 
@@ -150,11 +283,11 @@ private fun AskToNotify() {
 }
 
 @Composable
-private fun Monogram(chat: Chat) {
-    Box(Modifier.size(30.dp).background(colorOf(chat.app), CircleShape), contentAlignment = Alignment.Center) {
-        Text(monogram(chat.title), Modifier.clearAndSetSemantics { }, color = Color.White, fontSize = 12.sp)
-        if (chat.unread > 0) {
-            val unread = pluralStringResource(R.plurals.remote_unread, chat.unread, chat.unread)
+private fun Monogram(name: String, app: String, unreadCount: Int = 0) {
+    Box(Modifier.size(30.dp).background(colorOf(app), CircleShape), contentAlignment = Alignment.Center) {
+        Text(monogram(name), Modifier.clearAndSetSemantics { }, color = Color.White, fontSize = 12.sp)
+        if (unreadCount > 0) {
+            val unread = pluralStringResource(R.plurals.remote_unread, unreadCount, unreadCount)
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -646,10 +779,18 @@ internal fun WearReplyScreen(
     }
 }
 
-/** What was understood, whole, before it is sent. */
+/** What was understood, whole, before it is sent. [to]: who gets it, when that was only just chosen. */
 @Composable
-internal fun WearConfirmReplyScreen(text: String, onSend: () -> Unit, onDictate: () -> Unit, onWrite: () -> Unit, onCancel: () -> Unit) {
+internal fun WearConfirmReplyScreen(
+    text: String,
+    onSend: () -> Unit,
+    onDictate: () -> Unit,
+    onWrite: () -> Unit,
+    onCancel: () -> Unit,
+    to: String? = null,
+) {
     RemoteList {
+        if (to != null) item { ListTitle(to) }
         item { PromptText(text) }
         item {
             ClaudeChip(stringResource(R.string.remote_chat_send), Icons.AutoMirrored.Filled.Send, primary = true, onClick = onSend)

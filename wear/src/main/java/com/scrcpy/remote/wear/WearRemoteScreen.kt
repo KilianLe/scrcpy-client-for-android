@@ -111,8 +111,9 @@ internal fun WearRemoteScreen(
     val prompt = stringResource(
         when (state) {
             is RemoteUiState.Claude, is RemoteUiState.AskClaude -> R.string.remote_claude_prompt
+            is RemoteUiState.FindChat, is RemoteUiState.FoundChats -> R.string.remote_find_prompt
             is RemoteUiState.ChatReply, is RemoteUiState.ChatConfirm, is RemoteUiState.PhoneText,
-            RemoteUiState.Answers,
+            is RemoteUiState.FoundReply, is RemoteUiState.FoundConfirm, RemoteUiState.Answers,
             -> R.string.remote_message_prompt
             else -> R.string.remote_dictation_prompt
         },
@@ -316,7 +317,42 @@ private fun RemotePage(
         RemoteUiState.ChatList -> WearChatsScreen(
             chats.values.sortedByDescending { it.lines.last().atMs },
             onPick = { viewModel.openChat(it.id) },
+            onFind = viewModel::openFind,
             onHome = viewModel::goHome,
+        )
+        is RemoteUiState.FindChat -> WearFindChatScreen(
+            state,
+            onApp = { app ->
+                viewModel.findIn(app)
+                dictate()
+            },
+            onDictate = dictate,
+            onWrite = write,
+            onHome = viewModel::goHome,
+        )
+        is RemoteUiState.FoundChats -> WearFoundChatsScreen(
+            state,
+            onChat = { viewModel.openChat(it.id) },
+            onRow = viewModel::openFound,
+            onPhone = { viewModel.findChats(state.query, onPhone = true) },
+            onDictate = dictate,
+            onWrite = write,
+            onHome = viewModel::goHome,
+        )
+        is RemoteUiState.FoundReply -> WearReplyScreen(
+            state.to.name,
+            choices.answers(LocalContext.current),
+            onDictate = dictate,
+            onWrite = write,
+            onText = viewModel::confirmFound,
+        )
+        is RemoteUiState.FoundConfirm -> WearConfirmReplyScreen(
+            state.text,
+            to = state.to.name,
+            onSend = { viewModel.sendToFound(state.text) },
+            onDictate = dictate,
+            onWrite = write,
+            onCancel = viewModel::goBack,
         )
         is RemoteUiState.ChatShown -> {
             val pictures by viewModel.chatPictures.collectAsState()
@@ -396,7 +432,7 @@ private fun RemotePage(
                 onDictate = dictate,
                 onWrite = write,
                 onReopen = viewModel::reopenPage,
-                onScreen = { onOpenScreen(MirrorView.CLAUDE) },
+                onScreen = { onOpenScreen(if (state.found == null) MirrorView.CLAUDE else MirrorView.PHONE) },
                 onHome = viewModel::goHome,
                 onSession = viewModel::openSession,
                 onList = viewModel::showAsList,
@@ -404,7 +440,15 @@ private fun RemotePage(
                 onReport = viewModel::reportPage,
                 onClaude = { viewModel.send(RemoteCommand.OpenClaude(it, list = true)) },
             )
+            val found = state.found
             when {
+                found != null && !state.asList -> WearFoundTalkScreen(
+                    state,
+                    found,
+                    actions,
+                    onReply = viewModel::replyToFound,
+                    onScreen = { viewModel.openPageScreen(MirrorView.PHONE) },
+                )
                 state.sessions.isNotEmpty() && state.problem == null -> WearSessionsScreen(state, actions)
                 state.isTalk -> WearClaudeTalkScreen(state, actions)
                 else -> WearPhoneTextScreen(state, actions)

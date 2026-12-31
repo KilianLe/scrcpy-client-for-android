@@ -140,6 +140,7 @@ class RemoteLaunchActivity : Activity() {
                 .addFlags(if (takesThePlace(request.command)) 0 else Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 
         internal fun takesThePlace(command: RemoteCommand): Boolean =
-            command is RemoteCommand.OpenChat || command is RemoteCommand.OpenClaude || command is RemoteCommand.AskClaude
+            command is RemoteCommand.OpenChat || command is RemoteCommand.FindChat ||
+                command is RemoteCommand.OpenClaude || command is RemoteCommand.AskClaude
     }
 }

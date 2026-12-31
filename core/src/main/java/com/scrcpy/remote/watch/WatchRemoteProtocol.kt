@@ -134,6 +134,18 @@ sealed interface RemoteCommand {
      */
     data object ClosePage : RemoteCommand
 
+    /** Asks for the names of the apps where [FindChat] can look. */
+    data object ListChatApps : RemoteCommand
+
+    /** Opens the search of an app of [ListChatApps] with this [name] in it, and asks for what it finds. */
+    data class FindChat(val app: String, val name: String) : RemoteCommand
+
+    /** Opens a [PageRow] of what was found, and asks for the page of the conversation. */
+    data class OpenFound(val row: String) : RemoteCommand
+
+    /** Sends [text] in the conversation that was found, with the button of its app. */
+    data class SendToFound(val text: String) : RemoteCommand
+
     /** Keeps the shapes of the page on the phone, without its texts, for the user to send them. */
     data object ReportPage : RemoteCommand
 
@@ -235,7 +247,7 @@ enum class RemoteStatus {
     INVALID,
     ERROR,
 
-    /** Answer to [RemoteCommand.ListShortcuts]. */
+    /** Answer to [RemoteCommand.ListShortcuts] and to [RemoteCommand.ListChatApps]. */
     SHORTCUTS,
 
     /** Answer to [RemoteCommand.ShortcutIcon]. */
@@ -459,6 +471,10 @@ object WatchRemoteProtocol {
     private const val WRITE_ON_PAGE = "WRITE_ON_PAGE"
     private const val CLOSE_PAGE = "CLOSE_PAGE"
     private const val REPORT_PAGE = "REPORT_PAGE"
+    private const val LIST_CHAT_APPS = "LIST_CHAT_APPS"
+    private const val FIND_CHAT = "FIND_CHAT"
+    private const val OPEN_FOUND = "OPEN_FOUND"
+    private const val SEND_TO_FOUND = "SEND_TO_FOUND"
     private const val LIST_SETTINGS = "LIST_SETTINGS"
     private const val CHANGE_SETTING = "CHANGE_SETTING"
     private const val UP = "UP"
@@ -544,6 +560,10 @@ object WatchRemoteProtocol {
             is RemoteCommand.WriteOnPage -> WRITE_ON_PAGE to command.text
             RemoteCommand.ClosePage -> CLOSE_PAGE to null
             RemoteCommand.ReportPage -> REPORT_PAGE to null
+            RemoteCommand.ListChatApps -> LIST_CHAT_APPS to null
+            is RemoteCommand.FindChat -> FIND_CHAT to "${command.app} ${command.name}"
+            is RemoteCommand.OpenFound -> OPEN_FOUND to command.row
+            is RemoteCommand.SendToFound -> SEND_TO_FOUND to command.text
             RemoteCommand.ListSettings -> LIST_SETTINGS to null
             is RemoteCommand.ChangeSetting -> CHANGE_SETTING to "${command.setting.name} ${flag(command.on)}"
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
@@ -610,6 +630,10 @@ object WatchRemoteProtocol {
             WRITE_ON_PAGE -> argument?.takeIf { cleanPrompt(it) == it }?.let(RemoteCommand::WriteOnPage)
             CLOSE_PAGE -> if (argument == null) RemoteCommand.ClosePage else null
             REPORT_PAGE -> if (argument == null) RemoteCommand.ReportPage else null
+            LIST_CHAT_APPS -> if (argument == null) RemoteCommand.ListChatApps else null
+            FIND_CHAT -> argument?.let(::parseFindChat)
+            OPEN_FOUND -> argument?.takeIf(Chats::isValidLineId)?.let(RemoteCommand::OpenFound)
+            SEND_TO_FOUND -> argument?.takeIf { cleanPrompt(it) == it }?.let(RemoteCommand::SendToFound)
             LIST_SETTINGS -> if (argument == null) RemoteCommand.ListSettings else null
             CHANGE_SETTING -> argument?.let { parseSetting(it, ' ') }?.let { (setting, on) -> RemoteCommand.ChangeSetting(setting, on) }
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
@@ -645,6 +669,12 @@ object WatchRemoteProtocol {
         val id = argument.substringBefore(' ')
         val text = argument.substringAfter(' ', "")
         return if (Chats.isValidId(id) && cleanPrompt(text) == text) RemoteCommand.ReplyToChat(id, text) else null
+    }
+
+    private fun parseFindChat(argument: String): RemoteCommand? {
+        val app = argument.substringBefore(' ')
+        val name = argument.substringAfter(' ', "")
+        return if (Chats.isValidId(app) && cleanQuery(name) == name) RemoteCommand.FindChat(app, name) else null
     }
 
     private fun words(value: Any, other: String?): String = if (other == null) "$value" else "$value $other"

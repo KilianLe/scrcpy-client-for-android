@@ -6,7 +6,6 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
-import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import com.scrcpy.remote.watch.MessageFinder
@@ -186,8 +185,7 @@ internal object PhonePage {
         val fields = shownIn(window).filter { it.kind == PageRowKind.FIELD }.map { it.node }
         // The field to answer in is the last one: a search is at the top.
         val field = fields.firstOrNull { it.isFocused } ?: fields.maxByOrNull { boundsOf(it).bottom }
-        val argument = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        field?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, argument) == true
+        field != null && write(field, text)
     }
 
     /** For the apps whose pages are not known yet: what is read of the page, then what is on the screen. */
@@ -270,6 +268,15 @@ internal object PhonePage {
     /** One for each of the last of [shown]: only the beginning may be left out. */
     private fun rowsOf(shown: List<Shown>): List<PageRow> = PhonePages.rowsOf(shown.map { it.row })
 
+    /** The buttons of a page that is no conversation, each with what reacts for it. */
+    fun buttonsIn(window: AccessibilityNodeInfo): List<Pair<PageRow, AccessibilityNodeInfo>> {
+        val reader = Reader(boundsOf(window).height() / 3, listOf(window)?.let(::boundsOf), isPlain = true)
+        reader.read(window)
+        val rows = rowsOf(reader.shown)
+        return rows.zip(reader.shown.takeLast(rows.size)) { row, shown -> row to shown.pressed }
+            .filter { (row, _) -> row.kind == PageRowKind.BUTTON }
+    }
+
     private fun shownIn(window: AccessibilityNodeInfo): List<Shown> {
         val app = window.packageName?.toString()
         val isClaude = isClaude(window)
@@ -281,13 +288,13 @@ internal object PhonePage {
         val shown = reader.withoutRepeats().sortedBy { boundsOf(it.node).top }
         // The page of a poll, over the conversation: all its buttons are of use.
         if (shown.none { it.kind == PageRowKind.FIELD } && shown.any { it.kind.isChoice }) return shown
-        val names = if (app == ChatScreen.MESSENGER) MessageBook.names(app) else null
+        val names = if (app == ChatScreen.MESSENGER) MessageBook.names(app) + ChatFinder.names(app) else null
         return MessageRows.of(shown.map { it.row }, names)
             .mapIndexedNotNull { index, row -> row?.let { Shown(it, shown[index].node, shown[index].pressed) } }
     }
 
-    /** Reads a page from its top to its bottom. [list] is the part of it that scrolls. */
-    private class Reader(private val maxButtonHeight: Int, private val list: Rect?, private val isClaude: Boolean) {
+    /** Reads a page from its top to its bottom. [list] is the part of it that scrolls. [isPlain]: it only has texts and buttons. */
+    private class Reader(private val maxButtonHeight: Int, private val list: Rect?, private val isPlain: Boolean) {
         val shown = mutableListOf<Shown>()
         private val density = Resources.getSystem().displayMetrics.density
         private val minMessageHeight = MIN_MESSAGE_HEIGHT * density
@@ -336,11 +343,11 @@ internal object PhonePage {
         }
 
         /** The ticks under a message, whose name is no message. */
-        private fun isIcon(node: AccessibilityNodeInfo, bounds: Rect) = !isClaude && node.className?.contains("Image") == true &&
+        private fun isIcon(node: AccessibilityNodeInfo, bounds: Rect) = !isPlain && node.className?.contains("Image") == true &&
             bounds.height() < minMessageHeight && isInList(bounds)
 
         /** What a conversation has that is neither a text nor a button. */
-        private fun isSpecial(node: AccessibilityNodeInfo) = !isClaude && (isPicture(node) || isBox(node))
+        private fun isSpecial(node: AccessibilityNodeInfo) = !isPlain && (isPicture(node) || isBox(node))
 
         /** A message that can be ticked, to be deleted with others, is still a message. */
         private fun isBox(node: AccessibilityNodeInfo): Boolean {
@@ -394,7 +401,7 @@ internal object PhonePage {
                 RowPlace.OUTSIDE
             } else {
                 PhonePages.placeOf(
-                    bounds.left - list.left, list.right - bounds.right, list.width(), isClaude && kind == PageRowKind.BUTTON,
+                    bounds.left - list.left, list.right - bounds.right, list.width(), isPlain && kind == PageRowKind.BUTTON,
                 )
             }
             val row = ShownRow(kind, text, place, isSmall = bounds.height() < minMessageHeight, isHeld = node.isLongClickable)

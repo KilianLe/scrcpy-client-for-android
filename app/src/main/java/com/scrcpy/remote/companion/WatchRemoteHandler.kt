@@ -79,6 +79,10 @@ internal object RemoteIntents {
             )
             // Only for when the notification that leads to the conversation is of no use any more.
             is RemoteCommand.OpenChat -> listOf(MessageBook.packageOf(command.id)?.let { launcher(context, it) })
+            // On its home page, whatever was left open: that is where its search is.
+            is RemoteCommand.FindChat -> listOf(
+                ChatFinder.packageOf(context, command.app)?.let { launcher(context, it) }?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
             is RemoteCommand.AskClaude -> when (command.page) {
                 ClaudePage.CODE -> WatchSearchUrls.claudeCode(command.text)
                     .let { listOf(view(it, StoredShortcuts.CLAUDE_PACKAGE), view(it, null)) }
@@ -100,6 +104,7 @@ internal object RemoteIntents {
         RemoteCommand.OpenDebugging -> context.getString(R.string.watch_remote_settings)
         is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude -> "Claude"
         is RemoteCommand.OpenChat -> MessageBook.chat(command.id)?.app.orEmpty()
+        is RemoteCommand.FindChat -> ChatFinder.packageOf(context, command.app)?.let { MessageBook.appName(context, it) }.orEmpty()
         else -> ""
     }
 
@@ -234,6 +239,7 @@ internal object WatchRemoteHandler {
             is RemoteCommand.ReplyToChat, is RemoteCommand.React, is RemoteCommand.ChatSeen,
             RemoteCommand.ReadPage, is RemoteCommand.ScrollPage, is RemoteCommand.PressOnPage,
             is RemoteCommand.PagePicture, is RemoteCommand.WriteOnPage, RemoteCommand.ClosePage, RemoteCommand.ReportPage,
+            RemoteCommand.ListChatApps, is RemoteCommand.FindChat, is RemoteCommand.OpenFound, is RemoteCommand.SendToFound,
             -> return ChatHandler.handle(context, request)
             is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude,
             is RemoteCommand.OpenChat, RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions,

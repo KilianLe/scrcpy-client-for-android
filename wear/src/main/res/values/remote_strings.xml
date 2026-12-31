@@ -234,4 +234,9 @@
     <string name="remote_answer_add">Add one</string>
     <string name="remote_answer_remove">Remove “%1$s”?</string>
     <string name="remote_answers_reset">Back to the first ones</string>
+    <string name="remote_find">Write to…</string>
+    <string name="remote_find_prompt">Who do you want to write to?</string>
+    <string name="remote_find_on_phone">Search in %1$s</string>
+    <string name="remote_find_failed">The search of the app was not found. Unlock the phone, then try again.</string>
+    <string name="remote_find_not_sent">Sending not confirmed: look at the phone before you send it again.</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.scrcpy.remote.companion
 
 import android.graphics.Rect
+import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import com.scrcpy.remote.watch.YouTubeWords
 
@@ -24,6 +25,23 @@ internal fun visit(window: AccessibilityNodeInfo, action: (AccessibilityNodeInfo
         if (!node.isVisibleToUser || !action(node, depth)) continue
         for (index in node.childCount - 1 downTo 0) node.getChild(index)?.let { waiting.addLast(it to depth + 1) }
     }
+}
+
+/** The name of a button may be the one of the icon or of the text inside it. */
+internal fun nameOf(node: AccessibilityNodeInfo): String {
+    textOf(node)?.let { return it }
+    var name = ""
+    visit(node) { inner, _ ->
+        if (name.isEmpty()) name = textOf(inner).orEmpty()
+        name.isEmpty()
+    }
+    return name
+}
+
+/** Takes the place of what [field] has. */
+internal fun write(field: AccessibilityNodeInfo, text: String): Boolean {
+    val argument = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+    return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, argument)
 }
 
 internal fun press(node: AccessibilityNodeInfo): Boolean =

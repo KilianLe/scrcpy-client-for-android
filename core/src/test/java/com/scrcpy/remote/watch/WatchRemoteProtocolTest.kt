@@ -82,6 +82,10 @@ class WatchRemoteProtocolTest {
             RemoteCommand.PressOnPage("0123abcd"),
             RemoteCommand.PagePicture("0123abcd"),
             RemoteCommand.WriteOnPage("Continue, mais plus simplement"),
+            RemoteCommand.ListChatApps,
+            RemoteCommand.FindChat("0123456789abcdef", "L\u00E9a Martin"),
+            RemoteCommand.OpenFound("0123abcd"),
+            RemoteCommand.SendToFound("J'arrive"),
         ) + MediaAction.entries.map { RemoteCommand.Media(it) } + DeezerMood.entries.map(RemoteCommand::OpenMood)
         for (command in commands) {
             val request = RemoteRequest(id, command)
@@ -134,6 +138,9 @@ class WatchRemoteProtocolTest {
         }
         for (ask in listOf("", "CHAT", "CHAT ", "CHAT  two", "CHAT a\tb", "URL x", "x", "CHAT " + "a".repeat(1001))) {
             assertNull("ask <$ask>", decode("1\n$id\nASK_CLAUDE\n$ask"))
+        }
+        for (find in listOf("", "com.whatsapp Tom", "0123456789abcdef", "0123456789abcdef ", "0123456789abcdef  Tom")) {
+            assertNull("find <$find>", decode("1\n$id\nFIND_CHAT\n$find"))
         }
         assertNull("page of Claude", decode("1\n$id\nOPEN_CLAUDE\nSETTINGS"))
         assertNull("argument on debugging", decode("1\n$id\nOPEN_DEBUGGING\nx"))

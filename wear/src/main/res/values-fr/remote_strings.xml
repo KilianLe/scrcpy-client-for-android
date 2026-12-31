@@ -236,4 +236,9 @@
     <string name="remote_answer_add">En ajouter une</string>
     <string name="remote_answer_remove">Retirer « %1$s » ?</string>
     <string name="remote_answers_reset">Remettre celles du départ</string>
+    <string name="remote_find">Écrire à…</string>
+    <string name="remote_find_prompt">À qui voulez-vous écrire ?</string>
+    <string name="remote_find_on_phone">Chercher dans %1$s</string>
+    <string name="remote_find_failed">La recherche de l\'appli n\'a pas été trouvée. Déverrouillez le téléphone, puis réessayez.</string>
+    <string name="remote_find_not_sent">Envoi non confirmé : regardez le téléphone avant de renvoyer.</string>
 </resources>

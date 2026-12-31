@@ -74,15 +74,4 @@ internal object ClaudeScreen {
         }
         return found
     }
-
-    /** The name of a button may be the one of the icon or of the text inside it. */
-    private fun nameOf(node: AccessibilityNodeInfo): String {
-        textOf(node)?.let { return it }
-        var name = ""
-        visit(node) { inner, _ ->
-            if (name.isEmpty()) name = textOf(inner).orEmpty()
-            name.isEmpty()
-        }
-        return name
-    }
 }
