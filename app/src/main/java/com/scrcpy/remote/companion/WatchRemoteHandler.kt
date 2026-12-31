@@ -195,6 +195,11 @@ internal object WatchRemoteHandler {
                 val relay = PhoneRelay(RelayLink.isRunning(context), secret)
                 return RemoteReply(request.requestId, RemoteStatus.RELAY, relay = relay)
             }
+            is RemoteCommand.OpenWay -> return ScreenGate.open(context, request.requestId, command.hotspot)
+            RemoteCommand.CloseWay -> {
+                ScreenGate.close(context)
+                return RemoteReply(request.requestId, RemoteStatus.DONE)
+            }
             is RemoteCommand.Wake -> return wake(context, request, command.shortcut)
             is RemoteCommand.Media -> {
                 if (MediaRemote.startsYouTube(context, command)) return resume(context, request, command)

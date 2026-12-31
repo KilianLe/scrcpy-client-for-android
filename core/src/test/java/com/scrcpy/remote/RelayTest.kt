@@ -73,6 +73,8 @@ class RelayTest {
         assertNotEquals(secret, Relay.newSecret())
         val command = Relay.startCommand("com.example.app", secret)
         assertTrue(command, "pm path com.example.app " in command && "echo $secret |" in command)
+        // The relay needs the name to start the next one after an update.
+        assertTrue(command, "\"\$apk\" com.example.app)" in command)
         for ((app, word) in listOf("com.example;reboot" to secret, "com.example.app" to "x; reboot", "app" to secret)) {
             assertThrows(IllegalArgumentException::class.java) { Relay.startCommand(app, word) }
         }

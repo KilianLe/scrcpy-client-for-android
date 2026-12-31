@@ -19,8 +19,14 @@ import javax.crypto.spec.SecretKeySpec
 object Relay {
     const val PORT = 27184
 
-    /** The only thing asked of it besides the commands of [DirectBridgeProtocol]. */
+    /** What is asked of it besides the commands of [DirectBridgeProtocol]. */
     const val STOP = "STOP"
+
+    /** The phone's hotspot, which Android lets no app turn on by itself. It answers [DONE] or something else. */
+    const val HOTSPOT_ON = "HOTSPOT_ON"
+    const val HOTSPOT_OFF = "HOTSPOT_OFF"
+    const val DONE = "OK"
+    val requests = setOf(STOP, HOTSPOT_ON, HOTSPOT_OFF)
 
     private const val PROCESS = "scrcpy_relay"
     private const val MAIN_CLASS = "com.scrcpy.remote.companion.RelayMain"
@@ -40,7 +46,8 @@ object Relay {
     fun startCommand(packageName: String, secret: String): String {
         require(packagePattern.matches(packageName) && isSecret(secret)) { "Not a relay" }
         return "trap '' HUP; apk=$(pm path $packageName | head -n 1); apk=\${apk#package:}; pkill $PROCESS; " +
-            "(echo $secret | CLASSPATH=\"\$apk\" setsid app_process / --nice-name=$PROCESS $MAIN_CLASS \"\$apk\") " +
+            "(echo $secret | CLASSPATH=\"\$apk\" setsid app_process / --nice-name=$PROCESS $MAIN_CLASS " +
+            "\"\$apk\" $packageName) " +
             ">/dev/null 2>&1 &"
     }
 

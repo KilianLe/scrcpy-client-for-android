@@ -643,12 +643,14 @@ class ScrcpySession private constructor(
             tlsEnabled: Boolean = false,
             authSecret: String? = null,
             certFingerprint: String? = null,
+            /** For a network that is not the one this device uses by default. */
+            newSocket: () -> java.net.Socket = { java.net.Socket() },
         ): ScrcpyByteStreams {
             val sslFactory = if (tlsEnabled) {
                 DirectBridgeTls.createClientSslContext(certFingerprint).socketFactory
             } else null
             fun openConnectedSocket(): java.net.Socket {
-                val raw = java.net.Socket()
+                val raw = newSocket()
                 startup.trackTransport(raw)
                 raw.tcpNoDelay = true
                 raw.soTimeout = socketTimeoutMs

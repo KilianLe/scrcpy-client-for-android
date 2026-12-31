@@ -74,6 +74,15 @@ sealed interface RemoteCommand {
     /** Asks whether the phone's screen can be sent over Bluetooth, see [PhoneRelay]. */
     data object GetRelay : RemoteCommand
 
+    /**
+     * Asks for a way to the phone's screen over a Wi-Fi that both share, see [PhoneWay]. [hotspot]
+     * first turns the phone's own one on, which only its relay can do.
+     */
+    data class OpenWay(val hotspot: Boolean = false) : RemoteCommand
+
+    /** The phone's screen is not looked at any more: that way closes, and the hotspot it had turned on. */
+    data object CloseWay : RemoteCommand
+
     /** Opens the phone's own page to turn wireless debugging on. */
     data object OpenDebugging : RemoteCommand
 
@@ -185,6 +194,19 @@ data class PhoneLink(val host: String, val port: Int?, val wantsSwitch: Boolean 
  */
 data class PhoneRelay(val running: Boolean, val secret: String)
 
+/**
+ * Where the relay can be reached over Wi-Fi, for a short while and by nobody but the watch: it needs
+ * [secret], which is only good for this time, and knows the phone by its [fingerprint]. The phone
+ * has several [hosts] when it is on a Wi-Fi while its own [hotspot] is on.
+ */
+data class PhoneWay(
+    val hosts: List<String>,
+    val port: Int,
+    val secret: String,
+    val fingerprint: String,
+    val hotspot: Boolean = false,
+)
+
 data class RemoteRequest(val requestId: String, val command: RemoteCommand)
 
 enum class RemoteStatus {
@@ -245,6 +267,9 @@ enum class RemoteStatus {
     /** Answer to [RemoteCommand.GetRelay], when the user wants one. */
     RELAY,
 
+    /** Answer to [RemoteCommand.OpenWay], besides [NO_WIFI], and [NOT_FOUND] without a relay. */
+    WAY,
+
     /** Answers to [RemoteCommand.OnVideo]. */
     DONE,
     NO_BUTTON,
@@ -302,6 +327,8 @@ data class RemoteReply(
     val link: PhoneLink? = null,
     /** Only with [RemoteStatus.RELAY]. */
     val relay: PhoneRelay? = null,
+    /** Only with [RemoteStatus.WAY]. */
+    val way: PhoneWay? = null,
     /** Only with [RemoteStatus.TICKETS]. */
     val tickets: List<Ticket> = emptyList(),
     /** Only with [RemoteStatus.CHATS]. */
@@ -362,6 +389,7 @@ object WatchRemoteProtocol {
     const val MAX_SHORTCUTS = 12
 
     private const val VERSION = "1"
+    private const val MAX_HOSTS = 3
     private const val MAX_REQUEST_BYTES = 4096
     private const val MAX_REPLY_BYTES = 64 * 1024
     private const val SEARCH_YOUTUBE = "SEARCH_YOUTUBE"
@@ -390,6 +418,9 @@ object WatchRemoteProtocol {
     private const val GET_SCREEN = "GET_SCREEN"
     private const val GET_LINK = "GET_LINK"
     private const val GET_RELAY = "GET_RELAY"
+    private const val OPEN_WAY = "OPEN_WAY"
+    private const val CLOSE_WAY = "CLOSE_WAY"
+    private const val HOTSPOT = "HOTSPOT"
     private const val OPEN_DEBUGGING = "OPEN_DEBUGGING"
     private const val LIST_TICKETS = "LIST_TICKETS"
     private const val OPEN_CLAUDE = "OPEN_CLAUDE"
@@ -424,6 +455,7 @@ object WatchRemoteProtocol {
     private val pixelsPattern = Regex("[1-9][0-9]{1,4}")
     private val addressPattern = Regex("(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?!$)|$)){4}")
     private val portPattern = Regex("[0-9]{1,5}")
+    private val keyPattern = Regex("[0-9a-f]{64}")
 
     fun isValidShortcutId(id: String): Boolean = shortcutIdPattern.matches(id)
 
@@ -471,6 +503,8 @@ object WatchRemoteProtocol {
             RemoteCommand.GetScreen -> GET_SCREEN to null
             RemoteCommand.GetLink -> GET_LINK to null
             RemoteCommand.GetRelay -> GET_RELAY to null
+            is RemoteCommand.OpenWay -> OPEN_WAY to HOTSPOT.takeIf { command.hotspot }
+            RemoteCommand.CloseWay -> CLOSE_WAY to null
             RemoteCommand.OpenDebugging -> OPEN_DEBUGGING to null
             RemoteCommand.ListTickets -> LIST_TICKETS to null
             is RemoteCommand.OpenClaude -> OPEN_CLAUDE to command.page.name
@@ -522,6 +556,12 @@ object WatchRemoteProtocol {
             GET_SCREEN -> if (argument == null) RemoteCommand.GetScreen else null
             GET_LINK -> if (argument == null) RemoteCommand.GetLink else null
             GET_RELAY -> if (argument == null) RemoteCommand.GetRelay else null
+            OPEN_WAY -> when (argument) {
+                null -> RemoteCommand.OpenWay()
+                HOTSPOT -> RemoteCommand.OpenWay(hotspot = true)
+                else -> null
+            }
+            CLOSE_WAY -> if (argument == null) RemoteCommand.CloseWay else null
             OPEN_DEBUGGING -> if (argument == null) RemoteCommand.OpenDebugging else null
             LIST_TICKETS -> if (argument == null) RemoteCommand.ListTickets else null
             OPEN_CLAUDE -> claudePage(argument)?.let(RemoteCommand::OpenClaude)
@@ -641,6 +681,7 @@ object WatchRemoteProtocol {
             RemoteStatus.PAGE -> reply.page.takeLast(PhonePages.MAX_ROWS).map(PhonePages::format)
             RemoteStatus.SCREEN -> listOfNotNull(reply.screen?.let { "${it.width}\t${it.height}" })
             RemoteStatus.RELAY -> listOfNotNull(reply.relay?.let { "${flag(it.running)}\t${it.secret}" })
+            RemoteStatus.WAY -> listOfNotNull(reply.way?.let(::formatWay))
             RemoteStatus.LINK ->
                 listOfNotNull(reply.link?.let { "${it.host}\t${it.port ?: 0}\t${flag(it.wantsSwitch)}" })
             else -> emptyList()
@@ -705,6 +746,10 @@ object WatchRemoteProtocol {
             RemoteStatus.RELAY -> {
                 val relay = rows.singleOrNull()?.let(::parseRelay) ?: return null
                 RemoteReply(requestId, status, relay = relay)
+            }
+            RemoteStatus.WAY -> {
+                val way = rows.singleOrNull()?.let(::parseWay) ?: return null
+                RemoteReply(requestId, status, way = way)
             }
             RemoteStatus.LINK -> {
                 val link = rows.singleOrNull()?.let(::parseLink) ?: return null
@@ -780,6 +825,18 @@ object WatchRemoteProtocol {
         val fields = row.split('\t')
         if (fields.size != 2 || !Relay.isSecret(fields[1])) return null
         return PhoneRelay(parseFlag(fields[0]) ?: return null, fields[1])
+    }
+
+    private fun formatWay(way: PhoneWay): String =
+        "${way.hosts.take(MAX_HOSTS).joinToString(",")}\t${way.port}\t${way.secret}\t${way.fingerprint}\t${flag(way.hotspot)}"
+
+    private fun parseWay(row: String): PhoneWay? {
+        val fields = row.split('\t')
+        if (fields.size != 5 || !keyPattern.matches(fields[2]) || !keyPattern.matches(fields[3])) return null
+        val hosts = fields[0].split(',')
+        if (hosts.size > MAX_HOSTS || !hosts.all(addressPattern::matches) || !portPattern.matches(fields[1])) return null
+        val port = fields[1].toInt().takeIf { it in 1..65_535 } ?: return null
+        return PhoneWay(hosts, port, fields[2], fields[3], parseFlag(fields[4]) ?: return null)
     }
 
     fun maxPictureLength(kind: ResultKind): Int =

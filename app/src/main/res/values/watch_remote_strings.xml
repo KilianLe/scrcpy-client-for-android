@@ -53,9 +53,9 @@
     <string name="watch_remote_link_on">On</string>
     <string name="watch_remote_link_stop">Turn off</string>
     <string name="watch_remote_relay_title">See the screen without Wi-Fi</string>
-    <string name="watch_remote_relay_text">The picture then goes through the watch\'s Bluetooth, a little less smoothly. Wi-Fi is needed only once after each restart of the phone or update of this app: the watch then starts a relay, a program that has the rights of debugging and obeys this app only. Leave USB debugging on in the developer options, or Android ends the relay together with the Wi-Fi.</string>
+    <string name="watch_remote_relay_text">The picture then goes through the phone\'s hotspot, or through the watch\'s Bluetooth, a little less smoothly. Wi-Fi is needed only once after each restart of the phone: the watch then starts a relay, a program that has the rights of debugging and obeys this app only. It is also what lets the watch turn the hotspot on. Leave USB debugging on in the developer options, or Android ends the relay together with the Wi-Fi.</string>
     <string name="watch_remote_relay_waiting">Waiting: on Wi-Fi, open the phone\'s screen once from the watch.</string>
-    <string name="watch_remote_relay_on">The relay is running: the screen can go over Bluetooth.</string>
+    <string name="watch_remote_relay_on">The relay is running: the screen can go over the hotspot or Bluetooth.</string>
     <string name="ticket_section">Tickets</string>
     <string name="ticket_card_text">Keep the codes of your train tickets on the watch, even without the phone.</string>
     <string name="ticket_open">My tickets</string>

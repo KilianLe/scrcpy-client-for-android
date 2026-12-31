@@ -2,6 +2,7 @@ package com.scrcpy.remote.companion
 
 import android.content.Context
 import android.util.Log
+import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import com.scrcpy.remote.scrcpy.Relay
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -12,6 +13,9 @@ internal object RelayLink {
     private const val TAG = "RelayLink"
     private const val CONNECT_MS = 500
     private const val GREETING_MS = 2_000
+
+    /** The relay itself gives up before that. */
+    private const val HOTSPOT_MS = 10_000
 
     /** Null when the user wants no relay, or when it is not running. */
     fun connect(context: Context): Socket? {
@@ -32,6 +36,20 @@ internal object RelayLink {
     }
 
     fun isRunning(context: Context): Boolean = connect(context)?.use { true } == true
+
+    /** False when the hotspot did not turn on. Turning it off leaves alone the one the user had turned on. */
+    fun turnHotspot(context: Context, on: Boolean): Boolean = try {
+        connect(context)?.use {
+            it.soTimeout = HOTSPOT_MS
+            val request = if (on) Relay.HOTSPOT_ON else Relay.HOTSPOT_OFF
+            it.getOutputStream().write("$request\n".toByteArray(Charsets.UTF_8))
+            it.getOutputStream().flush()
+            DirectBridgeProtocol.readUtf8Line(it.getInputStream()) == Relay.DONE
+        } == true
+    } catch (e: IOException) {
+        Log.w(TAG, "The hotspot did not answer", e)
+        false
+    }
 
     /** Ends the relay, then forgets its secret. */
     fun turnOff(context: Context) {

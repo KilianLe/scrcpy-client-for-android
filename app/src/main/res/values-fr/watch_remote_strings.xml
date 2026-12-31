@@ -53,9 +53,9 @@
     <string name="watch_remote_link_on">Activé</string>
     <string name="watch_remote_link_stop">Désactiver</string>
     <string name="watch_remote_relay_title">Voir l\'écran sans Wi-Fi</string>
-    <string name="watch_remote_relay_text">L\'image passe alors par le Bluetooth de la montre, un peu moins fluide. Il faut du Wi-Fi une seule fois après chaque redémarrage du téléphone ou mise à jour de l\'appli : la montre y lance un relais, un programme qui a les droits du débogage et n\'obéit qu\'à cette appli. Laissez « Débogage USB » activé dans les options pour les développeurs, sinon Android arrête le relais avec le Wi-Fi.</string>
+    <string name="watch_remote_relay_text">L\'image passe alors par le partage de connexion du téléphone, ou par le Bluetooth de la montre, un peu moins fluide. Il faut du Wi-Fi une seule fois après chaque redémarrage du téléphone : la montre y lance un relais, un programme qui a les droits du débogage et n\'obéit qu\'à cette appli. C\'est aussi lui qui permet à la montre d\'allumer le partage de connexion. Laissez « Débogage USB » activé dans les options pour les développeurs, sinon Android arrête le relais avec le Wi-Fi.</string>
     <string name="watch_remote_relay_waiting">En attente : en Wi-Fi, ouvrez une fois l\'écran du téléphone depuis la montre.</string>
-    <string name="watch_remote_relay_on">Le relais fonctionne : l\'écran peut passer par le Bluetooth.</string>
+    <string name="watch_remote_relay_on">Le relais fonctionne : l\'écran peut passer par le partage de connexion ou le Bluetooth.</string>
     <string name="ticket_section">Billets</string>
     <string name="ticket_card_text">Gardez les codes de vos billets de train sur la montre, même sans le téléphone.</string>
     <string name="ticket_open">Mes billets</string>

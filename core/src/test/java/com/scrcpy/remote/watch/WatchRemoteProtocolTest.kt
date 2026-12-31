@@ -48,6 +48,9 @@ class WatchRemoteProtocolTest {
             RemoteCommand.GetScreen,
             RemoteCommand.GetLink,
             RemoteCommand.GetRelay,
+            RemoteCommand.OpenWay(),
+            RemoteCommand.OpenWay(hotspot = true),
+            RemoteCommand.CloseWay,
             RemoteCommand.OnVideo(VideoAction.LIKE),
             RemoteCommand.OnVideo(VideoAction.WATCH_LATER),
             RemoteCommand.OnVideo(VideoAction.WATCH_LATER, "0123456789abcdef"),
@@ -120,6 +123,8 @@ class WatchRemoteProtocolTest {
         assertNull("argument on the screen", decode("1\n$id\nGET_SCREEN\nx"))
         assertNull("argument on the address", decode("1\n$id\nGET_LINK\nx"))
         assertNull("argument on the relay", decode("1\n$id\nGET_RELAY\nx"))
+        assertNull("another way", decode("1\n$id\nOPEN_WAY\nx"))
+        assertNull("argument on the end", decode("1\n$id\nCLOSE_WAY\nx"))
         for (video in listOf("", "DELETE", "LIKE $id", "WATCH_LATER abc_DEF-123", "WATCH_LATER $id $id")) {
             assertNull("video <$video>", decode("1\n$id\nON_VIDEO\n$video"))
         }
@@ -163,7 +168,7 @@ class WatchRemoteProtocolTest {
 
     @Test fun repliesSurviveTheTrip() {
         val withRow = setOf(RemoteStatus.ICON, RemoteStatus.MEDIA, RemoteStatus.SCREEN, RemoteStatus.LINK,
-            RemoteStatus.RELAY, RemoteStatus.CHAT, RemoteStatus.LAST_VIDEO)
+            RemoteStatus.RELAY, RemoteStatus.WAY, RemoteStatus.CHAT, RemoteStatus.LAST_VIDEO)
         for (status in RemoteStatus.entries - withRow) {
             val reply = RemoteReply(id, status)
             assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
@@ -240,6 +245,24 @@ class WatchRemoteProtocolTest {
         }
         for (row in listOf("", "1", "1\t", "2\t$secret", "1\t$secret; reboot", "1\t$id")) {
             assertNull(row, WatchRemoteProtocol.decodeReply("1\n$id\nRELAY\n$row".toByteArray()))
+        }
+    }
+
+    @Test fun theWayOverWifiSurvivesTheTrip() {
+        val key = "0123456789abcdef".repeat(4)
+        val print = "fedcba9876543210".repeat(4)
+        for (way in listOf(
+            PhoneWay(listOf("192.168.43.1", "10.0.0.7"), 40_123, key, print, hotspot = true),
+            PhoneWay(listOf("192.168.1.20"), 1, key, print),
+        )) {
+            val reply = RemoteReply(id, RemoteStatus.WAY, way = way)
+            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+        }
+        val four = List(4) { "10.0.0.$it" }.joinToString(",")
+        for (row in listOf("", "\t1\t$key\t$print\t0", "example.com\t1\t$key\t$print\t0", "10.0.0.1,\t1\t$key\t$print\t0",
+            "10.0.0.1\t0\t$key\t$print\t0", "10.0.0.1\t65536\t$key\t$print\t0", "10.0.0.1\t1\t$id\t$print\t0",
+            "10.0.0.1\t1\t$key\t\t0", "10.0.0.1\t1\t$key\t$print", "$four\t1\t$key\t$print\t0")) {
+            assertNull(row, WatchRemoteProtocol.decodeReply("1\n$id\nWAY\n$row".toByteArray()))
         }
     }
 

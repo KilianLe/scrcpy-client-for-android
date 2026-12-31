@@ -74,6 +74,13 @@
     <string name="remote_done">Done</string>
     <string name="remote_no_button">Button not found in YouTube. Show the video on the phone, then try again.</string>
     <string name="remote_by_bluetooth">Bluetooth</string>
+    <string name="remote_by_hotspot">Hotspot</string>
+    <string name="remote_way_phone">Asking the phone…</string>
+    <string name="remote_way_wifi">Joining the Wi-Fi…</string>
+    <string name="remote_way_hotspot">Turning the phone\'s hotspot on…</string>
+    <string name="remote_way_joining_hotspot">Joining the phone\'s hotspot…</string>
+    <string name="remote_way_bluetooth">Going through Bluetooth…</string>
+    <string name="remote_way_no_wifi">The phone cannot be reached over Wi-Fi</string>
     <string name="remote_youtube_home">YouTube home</string>
     <string name="remote_youtube_screen">YouTube on screen</string>
     <string name="remote_back_to_remote">Back to the remote</string>

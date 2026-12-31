@@ -392,16 +392,21 @@ class WearMainActivity : ComponentActivity() {
             try {
                 val overDebugging = last.wearNodeId == null && !last.directCompanion
                 val relay = if (overDebugging) remoteViewModel.findRelay() else null
-                val phone = if (relay?.running == true) WearDataLayerTransport.findPairedPhone(this@WearMainActivity) else null
-                val found = if (overDebugging) remoteViewModel.findPhone(quickly = phone != null) else null
+                val phone = if (relay != null) WearDataLayerTransport.findPairedPhone(this@WearMainActivity) else null
+                val isRelayed = phone != null && relay?.running == true
+                val mode = viewModel.streamConfig.value.transportMode
+                // Debugging only works over a Wi-Fi that is not the phone's own.
+                val skipsDebugging = isRelayed && (mode == WearTransportMode.BT_ONLY || mode == WearTransportMode.HOTSPOT)
+                val found =
+                    if (overDebugging && !skipsDebugging) remoteViewModel.findPhone(quickly = isRelayed) else null
                 val stopped = found?.status == RemoteStatus.DEBUGGING_OFF || found?.status == RemoteStatus.NO_WIFI
-                if (phone != null && found?.link?.port == null) {
+                if (phone != null && isRelayed && found?.link?.port == null) {
                     launchMirror(
                         host = WearMirrorDefaults.DATA_LAYER_HOST,
                         port = 0,
                         deviceId = last.deviceId,
                         deviceName = last.deviceName,
-                        streamConfig = WearMirrorDefaults.overBluetooth(viewModel.streamConfig.value),
+                        streamConfig = viewModel.streamConfig.value,
                         directCompanion = false,
                         wearNodeId = phone.id,
                         view = view,

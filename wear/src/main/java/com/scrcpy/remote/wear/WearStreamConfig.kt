@@ -56,6 +56,7 @@ enum class WearCropMode(val label: String) {
 enum class WearTransportMode(val label: String) {
     AUTO("Auto (Wi-Fi → BT)"),
     WIFI_ONLY("Wi-Fi only"),
+    HOTSPOT("Phone's hotspot"),
     BT_ONLY("Bluetooth only"),
     ;
 
@@ -97,6 +98,8 @@ data class WearStreamConfig(
     val cbrMode: Boolean = false,
     val adaptiveBitrate: Boolean = false,
     val transportMode: WearTransportMode = WearTransportMode.AUTO,
+    /** Without another Wi-Fi, the phone turns its hotspot on for the time of the picture. */
+    val hotspotByItself: Boolean = false,
 ) {
     val videoCodecOptions: String?
         get() = if (cbrMode || lowBandwidthMode) {
@@ -226,11 +229,19 @@ object WearMirrorDefaults {
         viewOnly = false,
     )
 
-    /** Little enough for Bluetooth, which carries about a tenth of what Wi-Fi does. */
-    fun overBluetooth(config: WearStreamConfig): WearStreamConfig = config.withBluetoothPreset(config.videoCodec).copy(
-        displayMode = WearDisplayMode.NATIVE,
-        transportMode = WearTransportMode.BT_ONLY,
-    )
+    /**
+     * Little enough for Bluetooth, which carries about a tenth of what Wi-Fi does. Leaves alone what
+     * was already made for it, and may have been lowered again since.
+     */
+    fun overBluetooth(config: WearStreamConfig): WearStreamConfig =
+        if (config.transportMode == WearTransportMode.BT_ONLY && config.lowBandwidthMode && config.adaptiveBitrate) {
+            config
+        } else {
+            config.withBluetoothPreset(config.videoCodec).copy(
+                displayMode = WearDisplayMode.NATIVE,
+                transportMode = WearTransportMode.BT_ONLY,
+            )
+        }
 
     fun toMirrorSettings(config: WearStreamConfig = WearStreamConfig()): MirrorSettings = MirrorSettings(
         maxSize = config.maxSize,
@@ -293,6 +304,7 @@ private data class WearStreamConfigDto(
     val cbrMode: Boolean = false,
     val adaptiveBitrate: Boolean = false,
     val transportMode: String = WearTransportMode.AUTO.name,
+    val hotspotByItself: Boolean = false,
 )
 
 private val streamConfigJson = Json {
@@ -326,6 +338,7 @@ fun WearStreamConfig.toJson(): String = streamConfigJson.encodeToString(
         cbrMode = cbrMode,
         adaptiveBitrate = adaptiveBitrate,
         transportMode = transportMode.name,
+        hotspotByItself = hotspotByItself,
     ),
 )
 
@@ -359,5 +372,6 @@ fun parseWearStreamConfig(json: String): WearStreamConfig? = runCatching {
         adaptiveBitrate = dto.adaptiveBitrate,
         transportMode = WearTransportMode.entries.firstOrNull { it.name == dto.transportMode }
             ?: WearTransportMode.AUTO,
+        hotspotByItself = dto.hotspotByItself,
     )
 }.getOrNull()

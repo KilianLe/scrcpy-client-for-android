@@ -99,11 +99,15 @@ class WearMirrorActivity : ComponentActivity() {
         val savedConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
             ?.let(::parseWearStreamConfig)
             ?: WearStreamConfig()
-        val streamConfig = when (view) {
-            MirrorView.PHONE -> savedConfig
-            MirrorView.CLAUDE -> WearMirrorDefaults.forReading(savedConfig)
-            MirrorView.SUGGESTIONS, MirrorView.VIDEO -> WearMirrorDefaults.framed(savedConfig)
+        fun forView(config: WearStreamConfig) = when (view) {
+            MirrorView.PHONE -> config
+            MirrorView.CLAUDE -> WearMirrorDefaults.forReading(config)
+            MirrorView.SUGGESTIONS, MirrorView.VIDEO -> WearMirrorDefaults.framed(config)
         }
+        val bluetoothConfig = forView(WearMirrorDefaults.overBluetooth(savedConfig))
+        val mode = savedConfig.transportMode
+        val onlyBluetooth = wearNodeId != null && mode == WearTransportMode.BT_ONLY
+        val streamConfig = if (onlyBluetooth) bluetoothConfig else forView(savedConfig)
         val reading = view == MirrorView.CLAUDE
 
         if (host == null && wearNodeId == null) {
@@ -112,24 +116,23 @@ class WearMirrorActivity : ComponentActivity() {
         }
 
         val settings = WearMirrorDefaults.toMirrorSettings(streamConfig)
-        val options = WearMirrorDefaults.toScrcpyOptions(streamConfig, phoneWidth, phoneHeight)
-            .let { if (crop == null) it else it.copy(crop = crop) }
-        val wmSize = streamConfig.displayMode.physicalResize
-        var transportLabel by mutableStateOf(
-            when {
-                wearNodeId != null -> "Data Layer"
-                directCompanion -> "LAN"
-                else -> "ADB"
-            },
+        fun planFor(config: WearStreamConfig) = StreamPlan(
+            WearMirrorDefaults.toScrcpyOptions(config, phoneWidth, phoneHeight)
+                .let { if (crop == null) it else it.copy(crop = crop) },
+            config.displayMode.physicalResize,
         )
+        val wmSize = streamConfig.displayMode.physicalResize
+        /** Null until the phone has answered, and for the ways that do not change. */
+        var route by mutableStateOf<ScreenRoute?>(null)
         val customTransport = wearNodeId?.let { node ->
             WearDataLayerTransport.createHybridTransport(
                 applicationContext,
                 node,
-                options,
-                wmSize = wmSize,
-                transportMode = streamConfig.transportMode,
-                onTransportSelected = { label -> runOnUiThread { transportLabel = label } },
+                wifi = planFor(streamConfig),
+                bluetooth = planFor(bluetoothConfig),
+                transportMode = mode,
+                hotspotByItself = savedConfig.hotspotByItself,
+                onRoute = { chosen -> runOnUiThread { route = chosen } },
             )
         }
         viewModel.connect(
@@ -196,7 +199,27 @@ class WearMirrorActivity : ComponentActivity() {
                     }
                 }
 
-                val adaptive = streamConfig.adaptiveBitrate
+                val currentConfig = if (route == ScreenRoute.BLUETOOTH) bluetoothConfig else streamConfig
+                val adaptive = currentConfig.adaptiveBitrate
+                val transportLabel = when (route) {
+                    ScreenRoute.WIFI -> "Wi-Fi"
+                    ScreenRoute.HOTSPOT -> stringResource(R.string.remote_by_hotspot)
+                    ScreenRoute.BLUETOOTH -> stringResource(R.string.remote_by_bluetooth)
+                    null -> if (directCompanion) "LAN" else "Wi-Fi"
+                }
+
+                // Wireless debugging does not live through a change of Wi-Fi, but the relay does.
+                var wasConnected by remember { mutableStateOf(false) }
+                LaunchedEffect(state) {
+                    if (state is MirrorUiState.Connected) {
+                        wasConnected = true
+                        return@LaunchedEffect
+                    }
+                    val isLost = state is MirrorUiState.Failed || (wasConnected && state is MirrorUiState.Connecting)
+                    // With a secret to give, the relay only runs since this connection was made.
+                    val hasRelay = relaySecret == null || wasConnected
+                    if (isLost && hasRelay && relayNodeId != null) relaunchThroughRelay(savedConfig, relayNodeId)
+                }
                 LaunchedEffect(showControls, adaptive) {
                     viewModel.setStatsWatched(showControls || adaptive)
                 }
@@ -205,7 +228,7 @@ class WearMirrorActivity : ComponentActivity() {
                 }
                 if (adaptive) {
                     // Bluetooth / low-bandwidth tuning: step quality down while latency stays high.
-                    LaunchedEffect(Unit) {
+                    LaunchedEffect(currentConfig) {
                         var highSince = 0L
                         viewModel.videoLatency.collect { latency ->
                             if (!latency.hasSamples || latency.p95Millis <= ADAPT_LATENCY_MS) {
@@ -214,8 +237,8 @@ class WearMirrorActivity : ComponentActivity() {
                             }
                             val now = android.os.SystemClock.elapsedRealtime()
                             if (highSince == 0L) highSince = now
-                            if (now - highSince >= ADAPT_SUSTAIN_MS && streamConfig.bitRateKbps > ADAPT_MIN_KBPS) {
-                                relaunchWithLowerQuality(streamConfig, host, port, deviceId, wearNodeId, directCompanion)
+                            if (now - highSince >= ADAPT_SUSTAIN_MS && currentConfig.bitRateKbps > ADAPT_MIN_KBPS) {
+                                relaunchWithLowerQuality(currentConfig, host, port, deviceId, wearNodeId, directCompanion)
                             }
                         }
                     }
@@ -360,9 +383,12 @@ class WearMirrorActivity : ComponentActivity() {
                                     overflow = if (showDetails) TextOverflow.Clip else TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(10.dp))
-                                if (relayNodeId != null) {
+                                val phone = relayNodeId ?: wearNodeId
+                                if (phone != null && !onlyBluetooth) {
                                     CompactChip(
-                                        onClick = { relaunchOverBluetooth(savedConfig, relayNodeId) },
+                                        onClick = {
+                                            relaunchThroughRelay(savedConfig.copy(transportMode = WearTransportMode.BT_ONLY), phone)
+                                        },
                                         label = { Text(stringResource(R.string.remote_by_bluetooth)) },
                                     )
                                     Spacer(Modifier.height(6.dp))
@@ -448,6 +474,11 @@ class WearMirrorActivity : ComponentActivity() {
                                         finish()
                                     },
                                     onResume = { showControls = false },
+                                    onHotspot = if (route != ScreenRoute.BLUETOOTH || wearNodeId == null) null else ({
+                                        relaunchThroughRelay(
+                                            savedConfig.copy(transportMode = WearTransportMode.HOTSPOT), wearNodeId,
+                                        )
+                                    }),
                                 )
                             }
                         }
@@ -528,7 +559,7 @@ class WearMirrorActivity : ComponentActivity() {
     }
 
     /** The two can be on different networks, or on one that keeps its devices apart. */
-    private fun relaunchOverBluetooth(config: WearStreamConfig, nodeId: String) {
+    private fun relaunchThroughRelay(config: WearStreamConfig, nodeId: String) {
         if (adaptedIntent != null) return
         adaptedIntent = createIntent(
             context = this,
@@ -536,7 +567,7 @@ class WearMirrorActivity : ComponentActivity() {
             port = 0,
             deviceId = intent.getStringExtra(EXTRA_DEVICE_ID),
             deviceName = intent.getStringExtra(EXTRA_DEVICE_NAME).orEmpty(),
-            streamConfig = WearMirrorDefaults.overBluetooth(config),
+            streamConfig = config,
             wearNodeId = nodeId,
             view = MirrorView.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_VIEW) } ?: MirrorView.PHONE,
             crop = intent.getStringExtra(EXTRA_CROP),
@@ -566,7 +597,12 @@ class WearMirrorActivity : ComponentActivity() {
             viewModel.disconnect()
         }
         super.onDestroy()
-        adaptedIntent?.let { startActivity(it) }
+        val next = adaptedIntent
+        if (next != null) {
+            startActivity(next)
+        } else if (isFinishing && intent.hasExtra(EXTRA_WEAR_NODE_ID)) {
+            WearDataLayerTransport.closeWay(this)
+        }
     }
 
     companion object {
@@ -680,6 +716,8 @@ private fun WearControlOverlay(
     onToggleCursor: () -> Unit,
     onDisconnect: () -> Unit,
     onResume: () -> Unit,
+    /** Goes from Bluetooth to the phone's hotspot; null when there is nothing to gain. */
+    onHotspot: (() -> Unit)?,
 ) {
     val frames by viewModel.videoFrames.collectAsState()
     val latency by viewModel.videoLatency.collectAsState()
@@ -748,6 +786,7 @@ private fun WearControlOverlay(
             ) {
                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.disconnect_action), modifier = Modifier.size(18.dp))
             }
+            if (onHotspot != null) OverlayIconButton(WearIcons.Wifi, stringResource(R.string.remote_by_hotspot), onHotspot)
             CompactChip(
                 onClick = onResume,
                 label = { Text(stringResource(R.string.resume_action)) },

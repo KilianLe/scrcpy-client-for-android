@@ -36,7 +36,8 @@ class ScrcpyTcpBridge(
     private val authPin: String? = null,
     /** Set for a [Relay]: only this phone can then connect, and only its app is answered. */
     private val relaySecret: String? = null,
-    private val onStopAsked: () -> Unit = {},
+    /** Answers one of [Relay.requests]. */
+    private val onRelayRequest: (String) -> String = { "" },
 ) {
     @Volatile var certFingerprint: String? = null
         private set
@@ -189,9 +190,8 @@ class ScrcpyTcpBridge(
                 output.flush()
             }
             val line = readLine(input)
-            if (relaySecret != null && line == Relay.STOP) {
-                runCatching { tcp.close() }
-                onStopAsked()
+            if (relaySecret != null && line in Relay.requests) {
+                tcp.use { output.write("${onRelayRequest(line)}\n".toByteArray(Charsets.UTF_8)) }
                 return
             }
             when (val cmd = DirectBridgeProtocol.parseLine(line)) {

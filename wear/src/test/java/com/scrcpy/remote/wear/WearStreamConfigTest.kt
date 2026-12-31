@@ -36,6 +36,18 @@ class WearStreamConfigTest {
         assertEquals(VideoCodec.H264, config.videoCodec)
     }
 
+    @Test fun aLoweredPictureStaysLoweredOverBluetooth() {
+        val first = WearMirrorDefaults.overBluetooth(WearStreamConfig(hotspotByItself = true))
+        assertEquals(WearTransportMode.BT_ONLY, first.transportMode)
+        assertTrue(first.bitRateKbps < WearStreamConfig.DEFAULT_BITRATE_KBPS)
+        val lowered = first.copy(bitRateKbps = 300)
+        assertEquals(lowered, WearMirrorDefaults.overBluetooth(lowered))
+        // Chosen in the settings, Bluetooth still needs a smaller picture.
+        val chosen = WearStreamConfig(transportMode = WearTransportMode.BT_ONLY)
+        assertEquals(first.bitRateKbps, WearMirrorDefaults.overBluetooth(chosen).bitRateKbps)
+        assertEquals(first, parseWearStreamConfig(first.toJson()))
+    }
+
     @Test fun subOneMegabitBitrateIsAllowedAndFormatted() {
         val low = WearStreamConfig(bitRateKbps = 500)
         val settings = WearMirrorDefaults.toMirrorSettings(low)

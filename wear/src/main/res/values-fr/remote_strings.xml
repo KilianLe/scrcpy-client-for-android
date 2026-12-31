@@ -74,6 +74,13 @@
     <string name="remote_done">C\'est fait</string>
     <string name="remote_no_button">Bouton introuvable dans YouTube. Affichez la vidéo sur le téléphone, puis réessayez.</string>
     <string name="remote_by_bluetooth">Bluetooth</string>
+    <string name="remote_by_hotspot">Partage de connexion</string>
+    <string name="remote_way_phone">Le téléphone répond…</string>
+    <string name="remote_way_wifi">Connexion au Wi-Fi…</string>
+    <string name="remote_way_hotspot">Allumage du partage de connexion…</string>
+    <string name="remote_way_joining_hotspot">La montre rejoint le partage de connexion…</string>
+    <string name="remote_way_bluetooth">Passage par le Bluetooth…</string>
+    <string name="remote_way_no_wifi">Téléphone injoignable par le Wi-Fi</string>
     <string name="remote_youtube_home">Accueil YouTube</string>
     <string name="remote_youtube_screen">Écran YouTube</string>
     <string name="remote_back_to_remote">Retour à la télécommande</string>

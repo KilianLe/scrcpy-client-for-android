@@ -108,7 +108,7 @@ internal object DebugLink {
     }
 
     /** Not the address of the active network, which may be a VPN. */
-    private fun wifiAddress(context: Context): String? {
+    fun wifiAddress(context: Context): String? {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
         // Its replacement only answers later, through a callback.
         @Suppress("DEPRECATION")
