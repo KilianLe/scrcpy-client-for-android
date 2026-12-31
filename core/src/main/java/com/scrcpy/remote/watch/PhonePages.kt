@@ -16,12 +16,15 @@ enum class PageRowKind {
 
     /** The same, once ticked. */
     CHOSEN,
+
+    /** The button that plays or stops a voice message. */
+    VOICE,
     ;
 
     val isChoice: Boolean get() = this == CHOICE || this == CHOSEN
 
     /** Whether it does something when it is pressed. */
-    val reacts: Boolean get() = this == BUTTON || isChoice
+    val reacts: Boolean get() = this == BUTTON || this == VOICE || isChoice
 }
 
 /** Where a row is in the list that fills most of a page, as a conversation does. */
@@ -162,6 +165,22 @@ object PhonePages {
         return under.ifEmpty { choices }.take(MAX_LATEST)
     }
 
+    /** What a row of a list says: its name first, then the rest. Never empty. */
+    fun partsOf(text: String): List<String> = text.split(" \u00B7 ", "\n").filter { it.isNotBlank() }.ifEmpty { listOf(text) }
+
+    private const val MAX_ANSWER = 60
+    private val yes = Regex(
+        "(oui|yes|ok|autoriser|allow|accepter|accept|approuver|approve|confirmer|confirm|continuer|continue|" +
+            "envoyer|send|valider|submit)\\b.*",
+        RegexOption.IGNORE_CASE,
+    )
+    private val no = Regex("(non|no|refuser|deny|reject|rejeter|decline|annuler|cancel|ignorer|skip)\\b.*", RegexOption.IGNORE_CASE)
+
+    fun isYes(text: String): Boolean = text.length <= MAX_ANSWER && yes.matches(text.trim())
+
+    /** Whether a button answers what the app asks, and is not one of its own. */
+    fun isAnswer(text: String): Boolean = isYes(text) || (text.length <= MAX_ANSWER && no.matches(text.trim()))
+
     /** Whether the page is a conversation, with its field under the messages or with a long one. */
     fun isConversation(rows: List<PageRow>): Boolean {
         val last = rows.indexOfLast { it.place != RowPlace.OUTSIDE }
@@ -202,6 +221,23 @@ object MessageRows {
     private val vote = Regex("\\b(vot(e|es|er|ez)|sondage|poll)\\b", RegexOption.IGNORE_CASE)
     private const val MAX_VOTE = 40
 
+    /** The buttons Messenger may have beside what the user sent. */
+    private val beside = Regex(
+        "transf[e\u00E9]r|forward|partag|share|profil|r[e\u00E9]action|enregistr|save|options|more|d[e\u00E9]fil|scroll",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private const val PLAY = "lire|lecture|[e\u00E9]couter|play|pause|mettre en pause|arr[e\u00EA]ter|stop"
+    private const val VOICE = "message vocal|message audio|clip audio|clip vocal|voice message|voice clip|audio message|audio clip"
+    private val voice = Regex("\\W*(($PLAY)|($PLAY)\\b.{0,40}(vocal|audio|voice).*|($VOICE)\\b.*)\\W*", RegexOption.IGNORE_CASE)
+    private const val MAX_VOICE = 90
+
+    /** Whether a button plays a voice message, as "Lire le message vocal". */
+    fun isVoice(name: String): Boolean = name.length <= MAX_VOICE && voice.matches(name)
+
+    /** Whether it can be stopped now. */
+    fun isPlaying(name: String): Boolean = Regex("pause|arr[e\u00EA]ter|stop", RegexOption.IGNORE_CASE).containsMatchIn(name)
+
     /** "3 messages non lus", over the first of them. */
     private val unreadTitle = Regex(
         "\\W*\\d*\\s*(nouveaux? messages?|messages? non lus?|unread messages?|new messages?)\\W*", RegexOption.IGNORE_CASE,
@@ -228,10 +264,19 @@ object MessageRows {
                     isRepeated = true
                     null
                 }
+                row.kind == PageRowKind.BUTTON && isVoice(row.text) -> {
+                    isRepeated = false
+                    row.copy(kind = PageRowKind.VOICE)
+                }
                 row.kind == PageRowKind.BUTTON && !row.isHeld && !(isSigned && isMine(row.text)) -> {
                     // The picture of who wrote what follows: the message shown again is over.
                     isRepeated = false
-                    row.takeIf { it.text.length <= MAX_VOTE && vote.containsMatchIn(it.text) }
+                    when {
+                        row.text.length <= MAX_VOTE && vote.containsMatchIn(row.text) -> row
+                        // What the user wrote may be a button, that says nothing of who wrote it.
+                        isSigned && row.place == RowPlace.END && !row.isSmall && !isBeside(row.text) -> row.copy(kind = PageRowKind.TEXT)
+                        else -> null
+                    }
                 }
                 isRepeated -> {
                     isRepeated = false
@@ -243,6 +288,8 @@ object MessageRows {
             }
         }
     }
+
+    private fun isBeside(name: String) = name.length <= MAX_VOTE && beside.containsMatchIn(name)
 
     private fun firstName(name: String) = name.trim().substringBefore(' ').lowercase(Locale.ROOT)
 
@@ -374,6 +421,8 @@ data class Talk(
         old.text == new.text -> true
         old.kind == PageRowKind.PICTURE && new.kind == PageRowKind.PICTURE ->
             PictureNote.of(new.text)?.let { PictureNote.of(old.text)?.isSame(it) } == true
+        // Its button changes as it plays.
+        old.kind == PageRowKind.VOICE && new.kind == PageRowKind.VOICE -> true
         // The votes are counted again each time.
         old.kind.isChoice && new.kind.isChoice -> withoutNumbers(old.text) == withoutNumbers(new.text)
         MessageRows.isUnreadTitle(old.text) -> MessageRows.isUnreadTitle(new.text)

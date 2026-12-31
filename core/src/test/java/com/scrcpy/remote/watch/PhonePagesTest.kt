@@ -53,11 +53,43 @@ class PhonePagesTest {
     }
 
     @Test fun theUsersOwnMessagesStayWhateverTheyAreDrawnAs() {
-        val shown = listOf(button("Vous, J'arrive"), text("Vous, ok", small = true), button("J'aime"))
+        val shown = listOf(button("Vous, J'arrive"), text("Vous, ok", small = true), button("J'aime"), ownButton("Transf\u00E9rer"))
         val kept = MessageRows.of(shown, setOf("L\u00E9a")).filterNotNull()
         assertEquals(listOf("J'arrive", "ok"), kept.map { it.text })
         assertEquals(listOf(RowPlace.END, RowPlace.END), kept.map { it.place })
         assertEquals(listOf(PageRowKind.TEXT, PageRowKind.TEXT), kept.map { it.kind })
+    }
+
+    private fun ownButton(text: String) = ShownRow(PageRowKind.BUTTON, text, RowPlace.END)
+
+    @Test fun aMessageMayBeAButtonThatSaysNothingOfWhoWroteIt() {
+        val kept = MessageRows.of(listOf(ownButton("On arrive"), ownButton("Partager")), setOf("L\u00E9a")).filterNotNull()
+        assertEquals(listOf(PageRowKind.TEXT to "On arrive"), kept.map { it.kind to it.text })
+    }
+
+    @Test fun answersAreToldFromTheButtonsOfTheApp() {
+        assertTrue(PhonePages.isYes("Autoriser une fois"))
+        assertTrue(PhonePages.isAnswer("Non, dire \u00E0 Claude quoi faire"))
+        assertFalse(PhonePages.isYes("Refuser"))
+        for (name in listOf("Joindre un fichier", "Notes", "Okapi", "Lu 3 fichiers")) assertFalse(name, PhonePages.isAnswer(name))
+        assertEquals(listOf("Site", "main", "2 min"), PhonePages.partsOf("Site \u00B7 main \u00B7 2 min"))
+        assertEquals(listOf(""), PhonePages.partsOf(""))
+    }
+
+    @Test fun voiceMessagesAreKeptWithTheirButton() {
+        for (name in listOf("Lire", "Lire le message vocal", "Message vocal, 12 secondes", "Play voice message", "Pause")) {
+            assertTrue(name, MessageRows.isVoice(name))
+        }
+        for (name in listOf("Lire la suite", "Playlist", "Tu as \u00E9cout\u00E9 mon message vocal ?")) {
+            assertFalse(name, MessageRows.isVoice(name))
+        }
+        val kept = MessageRows.of(listOf(button("Lire le message vocal"), button("Plus"))).filterNotNull()
+        assertEquals(listOf(PageRowKind.VOICE), kept.map { it.kind })
+        val talk = Talk().plus(PhonePages.rowsOf(kept + text("a") + text("b")))
+        val playing = kept[0].copy(text = "Mettre en pause le message vocal")
+        assertEquals(talk.turn, talk.plus(PhonePages.rowsOf(listOf(playing, text("a"), text("b")))).turn)
+        assertTrue(MessageRows.isPlaying(playing.text))
+        assertFalse(MessageRows.isPlaying("Lire le message vocal"))
     }
 
     @Test fun otherAppsAreReadToo() {

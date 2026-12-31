@@ -99,13 +99,14 @@ internal object MediaRemote {
     }
 
     /** YouTube starts by itself the video it was given: pressing its button would stop it. */
-    suspend fun awaitYouTube(context: Context) {
-        val shortcut = youTubeShortcut(context) ?: return
-        val end = SystemClock.elapsedRealtime() + START_MS
+    suspend fun awaitYouTube(context: Context, forMs: Long = START_MS): Boolean {
+        val shortcut = youTubeShortcut(context) ?: return false
+        val end = SystemClock.elapsedRealtime() + forMs
         while (SystemClock.elapsedRealtime() < end) {
             delay(START_POLL_MS)
-            if (isPlaying(context, shortcut) || YouTubeScreen.ad() != AdState.NONE) return
+            if (isPlaying(context, shortcut) || YouTubeScreen.ad() != AdState.NONE) return true
         }
+        return false
     }
 
     /** Opens the page of the video in YouTube, which may show it in a corner of another page. */
@@ -132,20 +133,24 @@ internal object MediaRemote {
     fun isPlaying(context: Context, shortcut: String): Boolean =
         hasAccess(context) && isPlaying(findController(context, shortcut)?.playbackState)
 
-    /** To start a video again, YouTube has to be on the screen, and the screen on. */
-    fun needsScreen(context: Context, command: RemoteCommand.Media): Boolean {
+    /** Whether [command] is to go on with YouTube's video, and not to pause it. */
+    fun startsYouTube(context: Context, command: RemoteCommand.Media): Boolean {
         if (command.action != MediaAction.PLAY_PAUSE || !hasAccess(context)) return false
         val controller = findController(context, command.shortcut)
         val youTube = controller?.packageName == StoredShortcuts.YOUTUBE_PACKAGE ||
             (controller == null && command.shortcut != null && command.shortcut == youTubeShortcut(context))
-        if (!youTube || isPlaying(controller?.playbackState)) return false
-        val awake = context.getSystemService(PowerManager::class.java)?.isInteractive != false
-        return !awake || !YouTubeScreen.isInFront
+        return youTube && !isPlaying(controller?.playbackState)
     }
 
-    /** Gives up quietly: YouTube may have no video left to go on with. */
-    suspend fun startYouTube(context: Context) {
-        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return
+    /** To start a video again, YouTube has to be on the screen with that video, and the screen on. */
+    fun needsScreen(context: Context): Boolean {
+        val awake = context.getSystemService(PowerManager::class.java)?.isInteractive != false
+        return !awake || !YouTubeScreen.isInFront || !hasYouTubeVideo(context)
+    }
+
+    /** False when YouTube has no video left to go on with, whatever it says. */
+    suspend fun startYouTube(context: Context): Boolean {
+        val manager = context.getSystemService(MediaSessionManager::class.java) ?: return false
         val listener = ComponentName(context, RemoteMediaAccessService::class.java)
         fun session() = manager.getActiveSessions(listener).firstOrNull { it.packageName == StoredShortcuts.YOUTUBE_PACKAGE }
         fun started() = isPlaying(session()?.playbackState) || YouTubeScreen.ad() != AdState.NONE
@@ -153,12 +158,13 @@ internal object MediaRemote {
         var pressed = false
         while (SystemClock.elapsedRealtime() < end) {
             delay(START_POLL_MS)
-            if (started()) return
+            if (started()) return true
             session()?.transportControls?.play()
             delay(START_POLL_MS)
             // The button does both: it is pressed once, and only when nothing else worked.
             if (!started() && !pressed) pressed = YouTubeScreen.pressPlay()
         }
+        return started()
     }
 
     private fun shortcutOf(command: RemoteCommand): String? = when (command) {

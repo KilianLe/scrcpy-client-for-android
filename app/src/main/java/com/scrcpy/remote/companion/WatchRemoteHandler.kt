@@ -15,6 +15,8 @@ import android.view.Display
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
+import com.scrcpy.remote.watch.AdState
+import com.scrcpy.remote.watch.CatalogueAnswers
 import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.PhoneRelay
@@ -154,6 +156,9 @@ internal object WatchRemoteHandler {
     /** For YouTube to show the page it was asked for instead of the one before. */
     private const val PAGE_MS = 800L
 
+    /** For a video that is on the screen already. */
+    private const val QUICK_START_MS = 2_000L
+
     /** With the time to open YouTube, less than the watch waits for an answer. */
     private const val PLAY_TIMEOUT_MS = 10_000L
 
@@ -192,7 +197,7 @@ internal object WatchRemoteHandler {
             }
             is RemoteCommand.Wake -> return wake(context, request, command.shortcut)
             is RemoteCommand.Media -> {
-                if (MediaRemote.needsScreen(context, command)) return resume(context, request, command)
+                if (MediaRemote.startsYouTube(context, command)) return resume(context, request, command)
                 return MediaRemote.handle(context, request.requestId, command)
             }
             is RemoteCommand.GetMedia, is RemoteCommand.MediaVolume, is RemoteCommand.SeekTo,
@@ -285,12 +290,21 @@ internal object WatchRemoteHandler {
     /** YouTube only plays on a screen that is on: it is shown as it was left, then started. */
     private suspend fun resume(context: Context, request: RemoteRequest, command: RemoteCommand.Media): RemoteReply {
         val shortcut = MediaRemote.youTubeShortcut(context) ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
-        val left = if (MediaRemote.hasYouTubeVideo(context)) null else LastVideo.load(context)
-        if (left != null) return openAgain(context, request, left, shortcut)
-        val opened = open(context, request.copy(command = RemoteCommand.OpenShortcut(shortcut)))
-        if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
-        MediaRemote.startYouTube(context)
-        return MediaRemote.handle(context, request.requestId, RemoteCommand.GetMedia(command.shortcut))
+        val now = RemoteCommand.GetMedia(command.shortcut)
+        if (!MediaRemote.needsScreen(context)) {
+            val reply = MediaRemote.handle(context, request.requestId, command)
+            if (MediaRemote.awaitYouTube(context, QUICK_START_MS)) return MediaRemote.handle(context, request.requestId, now)
+            if (reply.status == RemoteStatus.NO_MEDIA_ACCESS) return reply
+        }
+        val left = LastVideo.load(context)
+        if (left == null || MediaRemote.hasYouTubeVideo(context)) {
+            val opened = open(context, request.copy(command = RemoteCommand.OpenShortcut(shortcut)))
+            if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
+            if (MediaRemote.startYouTube(context)) return MediaRemote.handle(context, request.requestId, now)
+        }
+        // YouTube may still name a video that it has closed.
+        if (left == null) return MediaRemote.handle(context, request.requestId, now)
+        return openAgain(context, request, left, shortcut)
     }
 
     /** YouTube has closed the video, and never told its address: its title finds it again. */
@@ -300,14 +314,28 @@ internal object WatchRemoteHandler {
         val id = store.youTubeKey?.let { key -> withTimeoutOrNull(FIND_TIMEOUT_MS) { SearchCatalogue.videoCalled(video, key, store) } }
         if (id == null) {
             val query = WatchRemoteProtocol.cleanQuery(left.title) ?: return RemoteReply(request.requestId, RemoteStatus.NOT_FOUND)
-            return RemoteReply(request.requestId, open(context, request.copy(command = RemoteCommand.OpenYouTubeSearch(query))))
+            val opened = open(context, request.copy(command = RemoteCommand.OpenYouTubeSearch(query)))
+            if (opened != RemoteStatus.OPENED || !playFound(left)) return RemoteReply(request.requestId, opened)
+            val isOn = MediaRemote.awaitYouTube(context) && YouTubeScreen.ad() == AdState.NONE
+            val start = left.positionMs.takeIf { isOn && it > 0 }
+            val then = start?.let { RemoteCommand.SeekTo(it, shortcut) } ?: RemoteCommand.GetMedia(shortcut)
+            return MediaRemote.handle(context, request.requestId, then)
         }
         SearchCatalogue.lastVideoId = id
         LastVideo.startAt(id, left.positionMs)
         val opened = open(context, request.copy(command = RemoteCommand.OpenResult(ResultKind.VIDEO, id)))
         if (opened != RemoteStatus.OPENED) return RemoteReply(request.requestId, opened)
-        MediaRemote.awaitYouTube(context)
+        // A phone that was asleep may show the video without starting it.
+        if (!MediaRemote.awaitYouTube(context)) MediaRemote.startYouTube(context)
         return MediaRemote.handle(context, request.requestId, RemoteCommand.GetMedia(shortcut))
+    }
+
+    /** Chooses the video in the search that YouTube shows, as a finger would. */
+    private suspend fun playFound(left: MediaState): Boolean {
+        if (!YouTubeScreen.isReadable) return false
+        delay(PAGE_MS)
+        val video = YouTubeScreen.suggestions(more = false).firstOrNull { CatalogueAnswers.isCalled(it.title, left.title) }
+        return video != null && YouTubeScreen.play(video.id)
     }
 
     private suspend fun playSuggestion(context: Context, request: RemoteRequest, id: String): RemoteStatus {

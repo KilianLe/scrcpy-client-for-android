@@ -137,6 +137,12 @@ object CatalogueAnswers {
     fun playing(videos: List<VideoDetails>, title: String, durationMs: Long): VideoDetails? =
         videos.firstOrNull { simplify(it.title) == simplify(title) && abs(it.durationMs - durationMs) <= 2_000 }
 
+    /** Whether [name] is this [title], which either side may have cut. */
+    fun isCalled(name: String, title: String): Boolean {
+        val (short, long) = listOf(simplify(name), simplify(title)).sortedBy { it.length }
+        return short.isNotEmpty() && (short == long || (short.length >= MIN_CUT_TITLE && long.startsWith(short)))
+    }
+
     /** The id of the one with this [title], which either side may have cut. */
     fun called(found: List<FoundResult>, title: String): String? {
         val wanted = simplify(title).ifEmpty { return null }

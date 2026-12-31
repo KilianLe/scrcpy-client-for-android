@@ -23,8 +23,8 @@ object ScreenMessages {
 
     private val me = setOf("vous", "you")
 
-    /** The rows that are messages, each with the number of the line it was found to be. */
-    private class Match(val rows: List<PageRow>, val lines: List<Int?>, val weight: Int)
+    /** The rows that are messages, at these [places] of the page, each with the number of the line it was found to be. */
+    private class Match(val rows: List<PageRow>, val lines: List<Int?>, val weight: Int, val places: List<Int>)
 
     /** Which of [chats] the page shows, or null in doubt. */
     fun chatOf(rows: List<PageRow>, chats: List<Chat>): Chat? {
@@ -75,6 +75,21 @@ object ScreenMessages {
         return new
     }
 
+    /**
+     * What the user wrote that the page does not show, for an app that says it in a way not known here:
+     * by the place in [rows] of what each comes after.
+     */
+    fun unseen(rows: List<PageRow>, lines: List<ChatLine>): Map<Int, List<ChatLine>> {
+        val match = match(rows, lines)
+        val missing = lines.indices.filter { lines[it].sender.isEmpty() && lines[it].text.isNotEmpty() && it !in match.lines }
+        return missing.mapNotNull { number ->
+            val before = match.lines.indexOfLast { it != null && it < number }
+            if (before < 0) return@mapNotNull null
+            val isLast = match.lines.none { it != null && it > number }
+            (if (isLast) rows.lastIndex else match.places[before]) to lines[number]
+        }.groupBy({ it.first }, { it.second })
+    }
+
     /** [known] with the real time of the lines that were only [seen] on the screen, once a notification tells it. */
     fun settled(known: List<ChatLine>, seen: Set<String>, told: List<ChatLine>): List<ChatLine> {
         val left = told.filterTo(mutableListOf()) { line -> known.none { it.id == line.id } }
@@ -114,15 +129,23 @@ object ScreenMessages {
             // The notification only says that there is one: "A envoyé une photo."
             return if (line.text.isEmpty() || PhonePages.isPictureName(line.text)) PICTURE else 0
         }
-        val isSame = if (isMine) MessageFinder.isSame(row.text, line.text) else MessageFinder.shows(row.text, line.text)
+        // An app may add how far it went: "J'arrive, Envoyé".
+        val isSame = if (!isMine) {
+            MessageFinder.shows(row.text, line.text)
+        } else {
+            MessageFinder.isSame(row.text, line.text) || row.text.startsWith(line.text + ", ")
+        }
         return if (!isSame) 0 else if (line.text.length >= MIN_SURE) SURE else DOUBTFUL
     }
 
     /** The surest way to find [lines] in the page without changing their order. */
     private fun match(page: List<PageRow>, lines: List<ChatLine>): Match {
-        val rows = page.filter {
-            (it.place == RowPlace.START || it.place == RowPlace.END) && (it.kind == PageRowKind.TEXT || it.kind == PageRowKind.PICTURE)
+        val places = page.indices.filter { index ->
+            val row = page[index]
+            (row.place == RowPlace.START || row.place == RowPlace.END) &&
+                (row.kind == PageRowKind.TEXT || row.kind == PageRowKind.PICTURE)
         }
+        val rows = places.map { page[it] }
         val weights = rows.map { row -> lines.map { weightOf(row, it) } }
         // The best that can be done from each row and each line on.
         val best = Array(rows.size + 1) { IntArray(lines.size + 1) }
@@ -144,6 +167,6 @@ object ScreenMessages {
                 else -> found[row++] = line++
             }
         }
-        return Match(rows, found.toList(), best[0][0])
+        return Match(rows, found.toList(), best[0][0], places)
     }
 }

@@ -59,6 +59,7 @@ internal fun outlineOf(window: AccessibilityNodeInfo, note: (String) -> String? 
             val bounds = boundsOf(node)
             append(" ".repeat(depth)).append(node.className?.toString()?.substringAfterLast('.'))
             append(" #").append(name).append(' ').append(bounds.width()).append('x').append(bounds.height())
+            append(" at ").append(bounds.left)
             if (node.isScrollable) append(" scrolls")
             if (node.isClickable) append(" clicks")
             if (node.isLongClickable) append(" holds")

@@ -158,13 +158,17 @@ class YouTubeAccessService : AccessibilityService() {
         windowsOf(packageName).isNotEmpty() && performGlobalAction(GLOBAL_ACTION_BACK)
 
     /** Keeps a finger on a point of the screen, for the apps that do not take the action for it. */
-    internal suspend fun hold(x: Float, y: Float): Boolean = suspendCancellableCoroutine { waiting ->
+    internal suspend fun hold(x: Float, y: Float): Boolean = touch(x, y, HOLD_MS)
+
+    internal suspend fun tap(x: Float, y: Float): Boolean = touch(x, y, TAP_MS)
+
+    private suspend fun touch(x: Float, y: Float, forMs: Long): Boolean = suspendCancellableCoroutine { waiting ->
         val path = Path().apply {
             moveTo(x, y)
             lineTo(x + 1, y)
         }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, HOLD_MS)).build()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, forMs)).build()
         val done = object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) = waiting.resume(true)
             override fun onCancelled(gestureDescription: GestureDescription?) = waiting.resume(false)
@@ -199,6 +203,7 @@ class YouTubeAccessService : AccessibilityService() {
 
     companion object {
         private const val HOLD_MS = 700L
+        private const val TAP_MS = 60L
         private const val TOLD_LATER_MS = 2_000L
         private const val WRITTEN_MS = 700L
 

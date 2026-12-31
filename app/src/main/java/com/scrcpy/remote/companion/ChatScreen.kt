@@ -110,13 +110,24 @@ internal object ChatScreen {
         }
         if (choices.isEmpty()) return "no reactions to choose from"
         val choice = choices.firstOrNull { it.reaction == reaction } ?: return "not among ${choices.map { it.reaction }}"
-        press(choice.node)
+        // Messenger's own are no buttons, and what is around them does something else: only a finger chooses one.
+        if (choice.node.isClickable) choice.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) else tap(service, choice)
+        if (isClosed(service, before)) return ""
+        val left = choicesIn(service, before).firstOrNull { it.reaction == reaction } ?: return ""
+        if (choice.node.isClickable) tap(service, left) else left.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return if (isClosed(service, before)) "" else "the reactions stay open"
+    }
+
+    private suspend fun tap(service: YouTubeAccessService, choice: Choice): Boolean =
+        service.tap(choice.bounds.exactCenterX(), choice.bounds.exactCenterY())
+
+    private suspend fun isClosed(service: YouTubeAccessService, before: Set<Pair<String, Rect>>): Boolean {
         val end = SystemClock.elapsedRealtime() + CLOSING_MS
         while (SystemClock.elapsedRealtime() < end) {
             delay(POLL_MS)
-            if (choicesIn(service, before).isEmpty()) return ""
+            if (choicesIn(service, before).isEmpty()) return true
         }
-        return "the reactions stay open"
+        return false
     }
 
     /** Waits for the message to be there and to stop moving. */

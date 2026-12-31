@@ -16,6 +16,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import com.scrcpy.remote.watch.Chat
+import com.scrcpy.remote.watch.ChatKey
+import com.scrcpy.remote.watch.ChatKeys
 import com.scrcpy.remote.watch.ChatLine
 import com.scrcpy.remote.watch.Chats
 import com.scrcpy.remote.watch.PageRow
@@ -54,6 +56,9 @@ internal object MessageBook {
     private class Known(val packageName: String, var chat: Chat) {
         /** Null once the notification is gone from the phone. */
         var notificationKey: String? = null
+
+        /** What it was known by until now. */
+        var key: ChatKey? = null
         var answer: Answer? = null
         var markRead: PendingIntent? = null
         var open: PendingIntent? = null
@@ -231,9 +236,14 @@ internal object MessageBook {
 
     private fun read(context: Context, sbn: StatusBarNotification, alerts: Boolean) {
         val notification = sbn.notification
-        val id = Chats.idOf(sbn.packageName + "|" + (notification.shortcutId ?: sbn.key))
-        val before = synchronized(book) { book[id] }
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
+        val key = keyOf(sbn, style)
+        val (id, before) = synchronized(book) {
+            val known = book.filterValues { it.packageName == sbn.packageName }
+                .mapNotNull { (id, known) -> known.key?.let { id to it.copy(lines = known.chat.lines.mapTo(mutableSetOf()) { it.id }) } }
+            val id = ChatKeys.find(key, known.toMap()) ?: newId(sbn, key)
+            id to book[id]
+        }
         val known = before?.pictures.orEmpty().toMap()
         val told = if (style != null) {
             conversation(context, notification, style, known)
@@ -251,6 +261,11 @@ internal object MessageBook {
                 Known(sbn.packageName, Chat(id, appName(context, sbn.packageName), "", 0, false, false, emptyList()))
             }
             entry.notificationKey = sbn.key
+            entry.key = key.copy(
+                shortcuts = key.shortcuts + entry.key?.shortcuts.orEmpty(),
+                isGroup = key.isGroup ?: entry.key?.isGroup,
+                lines = emptySet(),
+            )
             // An app may leave its answer out of an update, as while it sends one: the old one still works.
             answerIn(actions)?.let { entry.answer = it }
             entry.markRead = actions
@@ -273,6 +288,41 @@ internal object MessageBook {
         if (new > 0 || lines != shown) tell(context, id, new = alerts && new > 0)
     }
 
+    private fun keyOf(sbn: StatusBarNotification, style: NotificationCompat.MessagingStyle?): ChatKey {
+        val title = style?.conversationTitle ?: when {
+            style == null -> sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)
+            style.isGroupConversation -> null
+            else -> style.messages.mapNotNull { senderOf(it, style) }.lastOrNull()
+        }
+        return ChatKey(
+            title = titleOf(title),
+            isGroup = when {
+                style == null -> null
+                style.isGroupConversation -> true
+                // Some apps name in the same way the conversation with only one person.
+                style.conversationTitle != null -> null
+                else -> false
+            },
+            shortcuts = setOfNotNull(sbn.notification.shortcutId),
+            notification = sbn.key,
+            lines = style?.messages.orEmpty().mapNotNullTo(mutableSetOf()) { message ->
+                Chats.lineOf(message.timestamp, style?.let { senderOf(message, it) }, message.text?.toString(), hasPicture = false)?.id
+            },
+        )
+    }
+
+    private fun newId(sbn: StatusBarNotification, key: ChatKey): String {
+        val id = Chats.idOf(sbn.packageName + "|" + (key.shortcuts.firstOrNull() ?: sbn.key))
+        // An app may use one notification for its conversations in turn.
+        return if (id in book) Chats.idOf(sbn.packageName + "|" + sbn.key + "|" + key.title) else id
+    }
+
+    private fun titleOf(title: CharSequence?): String = ChatKeys.titleOf(WatchRemoteProtocol.cleanMediaText(title?.toString()))
+
+    /** Null for the user. */
+    private fun senderOf(message: NotificationCompat.MessagingStyle.Message, style: NotificationCompat.MessagingStyle): String? =
+        message.person?.takeUnless { isUser(it, style.user) }?.let { it.name?.toString() ?: "?" }
+
     private fun conversation(
         context: Context,
         notification: Notification,
@@ -282,7 +332,7 @@ internal object MessageBook {
         val pictures = mutableMapOf<String, String>()
         val lines = (style.historicMessages + style.messages).takeLast(Chats.MAX_LINES).mapNotNull { message ->
             val uri = message.dataUri?.takeIf { message.dataMimeType?.startsWith("image/") == true }
-            val sender = message.person?.takeUnless { isUser(it, style.user) }?.let { it.name?.toString() ?: "?" }
+            val sender = senderOf(message, style)
             val line = Chats.lineOf(message.timestamp, sender, message.text?.toString(), hasPicture = uri != null)
             // Android lets this app read it only while the notification is there.
             if (line != null && uri != null && line.id !in known) {
@@ -300,7 +350,7 @@ internal object MessageBook {
         val title = style.conversationTitle?.toString()
             ?: lines.lastOrNull { it.sender.isNotEmpty() }?.sender
             ?: notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-        return Told(WatchRemoteProtocol.cleanMediaText(title), lines, pictures)
+        return Told(titleOf(title), lines, pictures)
     }
 
     private fun isUser(person: Person, user: Person): Boolean =
@@ -309,7 +359,7 @@ internal object MessageBook {
     /** Any other notification: its title and its text, unless they only say [last] again. */
     private fun plain(context: Context, sbn: StatusBarNotification, last: ChatLine?, known: Map<String, String>): Told {
         val extras = sbn.notification.extras
-        val title = WatchRemoteProtocol.cleanMediaText(extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        val title = titleOf(extras.getCharSequence(Notification.EXTRA_TITLE))
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
             ?.toString()
         val sender = title.ifEmpty { appName(context, sbn.packageName) }

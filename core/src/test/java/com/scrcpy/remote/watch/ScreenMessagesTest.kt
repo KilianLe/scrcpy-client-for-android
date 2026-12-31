@@ -57,6 +57,20 @@ class ScreenMessagesTest {
         assertEquals(listOf(now + 1), newIn(chat, lea("Regarde"), photo, mine("Superbe")).map { it.atMs })
     }
 
+    @Test fun anAnswerThatThePageDoesNotShowIsPutWhereItGoes() {
+        val lines = listOf(
+            line(1_000, "L\u00E9a Martin", "Tu viens ?"),
+            line(2_000, "", "Oui"),
+            line(3_000, "L\u00E9a Martin", "Super"),
+            line(4_000, "", "J'arrive"),
+        )
+        val day = row(PageRowKind.TEXT, "Hier", RowPlace.CENTER)
+        val shown = listOf(day, lea("Tu viens ?"), lea("Super"), lea("Pas encore connu"))
+        assertEquals(mapOf(1 to listOf(lines[1]), 3 to listOf(lines[3])), ScreenMessages.unseen(shown, lines))
+        val all = listOf(lea("Tu viens ?"), mine("Oui"), lea("Super"), mine("J'arrive, Envoy\u00E9"))
+        assertEquals(emptyMap<Int, List<ChatLine>>(), ScreenMessages.unseen(all, lines))
+    }
+
     @Test fun theConversationIsKnownByItsTitle() {
         val first = chat(line(1_000, "L\u00E9a Martin", "Salut"))
         val tom = chat(line(1_000, "Tom", "Salut"), title = "Tom")

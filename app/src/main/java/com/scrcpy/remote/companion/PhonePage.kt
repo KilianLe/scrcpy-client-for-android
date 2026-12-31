@@ -40,7 +40,7 @@ internal object PhonePage {
     private const val MAX_REPORTED = 60
 
     /** In dp. Messages are at least as high, and most of what is around them is not. */
-    private const val MIN_MESSAGE_HEIGHT = 32
+    private const val MIN_MESSAGE_HEIGHT = 28
 
     /** In dp. The pictures of people and the ones in the texts are smaller. */
     private const val MIN_PICTURE = 72
@@ -149,7 +149,14 @@ internal object PhonePage {
             val text = YouTubeWords.masked(shown.text.take(MAX_REPORTED))
             "${shown.kind} ${shown.row.place}${if (shown.row.isSmall) " small" else ""} $text"
         }
-        val note = { text: String -> if (MessageFinder.isAnswerTitle(text)) "ANSWER" else ReactionWords.of(text)?.name }
+        val note = { text: String ->
+            when {
+                MessageFinder.isAnswerTitle(text) -> "ANSWER"
+                MessageRows.isMine(text) -> "MINE"
+                MessageRows.isVoice(text) -> "VOICE"
+                else -> ReactionWords.of(text)?.name
+            }
+        }
         lastReport = "${window.packageName}\n$rows\n---\n" + outlineOf(window, note)
         RemoteReply(requestId, RemoteStatus.DONE)
     }
@@ -256,7 +263,7 @@ internal object PhonePage {
             if (node.className?.contains("Image") == true) return true
             val name = textOf(node).orEmpty()
             // A message may also be about a photo.
-            if (MessageRows.isMine(name)) return false
+            if (MessageRows.isMine(name) || MessageRows.isVoice(name)) return false
             return ((node.isClickable || node.isLongClickable) && PhonePages.isPictureName(name)) ||
                 (node.className?.endsWith("Button") == true && node.isLongClickable && ',' !in name && !hasTextInside(node))
         }
