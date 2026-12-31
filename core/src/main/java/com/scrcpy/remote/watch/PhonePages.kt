@@ -208,6 +208,7 @@ object PhonePages {
 
 /** Keeps the messages of a conversation and the days between them, out of all that its app shows there. */
 object MessageRows {
+    private val spoken = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     private const val TIME = "\\d{1,2} ?[:h.] ?\\d{2}( ?[ap]\\.?m\\.?)?"
     private val time = Regex(TIME, RegexOption.IGNORE_CASE)
     private val onlyTime = Regex("\\W*$TIME\\W*", RegexOption.IGNORE_CASE)
@@ -216,6 +217,20 @@ object MessageRows {
     private val signed = Regex("([^,:]{1,40}), (.+)", RegexOption.DOT_MATCHES_ALL)
 
     private val me = setOf("vous", "you")
+
+    /** What Google Messages reads out: "Vous avez dit, A demain, 20:14, Distribu\u00E9". The colour of a message says it better. */
+    private val saidByMe = Regex("\\W*(?:vous avez dit|you said)\\b\\s*[,:]?\\s*(.+)", spoken)
+    private val saidByOther = Regex("\\W*(\\S.{0,60}?) (?:a dit|said)\\b(\\s*[,:])?\\s*(.+)", spoken)
+
+    /** The same for a message with a link, which is then read on its own. */
+    private val sentOnly = Regex(
+        "\\W*(?:vous avez envoy[e\u00E9] un message|you sent a message|exp[e\u00E9]diteur du message ?:|message from ).*", spoken,
+    )
+    private const val DAY = "(?:aujourd.hui|hier|today|yesterday|\\d{1,2}|(?:lun|mar|mer|jeu|ven|sam|dim|mon|tue|wed|thu|fri|sat|sun|" +
+        "jan|f[e\u00E9]v|feb|avr|apr|mai|may|jui|jun|jul|ao[u\u00FB]|aug|sep|oct|nov|d[e\u00E9]c)\\p{L}*)[.,]?"
+    private val endTime = Regex(
+        "[,.\u00B7]\\s+(?:$DAY (?:[a\u00E0] |at )?){0,4}\\d{1,2}:\\d{2}(?:\\s?[ap]\\.?m\\.?)?\\W*$", RegexOption.IGNORE_CASE,
+    )
 
     /** What a poll has besides its answers: "Voter", "Voir les votes". */
     private val vote = Regex("\\b(vot(e|es|er|ez)|sondage|poll)\\b", RegexOption.IGNORE_CASE)
@@ -248,18 +263,25 @@ object MessageRows {
     /** Whether Messenger reads it out as a message of the user: "Vous, à demain". */
     fun isMine(text: String): Boolean = signerOf(MessageFinder.withoutHint(text), me) != null
 
+    /** Whether it is a message of the user as Google Messages reads it out. */
+    fun isSaidByMe(text: String): Boolean = saidByMe.matches(text)
+
     /**
      * Null for each of [rows] to be left out; those outside of the conversation stay as they are.
      * [names]: of those who write there, for an app that says who wrote each message, and that shows
      * again the ones that are answered. A name that is not known stays before the message.
+     * [isReadOut]: for an app that reads out who said each message, with its time.
      */
-    fun of(rows: List<ShownRow>, names: Set<String>? = null): List<ShownRow?> {
+    fun of(rows: List<ShownRow>, names: Set<String>? = null, isReadOut: Boolean = false): List<ShownRow?> {
         val isSigned = names != null
+        val titles = if (isReadOut) rows.filter { it.place == RowPlace.OUTSIDE }.map { it.text } else emptyList()
         val known = me + names.orEmpty().map(::firstName)
         var isRepeated = false
         return rows.mapIndexed { index, row ->
             when {
                 row.place == RowPlace.OUTSIDE || row.kind.isChoice -> row
+                isReadOut && row.kind != PageRowKind.PICTURE && sentOnly.matches(row.text) -> null
+                isReadOut && row.kind != PageRowKind.PICTURE && said(row, titles) != null -> said(row, titles)
                 isSigned && MessageFinder.isAnswerTitle(row.text) -> {
                     isRepeated = true
                     null
@@ -287,6 +309,29 @@ object MessageRows {
                 else -> unsigned(row)
             }
         }
+    }
+
+    /** The message alone, on the side of who wrote it: its row may take the whole width. Null when nothing is read out. */
+    private fun said(row: ShownRow, titles: List<String>): ShownRow? {
+        saidByMe.matchEntire(row.text)?.let { mine ->
+            return row.copy(kind = PageRowKind.TEXT, text = withoutEnd(mine.groupValues[1]), place = RowPlace.END)
+        }
+        val (name, mark, text) = saidByOther.matchEntire(row.text)?.destructured ?: return null
+        // A message may also tell what somebody said.
+        if (mark.isEmpty() && titles.none { it.startsWith(name, ignoreCase = true) }) return null
+        return row.copy(kind = PageRowKind.TEXT, text = withoutEnd(text), place = RowPlace.START, sender = name)
+    }
+
+    /** Without its time, nor how far it went. */
+    private fun withoutEnd(text: String): String {
+        var left = text
+        while (true) {
+            val at = left.lastIndexOf(", ")
+            if (at <= 0 || !ScreenMessages.isNotice(left.substring(at + 2))) break
+            left = left.substring(0, at)
+        }
+        val time = endTime.find(left)
+        return (if (time != null && time.range.first > 0) left.substring(0, time.range.first) else left).trim()
     }
 
     private fun isBeside(name: String) = name.length <= MAX_VOTE && beside.containsMatchIn(name)

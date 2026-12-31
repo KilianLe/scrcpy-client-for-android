@@ -10,6 +10,10 @@ private const val MAX_PARENTS = 5
 private const val MAX_NODES = 1_500
 private const val MAX_OUTLINE = 12_000
 
+/** A list that is less than one part out of these of the window is not the one of the messages. */
+private const val SHORT_LIST = 4
+private val listNames = listOf("RecyclerView", "ListView")
+
 internal fun boundsOf(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
 
 /** What is read out for [node], which is its text for most. */
@@ -63,6 +67,33 @@ internal fun mainListOf(window: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         true
     }
     return list
+}
+
+/** The same for a conversation, whose list does not scroll while it is short: what does may then only be a row of buttons. */
+internal fun conversationListOf(window: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    val main = mainListOf(window)
+    if (main != null && boundsOf(main).height() * SHORT_LIST > boundsOf(window).height()) return main
+    var list = main
+    visit(window) { node, _ ->
+        val isList = node.collectionInfo != null || listNames.any { node.className?.endsWith(it) == true }
+        if (isList && boundsOf(node).height() > (list?.let { boundsOf(it).height() } ?: 0)) list = node
+        true
+    }
+    return list
+}
+
+/** Whether [list] has more under what it shows. */
+internal fun hasMoreUnder(list: AccessibilityNodeInfo): Boolean =
+    list.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
+
+/** Where the texts inside of [node] are, or null when there is none. */
+internal fun textBoundsIn(node: AccessibilityNodeInfo): Rect? {
+    val around = Rect()
+    visit(node) { inner, depth ->
+        if (depth > 0 && textOf(inner) != null) around.union(boundsOf(inner))
+        true
+    }
+    return around.takeUnless { it.isEmpty }
 }
 
 /** How wide a menu that slides over a page is, in hundredths of it. */

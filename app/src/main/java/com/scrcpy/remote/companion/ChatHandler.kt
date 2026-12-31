@@ -39,7 +39,12 @@ internal object ChatHandler {
             is RemoteCommand.ChatPicture ->
                 MessageBook.picture(command.id, command.line)?.let { RemoteReply(id, RemoteStatus.ICON, icon = it) }
                     ?: RemoteReply(id, RemoteStatus.NOT_FOUND)
-            is RemoteCommand.ReplyToChat -> RemoteReply(id, MessageBook.reply(context, command.id, command.text))
+            is RemoteCommand.ReplyToChat -> RemoteReply(id, reply(context, request, command))
+            is RemoteCommand.OpenChat -> {
+                // Null: its notification leads to it.
+                val (app, title) = MessageBook.onlySeen(command.id) ?: return null
+                RemoteReply(id, screen.withLock { acting { ChatFinder.reach(context, request, app, title) } })
+            }
             is RemoteCommand.ChatSeen -> RemoteReply(id, MessageBook.seen(context, command.id, command.read))
             is RemoteCommand.React -> {
                 val status = if (command.later) wait(context, request, command) else react(context, request, command)
@@ -62,6 +67,19 @@ internal object ChatHandler {
             is RemoteCommand.OpenFound -> screen.withLock { acting { ChatFinder.open(context, id, command.row) } }
             is RemoteCommand.SendToFound -> screen.withLock { acting { RemoteReply(id, ChatFinder.send(context, command.text)) } }
             else -> null
+        }
+    }
+
+    private suspend fun reply(context: Context, request: RemoteRequest, command: RemoteCommand.ReplyToChat): RemoteStatus {
+        val (app, title) = MessageBook.onlySeen(command.id) ?: return MessageBook.reply(context, command.id, command.text)
+        return screen.withLock {
+            acting {
+                val status = ChatFinder.reach(context, request, app, title)
+                if (status != RemoteStatus.OPENED) return@acting status
+                ChatFinder.send(context, command.text).also {
+                    if (it == RemoteStatus.DONE) MessageBook.sent(context, command.id, command.text)
+                }
+            }
         }
     }
 

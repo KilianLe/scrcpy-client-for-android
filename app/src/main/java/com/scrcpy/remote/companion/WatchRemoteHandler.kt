@@ -241,8 +241,8 @@ internal object WatchRemoteHandler {
             is RemoteCommand.PagePicture, is RemoteCommand.WriteOnPage, RemoteCommand.ClosePage, RemoteCommand.ReportPage,
             RemoteCommand.ListChatApps, is RemoteCommand.FindChat, is RemoteCommand.OpenFound, is RemoteCommand.SendToFound,
             -> return ChatHandler.handle(context, request)
-            is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude,
-            is RemoteCommand.OpenChat, RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions,
+            is RemoteCommand.OpenChat -> ChatHandler.handle(context, request)?.let { return it }
+            is RemoteCommand.OpenClaude, is RemoteCommand.AskClaude, RemoteCommand.OpenDebugging, is RemoteCommand.GetSuggestions,
             is RemoteCommand.SearchYouTube, is RemoteCommand.OpenYouTubeSearch,
             is RemoteCommand.SearchWeb, is RemoteCommand.SearchDeezer, is RemoteCommand.OpenShortcut,
             is RemoteCommand.OpenResult, is RemoteCommand.OpenMood -> Unit

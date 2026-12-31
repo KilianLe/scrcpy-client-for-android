@@ -420,7 +420,8 @@ object WatchRemoteProtocol {
     private const val VERSION = "1"
     private const val MAX_HOSTS = 3
     private const val MAX_REQUEST_BYTES = 4096
-    private const val MAX_REPLY_BYTES = 64 * 1024
+    /** The Data Layer takes a little more. */
+    private const val MAX_REPLY_BYTES = 96 * 1024
     private const val SEARCH_YOUTUBE = "SEARCH_YOUTUBE"
     private const val OPEN_YOUTUBE_SEARCH = "OPEN_YOUTUBE_SEARCH"
     private const val SEARCH_WEB = "SEARCH_WEB"

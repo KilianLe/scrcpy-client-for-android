@@ -1,7 +1,9 @@
 package com.scrcpy.remote.watch
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenMessagesTest {
@@ -79,6 +81,58 @@ class ScreenMessagesTest {
         assertNull(ScreenMessages.chatOf(listOf(title("Tomas"), salut, field), listOf(first, tom)))
         assertNull("the list of conversations", ScreenMessages.chatOf(listOf(title("Tom"), field, salut), listOf(first, tom)))
         assertNull("another one of that name", ScreenMessages.chatOf(listOf(title("Tom"), lea("Autre"), field), listOf(first, tom)))
+    }
+
+    @Test fun whatAnAppDoesNotSignIsFromTheOnlyOtherPerson() {
+        val chat = chat(line(1_000, "L\u00E9a Martin", "Tu viens ?"))
+        fun said(text: String) = row(PageRowKind.TEXT, text, RowPlace.START)
+        val rows = listOf(title("L\u00E9a Martin"), said("Tu viens ?"), mine("Oui"), mine("Distribu\u00E9"), said("Super"), field)
+        assertTrue(ScreenMessages.isAlone(rows, chat))
+        val new = ScreenMessages.newIn(rows, chat, now, isAlone = true)
+        assertEquals(listOf("" to "Oui", "L\u00E9a Martin" to "Super"), new.map { it.sender to it.text })
+        assertEquals(listOf("Oui"), ScreenMessages.newIn(rows, chat, now).map { it.text })
+        assertFalse("a group", ScreenMessages.isAlone(listOf(title("L\u00E9a, Tom, Vous")) + rows, chat))
+        assertFalse("others wrote", ScreenMessages.isAlone(rows, chat.copy(lines = chat.lines + line(2_000, "Tom", "Moi aussi"))))
+    }
+
+    @Test fun whatWasSaidBeforeTheNotificationsIsCopiedToo() {
+        val chat = chat(line(1_000, "L\u00E9a Martin", "Tu viens ?"), line(2_000, "L\u00E9a Martin", "Demain soir"))
+        val rows = listOf(lea("Coucou"), mine("Salut"), lea("Tu viens ?"), lea("Demain soir"))
+        val older = ScreenMessages.olderIn(rows, chat, isAlone = false, room = 5)
+        assertEquals(listOf("Coucou" to 998L, "Salut" to 999L), older.map { it.text to it.atMs })
+        assertEquals(listOf("Salut"), ScreenMessages.olderIn(rows, chat, isAlone = false, room = 1).map { it.text })
+        assertEquals(0, ScreenMessages.olderIn(rows, chat, isAlone = false, room = -1).size)
+        assertEquals("not above the first", 0, ScreenMessages.olderIn(rows.filterIndexed { i, _ -> i != 2 }, chat, false, 5).size)
+        assertEquals(0, ScreenMessages.olderIn(rows, chat.copy(lines = older + chat.lines), isAlone = false, room = 5).size)
+    }
+
+    @Test fun atItsEndTheNameOfTheConversationIsEnough() {
+        val chat = chat(line(1_000, "L\u00E9a Martin", "Tu viens ?"))
+        val rows = listOf(title("Retour"), title("L\u00E9a Martin"), mine("On se voit lundi"), lea("Parfait"), field)
+        assertNull(ScreenMessages.chatOf(rows, listOf(chat)))
+        assertEquals(chat, ScreenMessages.chatOf(rows, listOf(chat), isAtEnd = true))
+        assertNull(ScreenMessages.chatOf(rows, listOf(chat(line(1_000, "L\u00E9a", "Tu viens ?"), title = "L\u00E9a")), isAtEnd = true))
+        assertEquals(listOf("On se voit lundi", "Parfait"), ScreenMessages.newIn(rows, chat, now, isAtEnd = true).map { it.text })
+        assertEquals("not shown yet", 0, ScreenMessages.newIn(rows, chat, 1_500, isAtEnd = true).size)
+    }
+
+    @Test fun aConversationThatNoNotificationTellsHasItsName() {
+        val above = listOf(title("Retour"), title("Photo de profil"), title("L\u00E9a Martin, En ligne"), title("Appel vid\u00E9o"))
+        assertEquals("L\u00E9a Martin", ScreenMessages.newTitleIn(above + mine("Coucou") + field))
+        assertNull("nothing written", ScreenMessages.newTitleIn(above + lea("Coucou") + field))
+        assertNull("no field", ScreenMessages.newTitleIn(above + mine("Coucou")))
+        assertEquals("Martin, L\u00E9a", ScreenMessages.titleAmong(listOf("Back", "3", "Martin, L\u00E9a")))
+        assertEquals("06 00 00 00 01", ScreenMessages.titleAmong(listOf("Navigate up", "06 00 00 00 01")))
+        val new = ScreenMessages.newIn(above + mine("Coucou") + field, chat(), now, isAtEnd = true)
+        assertEquals(listOf("Coucou"), new.map { it.text })
+    }
+
+    @Test fun aPhotoOfTheUserIsNotedOnce() {
+        val chat = chat(line(1_000, "L\u00E9a Martin", "Montre"))
+        val photo = row(PageRowKind.PICTURE, "388x319", RowPlace.END)
+        val new = newIn(chat, lea("Montre"), photo)
+        assertEquals(listOf("Photo"), new.map { it.text })
+        assertEquals(0, newIn(chat.copy(lines = chat.lines + new), lea("Montre"), photo).size)
     }
 
     @Test fun theNotificationThatComesLaterDoesNotRepeatIt() {

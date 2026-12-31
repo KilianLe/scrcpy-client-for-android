@@ -27,6 +27,9 @@ internal object ChatFinder {
 
     /** For the app to be there, then for the page with the field. */
     private const val REACH_MS = 5_000L
+
+    /** To find a conversation and to open it, with the time to write there before the watch stops waiting. */
+    private const val REACH_ALL_MS = 9_500L
     private const val RESULTS_MS = 3_000L
     private const val OPENING_MS = 6_000L
     private const val BUTTON_MS = 2_000L
@@ -112,13 +115,43 @@ internal object ChatFinder {
         return PhonePage.read(context, requestId)
     }
 
+    /**
+     * Shows the conversation called [title], which no notification leads to. NOT_FOUND unless only one
+     * has that name: an answer must not go to somebody else.
+     */
+    suspend fun reach(context: Context, request: RemoteRequest, app: String, title: String): RemoteStatus {
+        val service = YouTubeAccessService.current ?: return RemoteStatus.NO_SCREEN_ACCESS
+        if (isShown(context, service, app, title)) {
+            found = Found(app, title)
+            service.onOpening(takesThePlace = true)
+            return RemoteStatus.OPENED
+        }
+        val name = WatchRemoteProtocol.cleanQuery(title) ?: return RemoteStatus.NOT_FOUND
+        val find = RemoteCommand.FindChat(Chats.idOf(app), name)
+        val status = withTimeoutOrNull(REACH_ALL_MS) {
+            val results = find(context, request.copy(command = find), find)
+            if (results.status == RemoteStatus.NO_RESULTS) return@withTimeoutOrNull RemoteStatus.NOT_FOUND
+            if (results.status != RemoteStatus.PAGE) return@withTimeoutOrNull results.status
+            val row = results.page.filter { ChatSearch.isCalled(it.text, name) }.singleOrNull()
+                ?: return@withTimeoutOrNull RemoteStatus.NOT_FOUND
+            open(context, request.requestId, row.id)
+            if (isShown(context, service, app, title)) RemoteStatus.OPENED else RemoteStatus.NO_PAGE
+        }
+        return status ?: RemoteStatus.NO_PAGE
+    }
+
+    private fun isShown(context: Context, service: YouTubeAccessService, app: String, title: String): Boolean {
+        val rows = PhonePage.conversationIn(context, app)?.rows ?: return false
+        return ChatSearch.isWith(rows, title) && fieldNow(service, app) != null
+    }
+
     /** NO_PAGE when the phone does not show for sure the conversation that was chosen. */
     suspend fun send(context: Context, text: String): RemoteStatus {
         val to = found ?: return RemoteStatus.NO_PAGE
         val service = YouTubeAccessService.current ?: return RemoteStatus.NO_SCREEN_ACCESS
         if (isLocked(context)) return RemoteStatus.LOCKED
         // Whoever has used the app since may be in another conversation.
-        val rows = PhonePage.rowsIn(context, to.app).orEmpty()
+        val rows = PhonePage.conversationIn(context, to.app)?.rows.orEmpty()
         if (service.isTouched || !ChatSearch.isWith(rows, to.name)) return RemoteStatus.NO_PAGE
         val field = fieldNow(service, to.app) ?: return RemoteStatus.NO_PAGE
         val draft = textIn(field)

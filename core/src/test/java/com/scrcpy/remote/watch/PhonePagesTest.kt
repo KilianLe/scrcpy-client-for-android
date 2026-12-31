@@ -107,6 +107,31 @@ class PhonePagesTest {
         assertEquals(listOf(RowPlace.CENTER, RowPlace.START, RowPlace.END), kept.map { it.place })
     }
 
+    @Test fun whatGoogleMessagesReadsOutIsShownAsABubble() {
+        val shown = listOf(
+            text("L\u00E9a Martin", RowPlace.OUTSIDE),
+            text("L\u00E9a Martin a dit, Tu viens ?, 20:14"),
+            text("Vous avez dit, Oui, vers 8h, 20:15, Distribu\u00E9"),
+            button("Vous avez dit : J\u2019arrive, lun. 29 d\u00E9c. 20:16"),
+            text("Vous avez dit Super"),
+            text("You said, On my way, 8:17 PM, Read"),
+            text("L\u00E9a Martin a dit \u00C0 demain"),
+            text("Vous avez envoy\u00E9 un message, 20:18"),
+            text("https://example.org", RowPlace.END),
+            text("Il a dit quoi ?"),
+        )
+        val kept = MessageRows.of(shown, isReadOut = true).filterNotNull().drop(1)
+        val said = listOf(
+            "Tu viens ?", "Oui, vers 8h", "J\u2019arrive", "Super", "On my way", "\u00C0 demain", "https://example.org", "Il a dit quoi ?",
+        )
+        assertEquals(said, kept.map { it.text })
+        val (start, end) = RowPlace.START to RowPlace.END
+        assertEquals(listOf(start, end, end, end, end, start, end, start), kept.map { it.place })
+        assertEquals(listOf("L\u00E9a Martin", "", "", "", "", "L\u00E9a Martin", "", ""), kept.map { it.sender })
+        // Any other app shows what was written.
+        assertEquals("Vous avez dit quoi ?", MessageRows.of(listOf(text("Vous avez dit quoi ?"))).single()?.text)
+    }
+
     @Test fun theSideTellsWhoWrote() {
         assertEquals(RowPlace.START, PhonePages.placeOf(110, 222, 1080, canBeWide = false))
         assertEquals(RowPlace.END, PhonePages.placeOf(600, 30, 1080, canBeWide = false))

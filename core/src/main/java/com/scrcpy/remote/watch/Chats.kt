@@ -41,8 +41,8 @@ data class Chat(
 
 /** Conversations put together from notifications, and their form in messages between phone and watch. */
 object Chats {
-    const val MAX_CHATS = 12
-    const val MAX_LINES = 20
+    const val MAX_CHATS = 20
+    const val MAX_LINES = 40
 
     /** An answer given from the watch may come back later in a notification, with another time. */
     private const val ECHO_MS = 5 * 60_000L

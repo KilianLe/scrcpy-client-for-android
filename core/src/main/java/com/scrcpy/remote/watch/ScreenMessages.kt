@@ -4,7 +4,7 @@ import java.util.Locale
 
 /**
  * What the phone's screen says of a conversation that no notification does: what the user writes on
- * the phone, and what comes while the conversation is open there.
+ * the phone, what comes while the conversation is open there, and what was said before.
  */
 object ScreenMessages {
     /** A line that is found again, by how surely it is the same one. */
@@ -21,26 +21,128 @@ object ScreenMessages {
     /** Long enough for the user not to have written by chance what somebody else did. */
     private const val MIN_QUOTE = 12
 
+    /** A notification may tell about a message before the screen shows it. */
+    private const val JUST_TOLD_MS = 5_000L
+
+    private const val MAX_TITLE = 60
+
+    /** Digits that are enough for a number. */
+    private const val MIN_NUMBER = 4
+
+    /** For a photo that the user sent: it can only be seen on the phone's screen. */
+    private const val PHOTO = "Photo"
+
     private val me = setOf("vous", "you")
+
+    /** What apps write around the messages, without accents nor marks. */
+    private val notice = Regex(
+        "(envoye|distribue|remis|lu|sent|delivered|read|envoi en cours|sending|non envoye|not sent|sms|mms|rcs|texto|modifie|edited|" +
+            "transfere|forwarded)( (a|at|le|par|via|as|hier|yesterday|aujourd hui|today|sms|mms|rcs|am|pm|h|\\d+))*|" +
+            ".{0,60}(est en train d ecrire|is typing)|(appuyez|touchez) pour .{0,40}|tap to .{0,40}",
+    )
+
+    /** What is beside the name of a conversation, or written after it. */
+    private val notTitle = Regex(
+        "(retour|back|naviguer|navigate|revenir|remonter|acceder|aller|precedent|previous|haut|up|fermer|close|annuler|cancel|menu|plus|" +
+            "more|autres|options|parametres|settings|appel|appeler|call|voice|vocal|audio|video|camera|photo|image|avatar|icone|icon|" +
+            "contact|profil|profile|rechercher|search|info|infos|details|epingler|pin|nouveau|nouvelle|new|modifier|edit|selection|" +
+            "traduire|translate|en ligne|online|actif|active|vu|last seen|sms|mms|rcs|chat|message|messages|discussion|conversation|" +
+            "\\d{1,3}(?= [a-z]|$))( .*)?",
+    )
+
+    /** Said after the name by some apps, as "L\u00E9a Martin, En ligne". */
+    private val presence = Regex(
+        "(en ligne|online|actif|active|vu|last seen|appuye|double|touche|tap|info|detail|conversation|discussion|" +
+            "profil|parametres|settings).*",
+    )
+    private val groupHint = Regex("\\b(groupe?|membres?|members?|participants?)\\b")
+
+    fun isNotice(text: String): Boolean = notice.matches(ChatSearch.plain(text))
 
     /** The rows that are messages, at these [places] of the page, each with the number of the line it was found to be. */
     private class Match(val rows: List<PageRow>, val lines: List<Int?>, val weight: Int, val places: List<Int>)
 
-    /** Which of [chats] the page shows, or null in doubt. */
-    fun chatOf(rows: List<PageRow>, chats: List<Chat>): Chat? {
+    /**
+     * Which of [chats] the page shows, or null in doubt. When it [isAtEnd] of the conversation, there may
+     * be nothing left there of what is known: the whole name is then enough.
+     */
+    fun chatOf(rows: List<PageRow>, chats: List<Chat>, isAtEnd: Boolean = false): Chat? {
         if (!hasFieldUnder(rows)) return null
         val found = chats.map { it to match(rows, it.lines).weight }.filter { it.second > 0 }
         val titled = found.filter { (chat, _) -> rows.any { it.place == RowPlace.OUTSIDE && isTitle(it.text, chat.title) } }
-        return titled.ifEmpty { found.filter { it.second >= SURE_WITHOUT_TITLE } }.singleOrNull()?.first
+        val sure = titled.ifEmpty { found.filter { it.second >= SURE_WITHOUT_TITLE } }
+        if (sure.isNotEmpty() || !isAtEnd) return sure.singleOrNull()?.first
+        val title = titleIn(rows) ?: return null
+        return chats.filter { it.title.equals(title, ignoreCase = true) }.singleOrNull()
+    }
+
+    /** The name of a conversation that no notification has told about, once the user has written there. */
+    fun newTitleIn(rows: List<PageRow>): String? {
+        val isAnswered = rows.any { it.place == RowPlace.END && it.kind == PageRowKind.TEXT && !isNotice(it.text) }
+        return if (isAnswered && hasFieldUnder(rows)) titleIn(rows) else null
+    }
+
+    private fun titleIn(rows: List<PageRow>): String? =
+        titleAmong(rows.takeWhile { it.place == RowPlace.OUTSIDE }.filter { it.kind != PageRowKind.FIELD }.map { it.text })
+
+    /** Whom the conversation is with, out of what is written [above] it. */
+    fun titleAmong(above: List<String>): String? = above.map(::withoutPresence).firstOrNull { text ->
+        val said = ChatSearch.plain(text)
+        text.length <= MAX_TITLE && !notTitle.matches(said) && (said.any { it.isLetter() } || said.count { it.isDigit() } >= MIN_NUMBER)
+    }
+
+    private fun withoutPresence(text: String): String {
+        val first = PhonePages.partsOf(text).first().trim()
+        val at = first.indexOf(", ")
+        return if (at > 0 && presence.matches(ChatSearch.plain(first.substring(at + 2)))) first.substring(0, at) else first
+    }
+
+    /**
+     * Whether [chat] is with only one person, as far as the page tells: whatever the user did not write
+     * is then from that person, even if the app does not say so.
+     */
+    fun isAlone(rows: List<PageRow>, chat: Chat): Boolean =
+        chat.title.isNotEmpty() && chat.lines.all { it.sender.isEmpty() || it.sender == chat.title } &&
+            rows.none { it.sender.isNotEmpty() && it.place == RowPlace.START && firstName(it.sender) != firstName(chat.title) } &&
+            rows.takeWhile { it.place == RowPlace.OUTSIDE }.none { row ->
+                row.text.count { it == ',' } > 1 || groupHint.containsMatchIn(ChatSearch.plain(row.text))
+            }
+
+    /** Who wrote [row] and what, or null when it is no message, or when it is not known whose it is. */
+    private fun saidIn(row: PageRow, chat: Chat, isAlone: Boolean): Pair<String, String>? {
+        val names = (chat.lines.map { it.sender } + chat.title).filter { it.isNotEmpty() }
+        val isMine = row.place == RowPlace.END
+        return when {
+            row.kind == PageRowKind.PICTURE -> if (isMine) "" to PHOTO else null
+            row.kind != PageRowKind.TEXT || isNotice(row.text) -> null
+            isMine -> ("" to row.text).takeUnless { isQuote(row.text, chat.lines.filter { it.sender.isNotEmpty() }, names) }
+            row.sender.isNotEmpty() -> (names.firstOrNull { firstName(it) == firstName(row.sender) } ?: row.sender) to row.text
+            else -> (chat.title to row.text).takeIf { isAlone && !isQuote(row.text, chat.lines, names) }
+        }
+    }
+
+    /**
+     * What the page shows before the first message that [chat] has, for as many as there is [room] for:
+     * a notification only tells the last ones.
+     */
+    fun olderIn(rows: List<PageRow>, chat: Chat, isAlone: Boolean, room: Int): List<ChatLine> {
+        val match = match(rows, chat.lines)
+        val first = match.lines.indexOfFirst { it != null }
+        if (first <= 0 || match.lines[first] != 0) return emptyList()
+        val before = match.rows.take(first).mapNotNull { saidIn(it, chat, isAlone) }.takeLast(room.coerceAtLeast(0))
+        return before.mapIndexedNotNull { index, (sender, text) ->
+            Chats.lineOf(chat.lines[0].atMs - (before.size - index), sender, text, hasPicture = false)
+        }
     }
 
     /**
      * The messages of the page that [chat] does not have, with times that put them in their places:
-     * the real ones are not on the screen. Those of others are only taken from an app that signs them.
+     * the real ones are not on the screen. Those of others are only taken from an app that signs them,
+     * or when the conversation [isAlone] with one person.
      */
-    fun newIn(rows: List<PageRow>, chat: Chat, nowMs: Long): List<ChatLine> {
+    fun newIn(rows: List<PageRow>, chat: Chat, nowMs: Long, isAtEnd: Boolean = false, isAlone: Boolean = false): List<ChatLine> {
         val match = match(rows, chat.lines)
-        val names = (chat.lines.map { it.sender } + chat.title).filter { it.isNotEmpty() }
+        if (isAtEnd && match.lines.all { it == null }) return allOf(match.rows, chat, nowMs, isAlone)
         val new = mutableListOf<ChatLine>()
         var last: Int? = null
         var added = 0L
@@ -54,12 +156,7 @@ object ScreenMessages {
             // Where what comes before the first known message belongs is not known.
             val at = last ?: return@forEachIndexed
             val before = chat.lines[at]
-            val sender = when {
-                row.kind != PageRowKind.TEXT -> null
-                row.place == RowPlace.END -> "".takeUnless { isQuote(row.text, chat.lines, names) }
-                row.sender.isEmpty() -> null
-                else -> names.firstOrNull { firstName(it) == firstName(row.sender) } ?: row.sender
-            } ?: return@forEachIndexed
+            val (sender, text) = saidIn(row, chat, isAlone) ?: return@forEachIndexed
             // It may be one of those that were not found there, edited since or written in another way.
             val end = match.lines.drop(index + 1).firstOrNull { it != null } ?: chat.lines.size
             if (chat.lines.subList(at + 1, end).any { it.sender == sender }) return@forEachIndexed
@@ -70,9 +167,17 @@ object ScreenMessages {
             } else {
                 minOf(before.atMs + added, next.atMs - 1).coerceAtLeast(before.atMs)
             }
-            Chats.lineOf(atMs, sender, row.text, hasPicture = false)?.let { new += it }
+            Chats.lineOf(atMs, sender, text, hasPicture = false)?.let { new += it }
         }
         return new
+    }
+
+    /** At the end of the conversation, where nothing is left of what was known: all of it came since. */
+    private fun allOf(rows: List<PageRow>, chat: Chat, nowMs: Long, isAlone: Boolean): List<ChatLine> {
+        val last = chat.lines.lastOrNull()?.atMs ?: 0
+        if (nowMs - last < JUST_TOLD_MS) return emptyList()
+        return rows.mapNotNull { saidIn(it, chat, isAlone) }
+            .mapIndexedNotNull { index, (sender, text) -> Chats.lineOf(nowMs + index + 1, sender, text, hasPicture = false) }
     }
 
     /**
@@ -115,7 +220,7 @@ object ScreenMessages {
     private fun isQuote(text: String, lines: List<ChatLine>, names: List<String>): Boolean {
         val said = text.trim().lowercase(Locale.ROOT)
         return said in me || names.any { it.equals(said, ignoreCase = true) } ||
-            (said.length >= MIN_QUOTE && lines.any { it.sender.isNotEmpty() && MessageFinder.isSame(it.text, text) })
+            (said.length >= MIN_QUOTE && lines.any { MessageFinder.isSame(it.text, text) })
     }
 
     private fun firstName(name: String) = name.trim().substringBefore(' ').lowercase(Locale.ROOT)

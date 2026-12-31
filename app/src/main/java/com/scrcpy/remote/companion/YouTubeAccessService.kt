@@ -32,8 +32,8 @@ import kotlin.coroutines.resume
 /**
  * Lets [YouTubeScreen], [ChatScreen] and [PhonePage] look at YouTube, at Claude and at the apps whose
  * messages the user wants on the watch, when the watch asks. By itself it only presses the button that
- * skips YouTube's ads, and notes what the user writes in those conversations for the watch to show it
- * too. Any other app is left alone.
+ * skips YouTube's ads, and copies the conversations the user opens in those apps for the watch to show
+ * them too. Any other app is left alone.
  */
 class YouTubeAccessService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -49,7 +49,7 @@ class YouTubeAccessService : AccessibilityService() {
                 for (app in chatChanges) {
                     // For the message that was just sent to be in its place.
                     delay(WRITTEN_MS)
-                    PhonePage.rowsIn(this@YouTubeAccessService, app)?.let { MessageBook.shown(applicationContext, app, it) }
+                    PhonePage.conversationIn(this@YouTubeAccessService, app)?.let { MessageBook.shown(applicationContext, app, it) }
                 }
             }
         }

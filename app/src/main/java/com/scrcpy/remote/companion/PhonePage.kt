@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import com.scrcpy.remote.watch.ChatSearch
 import com.scrcpy.remote.watch.MessageFinder
 import com.scrcpy.remote.watch.MessageRows
 import com.scrcpy.remote.watch.PageRow
@@ -19,6 +20,7 @@ import com.scrcpy.remote.watch.ReactionWords
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.RowPlace
+import com.scrcpy.remote.watch.ScreenMessages
 import com.scrcpy.remote.watch.ShownRow
 import com.scrcpy.remote.watch.StoredShortcuts
 import com.scrcpy.remote.watch.WatchRemoteProtocol
@@ -57,6 +59,9 @@ internal object PhonePage {
     /** In pixels. Less of a picture shows nothing. */
     private const val MIN_PART = 24
 
+    /** In hundredths of the list. A row as wide as that is on the side where its text is. */
+    private const val WHOLE_ROW = 95
+
     /** [pressed] is what reacts for it, when that is a part of it. */
     private class Shown(val row: ShownRow, val node: AccessibilityNodeInfo, val pressed: AccessibilityNodeInfo = node) {
         val kind get() = row.kind
@@ -74,10 +79,14 @@ internal object PhonePage {
 
     fun read(context: Context, requestId: String): RemoteReply = act(context, requestId) { rowsReply(requestId, shownIn(it)) }
 
+    /** [isAtEnd]: there is nothing after the last of [rows]. */
+    class Conversation(val rows: List<PageRow>, val isAtEnd: Boolean)
+
     /** What [app] shows, or null when it is not in front of an unlocked phone. */
-    fun rowsIn(context: Context, app: String): List<PageRow>? {
+    fun conversationIn(context: Context, app: String): Conversation? {
         if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return null
-        return YouTubeAccessService.current?.windowInFront(setOf(app))?.let { rowsOf(shownIn(it)) }
+        val window = YouTubeAccessService.current?.windowInFront(setOf(app)) ?: return null
+        return Conversation(rowsOf(shownIn(window)), isAtEnd = listOf(window)?.let(::hasMoreUnder) != true)
     }
 
     suspend fun scroll(context: Context, requestId: String, down: Boolean): RemoteReply = change(context, requestId) { window ->
@@ -198,6 +207,7 @@ internal object PhonePage {
             when {
                 MessageFinder.isAnswerTitle(text) -> "ANSWER"
                 MessageRows.isMine(text) -> "MINE"
+                MessageRows.isSaidByMe(text) -> "SAID BY ME"
                 MessageRows.isVoice(text) -> "VOICE"
                 else -> ReactionWords.of(text)?.name
             }
@@ -260,7 +270,7 @@ internal object PhonePage {
 
     /** What scrolls in the page, or in the menu that is open over it. */
     private fun listOf(window: AccessibilityNodeInfo): AccessibilityNodeInfo? =
-        (if (isClaude(window)) drawerOf(window) else null) ?: mainListOf(window)
+        if (isClaude(window)) drawerOf(window) ?: mainListOf(window) else conversationListOf(window)
 
     /** What Claude's app shows, or its menu when it is open. */
     fun rowsInClaude(window: AccessibilityNodeInfo): List<PageRow> = rowsOf(shownIn(window))
@@ -288,8 +298,14 @@ internal object PhonePage {
         val shown = reader.withoutRepeats().sortedBy { boundsOf(it.node).top }
         // The page of a poll, over the conversation: all its buttons are of use.
         if (shown.none { it.kind == PageRowKind.FIELD } && shown.any { it.kind.isChoice }) return shown
-        val names = if (app == ChatScreen.MESSENGER) MessageBook.names(app) + ChatFinder.names(app) else null
-        return MessageRows.of(shown.map { it.row }, names)
+        val rows = shown.map { it.row }
+        val names = if (app == ChatScreen.MESSENGER) {
+            val title = ScreenMessages.titleAmong(rows.takeWhile { it.place == RowPlace.OUTSIDE }.map { it.text })
+            MessageBook.names(app) + ChatFinder.names(app) + setOfNotNull(title)
+        } else {
+            null
+        }
+        return MessageRows.of(rows, names, isReadOut = app == ChatSearch.GOOGLE_MESSAGES)
             .mapIndexedNotNull { index, row -> row?.let { Shown(it, shown[index].node, shown[index].pressed) } }
     }
 
@@ -400,9 +416,9 @@ internal object PhonePage {
             val place = if (list == null || kind == PageRowKind.FIELD || !isInList(bounds)) {
                 RowPlace.OUTSIDE
             } else {
-                PhonePages.placeOf(
-                    bounds.left - list.left, list.right - bounds.right, list.width(), isPlain && kind == PageRowKind.BUTTON,
-                )
+                val isWhole = !isPlain && bounds.width() * 100 >= list.width() * WHOLE_ROW
+                val said = (if (isWhole) textBoundsIn(node) else null) ?: bounds
+                PhonePages.placeOf(said.left - list.left, list.right - said.right, list.width(), isPlain && kind == PageRowKind.BUTTON)
             }
             val row = ShownRow(kind, text, place, isSmall = bounds.height() < minMessageHeight, isHeld = node.isLongClickable)
             shown += Shown(row, node, pressed)

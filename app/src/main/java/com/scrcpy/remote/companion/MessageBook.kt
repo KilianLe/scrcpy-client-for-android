@@ -34,7 +34,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The conversations of the apps the user chose, put together from their notifications. Kept in memory
+ * The conversations of the apps the user chose, put together from their notifications and from what
+ * those apps show while the phone is used. Kept in memory
  * only: nothing of it is ever written to the disk or to the log, and it is gone with the process.
  */
 internal object MessageBook {
@@ -109,27 +110,71 @@ internal object MessageBook {
     }
 
     /**
-     * Adds what the user writes on the phone, which no notification tells, to the conversation that
-     * [rows] show. In doubt about which one it is, it does nothing.
+     * Copies the conversation that [page] shows: what the user writes on the phone, which no notification
+     * tells, what comes meanwhile and what was said before. In doubt about which one it is, it does nothing.
      */
-    fun shown(context: Context, packageName: String, rows: List<PageRow>) {
+    fun shown(context: Context, packageName: String, page: PhonePage.Conversation) {
+        val rows = page.rows
         // Not while a notification is being put with what is known.
         scope.launch(reading) {
             val id = synchronized(book) {
                 val chats = book.values.filter { it.packageName == packageName }.map { it.chat }
-                val chat = ScreenMessages.chatOf(rows, chats) ?: return@launch
-                val known = book[chat.id] ?: return@launch
-                val new = ScreenMessages.newIn(rows, chat, System.currentTimeMillis())
-                val lines = (chat.lines + new).sortedBy { it.atMs }.takeLast(Chats.MAX_LINES)
-                if (lines == chat.lines) return@launch
-                known.seen += new.map { it.id }
+                val found = ScreenMessages.chatOf(rows, chats, page.isAtEnd)
+                val known = (if (found != null) book[found.id] else newOf(context, packageName, rows, chats)) ?: return@launch
+                val chat = known.chat
+                // Messenger says who wrote each message.
+                val isAlone = packageName != ChatScreen.MESSENGER && known.key?.isGroup != true && ScreenMessages.isAlone(rows, chat)
+                val isAtEnd = page.isAtEnd || found == null
+                val new = ScreenMessages.newIn(rows, chat, System.currentTimeMillis(), isAtEnd, isAlone)
+                val room = Chats.MAX_LINES - chat.lines.size - new.size
+                val older = ScreenMessages.olderIn(rows, chat, isAlone, room)
+                val lines = (older + chat.lines + new).sortedBy { it.atMs }.takeLast(Chats.MAX_LINES)
+                if (lines.isEmpty() || lines == chat.lines) return@launch
+                known.seen += (older + new).map { it.id }
                 known.seen.retainAll(lines.mapTo(mutableSetOf()) { it.id })
                 // Who has answered has read what came before.
                 known.chat = chat.copy(lines = lines, unread = if (lines.last().sender.isEmpty()) 0 else chat.unread)
+                book[chat.id] = known
+                keepLatest()
                 chat.id
             }
             tell(context, id, new = false)
         }
+    }
+
+    /** A conversation the user writes in and that no notification has told about, or null in doubt. */
+    private fun newOf(context: Context, packageName: String, rows: List<PageRow>, chats: List<Chat>): Known? {
+        val title = titleOf(ScreenMessages.newTitleIn(rows))
+        val app = appName(context, packageName)
+        // It may be one of those that are known, on a part of it that is not.
+        if (title.isEmpty() || title.equals(app, ignoreCase = true) || chats.any { it.title.equals(title, ignoreCase = true) }) return null
+        val id = Chats.idOf("$packageName|screen|$title")
+        return Known(packageName, Chat(id, app, title, 0, canReply = true, canReact = false, lines = emptyList())).apply {
+            key = ChatKey(title, isGroup = null, shortcuts = emptySet(), notification = "")
+        }
+    }
+
+    /** Those that are not read stay longer. */
+    private fun keepLatest() {
+        while (book.size > Chats.MAX_CHATS) {
+            val byUse = compareBy<Map.Entry<String, Known>>({ it.value.chat.unread > 0 }, { it.value.chat.lines.last().atMs })
+            val oldest = book.entries.minWithOrNull(byUse)?.key ?: return
+            book.remove(oldest)
+        }
+    }
+
+    /** The app and the name of a conversation that only the screen has told about, to be looked for there. */
+    fun onlySeen(id: String): Pair<String, String>? = synchronized(book) {
+        book[id]?.takeIf { it.open == null && it.answer == null }?.let { it.packageName to it.chat.title }
+    }
+
+    /** The app has sent [text] with its own button. */
+    fun sent(context: Context, id: String, text: String) {
+        change(id) { chat ->
+            val mine = listOfNotNull(Chats.lineOf(System.currentTimeMillis(), null, text, hasPicture = false))
+            chat.copy(lines = Chats.merged(chat.lines, mine), unread = 0)
+        }
+        tell(context, id, new = false)
     }
 
     /** The user no longer wants an app on the watch. */
@@ -173,11 +218,7 @@ internal object MessageBook {
             Log.w(TAG, "The app takes no answer any more")
             return RemoteStatus.NOT_SENT
         }
-        change(id) { chat ->
-            val mine = listOfNotNull(Chats.lineOf(System.currentTimeMillis(), null, text, hasPicture = false))
-            chat.copy(lines = Chats.merged(chat.lines, mine), unread = 0)
-        }
-        tell(context, id, new = false)
+        sent(context, id, text)
         return RemoteStatus.DONE
     }
 
@@ -282,9 +323,7 @@ internal object MessageBook {
                 canMarkRead = entry.markRead != null,
                 lines = lines.map { it.copy(hasPicture = it.id in entry.pictures) },
             )
-            if (book.size > Chats.MAX_CHATS) {
-                book.entries.minByOrNull { it.value.chat.lines.last().atMs }?.let { book.remove(it.key) }
-            }
+            keepLatest()
         }
         if (new > 0 || lines != shown) tell(context, id, new = alerts && new > 0)
     }
