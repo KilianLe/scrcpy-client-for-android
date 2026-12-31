@@ -17,7 +17,8 @@ object ChatSearch {
         NEW,
     }
 
-    private const val GOOGLE_MESSAGES = "com.google.android.apps.messaging"
+    const val GOOGLE_MESSAGES = "com.google.android.apps.messaging"
+    const val SIGNAL = "org.thoughtcrime.securesms"
     private const val MAX_FOUND = 12
 
     /** Digits that are enough for a number. */
@@ -45,8 +46,12 @@ object ChatSearch {
     )
 
     /** In the order they are to be tried. */
-    fun doorsOf(packageName: String): List<Door> =
-        if (packageName == GOOGLE_MESSAGES) listOf(Door.NEW, Door.SEARCH) else listOf(Door.SEARCH)
+    fun doorsOf(packageName: String): List<Door> = when (packageName) {
+        GOOGLE_MESSAGES -> listOf(Door.NEW, Door.SEARCH)
+        // Its search only knows those who were written to before.
+        SIGNAL -> listOf(Door.SEARCH, Door.NEW)
+        else -> listOf(Door.SEARCH)
+    }
 
     fun isDoor(name: String, door: Door): Boolean = (if (door == Door.SEARCH) search else new).matches(plain(name))
 
@@ -80,6 +85,9 @@ object ChatSearch {
         return if (first.length > MAX_INITIALS) first else parts.firstOrNull { matches(it, query) } ?: first
     }
 
+    /** Whether a row of the results is the one of [name], and not only about it. */
+    fun isCalled(text: String, name: String): Boolean = plain(nameIn(text, name)) == plain(name)
+
     /** Whether the page around the messages of [rows] says that they are with [name]. */
     fun isWith(rows: List<PageRow>, name: String): Boolean {
         val wanted = plain(name)
@@ -91,6 +99,7 @@ object ChatSearch {
     private val marks = Regex("\\p{Mn}+")
     private val between = Regex("[^\\p{L}\\p{N}]+")
 
-    private fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
+    /** In small letters, without accents nor marks. */
+    internal fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
         .replace(marks, "").lowercase(Locale.ROOT).replace(between, " ").trim()
 }

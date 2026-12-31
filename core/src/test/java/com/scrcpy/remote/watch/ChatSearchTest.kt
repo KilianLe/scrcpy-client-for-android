@@ -25,6 +25,15 @@ class ChatSearchTest {
         }
     }
 
+    @Test fun signalIsSearchedThenAskedForItsContacts() {
+        assertEquals(listOf(Door.SEARCH, Door.NEW), ChatSearch.doorsOf(ChatSearch.SIGNAL))
+        assertEquals(listOf(Door.NEW, Door.SEARCH), ChatSearch.doorsOf(ChatSearch.GOOGLE_MESSAGES))
+        assertEquals(listOf(Door.SEARCH), ChatSearch.doorsOf("com.whatsapp"))
+        assertTrue(ChatSearch.isDoor("New chat", Door.NEW))
+        assertTrue(ChatSearch.isCalled("L\u00E9a Martin \u00B7 Hier \u00B7 \u00C0 demain", "lea martin"))
+        assertFalse(ChatSearch.isCalled("Famille \u00B7 Hier \u00B7 L\u00E9a Martin : on mange ?", "L\u00E9a Martin"))
+    }
+
     @Test fun onlyTheButtonThatSendsTheTextIsPressed() {
         for (name in listOf("Envoyer", "Send", "Envoyer un message", "Envoyer le SMS", "Send encrypted message")) {
             assertTrue(name, ChatSearch.isSend(name))
