@@ -804,7 +804,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                 }
             }
             // What the user asks for goes before the next picture.
-            if (isFound && (wholePress != null || wholeAsked != null || readPicture(id))) continue
+            if (isFound && (wholePress != null || wholeAsked != null || readPictures(id))) continue
             val pause = when {
                 _whole.value?.isLoading == true -> PAGE_SOON_MS
                 // The app may still be loading it.
@@ -870,6 +870,13 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             return false
         }
         showWhole(id) { now ->
+    /** All those the phone shows, one after the other, without reading its page again in between. True when any has come. */
+    private suspend fun readPictures(id: String): Boolean {
+        var count = 0
+        while (count < MAX_PICTURES_IN_A_ROW && wholePress == null && wholeAsked == null && readPicture(id)) count++
+        return count > 0
+    }
+
             if (now.talk.turn != talk.turn) return@showWhole now
             val pictures = now.pictures - number + (number to WholePicture(heightOf(row), picture))
             now.copy(
@@ -1863,9 +1870,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         const val MAX_KNOWN_PICTURES = 12
         const val MAX_WHOLE_PICTURES = 24
         const val MAX_KEPT_WHOLES = 4
-        const val MAX_PICTURE_TRIES = 5
+        const val MAX_PICTURES_IN_A_ROW = 4
+        const val MAX_PICTURE_TRIES = 8
         const val MAX_PICTURE_STEPS = 8
-        const val PICTURE_AGAIN_MS = 1_500L
+        const val PICTURE_AGAIN_MS = 700L
 
         /** Rows on each side of what is read whose pictures are wanted. */
         const val PICTURES_AROUND = 3

@@ -66,6 +66,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
+import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
@@ -539,13 +540,16 @@ private fun PictureToCome(note: PictureNote?, @StringRes text: Int?, onAsk: () -
             .clickable(enabled = text != null, role = Role.Button, onClick = onAsk),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            stringResource(text ?: R.string.remote_chat_picture),
-            modifier = Modifier.padding(horizontal = 8.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.caption3,
-            color = MaterialTheme.colors.onSurfaceVariant,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (text == null) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            Text(
+                stringResource(text ?: R.string.remote_chat_picture_loading),
+                modifier = Modifier.padding(horizontal = 8.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.caption3,
+                color = MaterialTheme.colors.onSurfaceVariant,
+            )
+        }
     }
 }
 

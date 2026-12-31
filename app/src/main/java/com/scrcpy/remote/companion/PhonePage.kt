@@ -112,35 +112,42 @@ internal object PhonePage {
         var window: AccessibilityNodeInfo? = null
         var node: AccessibilityNodeInfo? = null
         val found = act(context, requestId) { page ->
-            val shown = shownIn(page)
-            val rows = rowsOf(shown)
-            val index = rows.indexOfFirst { it.id == row && it.kind == PageRowKind.PICTURE }
-            if (index >= 0) {
-                window = page
-                node = shown[shown.size - rows.size + index].node
-            } else {
-                lastPicture = "the row has changed"
-            }
-            RemoteReply(requestId, if (index >= 0) RemoteStatus.DONE else RemoteStatus.NOT_FOUND)
+            window = page
+            node = pictureIn(page, row)
+            if (node == null) lastPicture = "the row has changed"
+            RemoteReply(requestId, if (node != null) RemoteStatus.DONE else RemoteStatus.NOT_FOUND)
         }
         if (found.status != RemoteStatus.DONE) return found
-        val picture = cut(window ?: return found, node ?: return found)?.let(MessagePictures::encode)
+        val picture = cut(window ?: return found, node ?: return found, row)?.let(MessagePictures::encode)
             ?: return RemoteReply(requestId, RemoteStatus.NOT_FOUND)
         return RemoteReply(requestId, RemoteStatus.ICON, icon = picture)
     }
 
+    private fun pictureIn(page: AccessibilityNodeInfo, row: String): AccessibilityNodeInfo? {
+        val shown = shownIn(page)
+        val rows = rowsOf(shown)
+        val index = rows.indexOfFirst { it.id == row && it.kind == PageRowKind.PICTURE }
+        return if (index >= 0) shown[shown.size - rows.size + index].node else null
+    }
+
     /**
-     * The part of the screen where [node] is, once there is something in it. Like the messages, it is
-     * only ever kept in memory.
+     * The part of the screen where the picture is, once there is something in it. Like the messages, it is
+     * only ever kept in memory. [row] finds it again when the app has built its page anew, as Messenger
+     * does once the picture is loaded.
      */
-    private suspend fun cut(window: AccessibilityNodeInfo, node: AccessibilityNodeInfo): Bitmap? {
+    private suspend fun cut(window: AccessibilityNodeInfo, first: AccessibilityNodeInfo, row: String): Bitmap? {
         val notes = mutableListOf<String>()
+        var node = first
         for (round in 0 until MAX_PICTURE_ROUNDS) {
             if (round > 0) {
                 delay(PICTURE_AGAIN_MS)
                 if (!node.refresh()) {
-                    notes += "gone"
-                    break
+                    val again = if (window.refresh()) pictureIn(window, row) else null
+                    if (again == null) {
+                        notes += "gone"
+                        break
+                    }
+                    node = again
                 }
             }
             // Not every app lets its window be pictured alone: the whole screen is then tried too.
