@@ -14,6 +14,7 @@ import com.scrcpy.remote.watch.MessageRows
 import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PageRowKind
 import com.scrcpy.remote.watch.PhonePages
+import com.scrcpy.remote.watch.PictureCheck
 import com.scrcpy.remote.watch.PictureNote
 import com.scrcpy.remote.watch.ReactionWords
 import com.scrcpy.remote.watch.RemoteReply
@@ -48,10 +49,14 @@ internal object PhonePage {
     /** In dp. An answer of a poll, with its votes. */
     private const val MAX_CHOICE_HEIGHT = 96
     private val boxNames = listOf("CheckBox", "Radio", "Switch")
-    private const val PICTURE_TIMEOUT_MS = 1_500L
+    private const val PICTURE_TIMEOUT_MS = 2_000L
 
-    /** Android refuses two pictures of the screen in a row. */
-    private const val PICTURE_AGAIN_MS = 400L
+    /** Android refuses two pictures of the screen in a row, and one of a conversation may still be loading. */
+    private const val PICTURE_AGAIN_MS = 500L
+    private const val MAX_PICTURE_ROUNDS = 3
+
+    /** In pixels. Less of a picture shows nothing. */
+    private const val MIN_PART = 24
 
     /** [pressed] is what reacts for it, when that is a part of it. */
     private class Shown(val row: ShownRow, val node: AccessibilityNodeInfo, val pressed: AccessibilityNodeInfo = node) {
@@ -63,6 +68,10 @@ internal object PhonePage {
     @Volatile
     var lastReport: String? = null
         private set
+
+    /** How the last picture was obtained, or why it was not. */
+    @Volatile
+    private var lastPicture = "none"
 
     fun read(context: Context, requestId: String): RemoteReply = act(context, requestId) { rowsReply(requestId, shownIn(it)) }
 
@@ -93,43 +102,81 @@ internal object PhonePage {
      */
     suspend fun picture(context: Context, requestId: String, row: String): RemoteReply {
         var window: AccessibilityNodeInfo? = null
-        var place: Rect? = null
+        var node: AccessibilityNodeInfo? = null
         val found = act(context, requestId) { page ->
             val shown = shownIn(page)
             val rows = rowsOf(shown)
             val index = rows.indexOfFirst { it.id == row && it.kind == PageRowKind.PICTURE }
             if (index >= 0) {
                 window = page
-                place = boundsOf(shown[shown.size - rows.size + index].node)
+                node = shown[shown.size - rows.size + index].node
+            } else {
+                lastPicture = "the row has changed"
             }
             RemoteReply(requestId, if (index >= 0) RemoteStatus.DONE else RemoteStatus.NOT_FOUND)
         }
         if (found.status != RemoteStatus.DONE) return found
-        val picture = cut(window ?: return found, place ?: return found)?.let(MessagePictures::encode)
+        val picture = cut(window ?: return found, node ?: return found)?.let(MessagePictures::encode)
             ?: return RemoteReply(requestId, RemoteStatus.NOT_FOUND)
         return RemoteReply(requestId, RemoteStatus.ICON, icon = picture)
     }
 
-    /** The part of the screen at [place]. Like the messages, it is only ever kept in memory. */
-    private suspend fun cut(window: AccessibilityNodeInfo, place: Rect): Bitmap? {
-        val screen = screenOf(window) ?: run {
-            delay(PICTURE_AGAIN_MS)
-            screenOf(window)
-        } ?: return null
-        val part = Rect(place)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // It starts at the corner of the window, which may not be the one of the screen.
-            val corner = boundsOf(window)
-            part.offset(-corner.left, -corner.top)
+    /**
+     * The part of the screen where [node] is, once there is something in it. Like the messages, it is
+     * only ever kept in memory.
+     */
+    private suspend fun cut(window: AccessibilityNodeInfo, node: AccessibilityNodeInfo): Bitmap? {
+        val notes = mutableListOf<String>()
+        for (round in 0 until MAX_PICTURE_ROUNDS) {
+            if (round > 0) {
+                delay(PICTURE_AGAIN_MS)
+                if (!node.refresh()) {
+                    notes += "gone"
+                    break
+                }
+            }
+            // Not every app lets its window be pictured alone: the whole screen is then tried too.
+            val isWindow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && round % 2 == 0
+            val screen = screenOf(window, isWindow)
+            val part = screen?.let { partOf(it, window, node) }
+            val problem = when {
+                screen == null -> "error ${YouTubeAccessService.current?.pictureError ?: "timeout"}"
+                part == null -> "outside of ${screen.width}x${screen.height}"
+                PictureCheck.isEmpty(pointsOf(part)) -> "empty"
+                else -> null
+            }
+            notes += "${if (isWindow) "window" else "screen"} ${problem ?: "ok"}"
+            if (problem == null) {
+                lastPicture = notes.joinToString()
+                return part
+            }
         }
-        if (!part.intersect(0, 0, screen.width, screen.height)) return null
+        lastPicture = notes.joinToString()
+        return null
+    }
+
+    private fun partOf(screen: Bitmap, window: AccessibilityNodeInfo, node: AccessibilityNodeInfo): Bitmap? {
+        val part = boundsOf(node)
+        val around = Rect()
+        window.window?.getBoundsInScreen(around) ?: window.getBoundsInScreen(around)
+        // The picture of a window that does not fill the screen starts at its corner.
+        if (screen.width < around.right || screen.height < around.bottom) part.offset(-around.left, -around.top)
+        if (!part.intersect(0, 0, screen.width, screen.height) || minOf(part.width(), part.height()) < MIN_PART) return null
         return Bitmap.createBitmap(screen, part.left, part.top, part.width(), part.height())
     }
 
-    private suspend fun screenOf(window: AccessibilityNodeInfo): Bitmap? = withTimeoutOrNull(PICTURE_TIMEOUT_MS) {
+    /** From all over [picture], but for its edges, which may be round. */
+    private fun pointsOf(picture: Bitmap): IntArray {
+        val side = PictureCheck.POINTS
+        return IntArray(side * side) { index ->
+            picture.getPixel(picture.width * (index % side + 1) / (side + 1), picture.height * (index / side + 1) / (side + 1))
+        }
+    }
+
+    private suspend fun screenOf(window: AccessibilityNodeInfo, isWindow: Boolean): Bitmap? = withTimeoutOrNull(PICTURE_TIMEOUT_MS) {
         val service = YouTubeAccessService.current
         when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> service?.pictureOf(window.windowId)
+            isWindow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> service?.pictureOf(window.windowId)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> service?.picture()
             else -> null
         }
@@ -157,7 +204,7 @@ internal object PhonePage {
                 else -> ReactionWords.of(text)?.name
             }
         }
-        lastReport = "${window.packageName}\n$rows\n---\n" + outlineOf(window, note)
+        lastReport = "${window.packageName}\nlast picture: $lastPicture\n$rows\n---\n" + outlineOf(window, note)
         RemoteReply(requestId, RemoteStatus.DONE)
     }
 

@@ -225,6 +225,8 @@ internal data class WholeChat(
     val startAt: Int? = null,
     /** What was seen of its pictures, by the numbers of their rows. */
     val pictures: Map<Int, WholePicture> = emptyMap(),
+    /** Those the phone could not show, until the user asks for them again. */
+    val missed: Set<Int> = emptySet(),
     /** The number of the row that is being pressed on the phone. */
     val pressed: Int? = null,
     val isLoading: Boolean = true,
@@ -338,6 +340,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     /** How many times each picture was asked for. */
     private val pictureTries = mutableMapOf<Int, Int>()
+
+    /** How many times the phone was scrolled towards each of them. */
+    private val pictureSteps = mutableMapOf<Int, Int>()
 
     /** The row in the middle of the conversation on the watch, or null at its end. */
     private var readingAt: Int? = null
@@ -617,14 +622,14 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         val news = chat?.let { newsIn(it, it.unread) }.orEmpty()
         val isKept = news.isEmpty() || readingAt != null
         if (before != null && isKept) {
-            _whole.value = before.copy(isLoading = true, problem = null, startAt = readingAt, pressed = null)
+            _whole.value = before.copy(isLoading = true, problem = null, startAt = readingAt, pressed = null, missed = emptySet())
         } else {
             _whole.value = WholeChat(id, news = news)
         }
         if (shown?.id != id) wholeOpen = false
         wholePress = null
         wholeAsked = null
-        pictureTries.clear()
+        forgetTries()
         wholeJob = viewModelScope.launch { followOnPhone(id) }
     }
 
@@ -668,7 +673,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             val canMove = isFound && !isDrafting
             val wanted = if (canMove && press == null) wholeAsked.also { wholeAsked = null } else null
             val picture = if (canMove && press == null && wanted == null) pictureToReach(whole) else null
-            if (picture != null) pictureTries.merge(picture, 1, Int::plus)
+            if (picture != null && (pictureSteps.merge(picture, 1, Int::plus) ?: 0) >= MAX_PICTURE_STEPS) missPicture(id, picture)
             // What is to be pressed or seen has to be on the phone's screen first.
             val goal = if (canMove) press?.row ?: picture else null
             val older = when {
@@ -729,19 +734,25 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             }
             // What the user asks for goes before the next picture.
             if (isFound && (wholePress != null || wholeAsked != null || readPicture(id))) continue
-            val pause = if (_whole.value?.isLoading == true) PAGE_SOON_MS else PAGE_REFRESH_MS
+            val pause = when {
+                _whole.value?.isLoading == true -> PAGE_SOON_MS
+                // The app may still be loading it.
+                isFound && _whole.value?.let(::pictureShown) != null -> PICTURE_AGAIN_MS
+                else -> PAGE_REFRESH_MS
+            }
             withTimeoutOrNull(pause) { wholeWakeUp.receive() }
         }
     }
 
     private fun showPages(id: String, talk: Talk, startAt: Int?) = showWhole(id) {
         val isOther = talk.turn != it.talk.turn
-        if (isOther) pictureTries.clear()
+        if (isOther) forgetTries()
         it.copy(
             talk = talk,
             // The numbers of the rows are not the same any more.
             startAt = startAt.takeIf { _ -> !isOther || it.talk.rows.isEmpty() },
             pictures = if (isOther) emptyMap() else it.pictures,
+            missed = if (isOther) emptySet() else it.missed,
             isLoading = false,
             problem = null,
             readAtMs = System.currentTimeMillis(),
@@ -765,24 +776,58 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         val middle = readingAt ?: (talk.first + talk.rows.size - 1)
         return (middle - PICTURES_AROUND..middle + PICTURES_AROUND)
             .filter { it !in talk.shownFrom until talk.shownTo && isMissing(whole, it) }
+            .filter { (pictureSteps[it] ?: 0) < MAX_PICTURE_STEPS }
             .minByOrNull { abs(it - middle) }
     }
 
-    /** Asks for one of the pictures that the phone shows now, from the last one. False when there is none to ask for. */
+    /** The next picture to ask for among those the phone shows now: one that fails does not hold up the others. */
+    private fun pictureShown(whole: WholeChat): Int? = (whole.talk.shownFrom until whole.talk.shownTo).reversed()
+        .filter { isMissing(whole, it) }.minByOrNull { pictureTries[it] ?: 0 }
+
+    /** Asks for one of the pictures that the phone shows now, from the last one. True when it has come. */
     private suspend fun readPicture(id: String): Boolean {
         val whole = _whole.value?.takeIf { it.id == id } ?: return false
         val talk = whole.talk
-        val number = (talk.shownFrom until talk.shownTo).lastOrNull { isMissing(whole, it) } ?: return false
+        val number = pictureShown(whole) ?: return false
         val row = talk.rows[number - talk.first]
-        pictureTries.merge(number, 1, Int::plus)
-        val icon = ask(RemoteCommand.PagePicture(row.id))?.icon ?: return true
-        val picture = withContext(Dispatchers.Default) { decodePicture(icon, MAX_CHAT_PICTURE_PX) } ?: return true
+        val tries = pictureTries.merge(number, 1, Int::plus) ?: 0
+        val icon = ask(RemoteCommand.PagePicture(row.id))?.icon
+        val picture = withContext(Dispatchers.Default) { decodePicture(icon, MAX_CHAT_PICTURE_PX) }
+        if (picture == null) {
+            if (tries >= MAX_PICTURE_TRIES) missPicture(id, number)
+            return false
+        }
         showWhole(id) { now ->
             if (now.talk.turn != talk.turn) return@showWhole now
             val pictures = now.pictures - number + (number to WholePicture(heightOf(row), picture))
-            now.copy(pictures = pictures.entries.toList().takeLast(MAX_WHOLE_PICTURES).associate { it.key to it.value })
+            now.copy(
+                pictures = pictures.entries.toList().takeLast(MAX_WHOLE_PICTURES).associate { it.key to it.value },
+                missed = now.missed - number,
+            )
         }
         return true
+    }
+
+    private fun missPicture(id: String, number: Int) = showWhole(id) {
+        if (number in it.pictures) it else it.copy(missed = it.missed + number)
+    }
+
+    private fun forgetTries() {
+        pictureTries.clear()
+        pictureSteps.clear()
+    }
+
+    /** Asks again for a picture that did not come. */
+    fun retryPicture(number: Int) {
+        val whole = _whole.value ?: return
+        if (whole.problem != null) {
+            followWhole(whole.id)
+            return
+        }
+        pictureTries.remove(number)
+        pictureSteps.remove(number)
+        _whole.value = whole.copy(missed = whole.missed - number)
+        wholeWakeUp.trySend(Unit)
     }
 
     /** Votes in a poll, or opens its page when it [opens] one. */
@@ -1541,7 +1586,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         const val MAX_KNOWN_PICTURES = 12
         const val MAX_WHOLE_PICTURES = 24
         const val MAX_KEPT_WHOLES = 4
-        const val MAX_PICTURE_TRIES = 4
+        const val MAX_PICTURE_TRIES = 5
+        const val MAX_PICTURE_STEPS = 8
+        const val PICTURE_AGAIN_MS = 1_500L
 
         /** Rows on each side of what is read whose pictures are wanted. */
         const val PICTURES_AROUND = 3

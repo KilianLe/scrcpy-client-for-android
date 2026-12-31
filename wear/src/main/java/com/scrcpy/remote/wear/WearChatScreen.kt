@@ -174,6 +174,8 @@ internal class ChatActions(
     val onRead: () -> Unit,
     /** Presses a row on the phone. True when it opens a page of its own there. */
     val onPress: (Int, Boolean) -> Unit,
+    /** Asks again for the picture of a row. */
+    val onRetry: (Int) -> Unit,
     val onReading: (Int?) -> Unit,
     /** True for older messages, and false for the latest ones. */
     val onScroll: (Boolean) -> Unit,
@@ -315,7 +317,13 @@ private fun SpecialRow(row: PageRow, number: Int, whole: WholeChat, actions: Cha
         when (row.kind) {
             PageRowKind.PICTURE -> {
                 val seen = whole.pictures[number]
-                if (seen != null) Picture(seen.picture, actions.onPicture) else PictureToCome(PictureNote.of(row.text))
+                if (seen != null) {
+                    Picture(seen.picture, actions.onPicture)
+                } else {
+                    PictureToCome(PictureNote.of(row.text), isMissed = number in whole.missed || whole.problem != null) {
+                        actions.onRetry(number)
+                    }
+                }
             }
             PageRowKind.CHOICE, PageRowKind.CHOSEN -> PollAnswer(
                 row.text,
@@ -366,14 +374,21 @@ private fun VoiceButton(name: String, isBusy: Boolean, onClick: () -> Unit) {
 
 /** Takes the room of the picture until it is there, so that nothing moves under the finger. */
 @Composable
-private fun PictureToCome(note: PictureNote?) {
+private fun PictureToCome(note: PictureNote?, isMissed: Boolean, onRetry: () -> Unit) {
     val shape = if (note == null || note.height == 0) 1f else (note.width.toFloat() / note.height).coerceIn(0.5f, 2f)
     Box(
-        Modifier.width(PICTURE_WIDTH).aspectRatio(shape).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colors.surface),
+        Modifier
+            .width(PICTURE_WIDTH)
+            .aspectRatio(shape)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colors.surface)
+            .clickable(enabled = isMissed, role = Role.Button, onClick = onRetry),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            stringResource(R.string.remote_chat_picture),
+            stringResource(if (isMissed) R.string.remote_chat_picture_retry else R.string.remote_chat_picture),
+            modifier = Modifier.padding(horizontal = 8.dp),
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.caption3,
             color = MaterialTheme.colors.onSurfaceVariant,
         )

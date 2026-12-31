@@ -176,6 +176,11 @@ class YouTubeAccessService : AccessibilityService() {
         if (!dispatchGesture(gesture, done, null)) waiting.resume(false)
     }
 
+    /** Why Android gave no picture the last time, or null when it did. */
+    @Volatile
+    internal var pictureError: Int? = null
+        private set
+
     @RequiresApi(Build.VERSION_CODES.R)
     internal suspend fun picture(): Bitmap? = suspendCancellableCoroutine { waiting ->
         takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, resuming(waiting))
@@ -189,6 +194,10 @@ class YouTubeAccessService : AccessibilityService() {
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun resuming(waiting: CancellableContinuation<Bitmap?>) = object : TakeScreenshotCallback {
+        init {
+            pictureError = null
+        }
+
         override fun onSuccess(screenshot: ScreenshotResult) {
             // The picture belongs to the graphics chip and cannot be cut up from there.
             val copy = screenshot.hardwareBuffer.use { buffer ->
@@ -198,7 +207,10 @@ class YouTubeAccessService : AccessibilityService() {
             waiting.resume(copy)
         }
 
-        override fun onFailure(errorCode: Int) = waiting.resume(null)
+        override fun onFailure(errorCode: Int) {
+            pictureError = errorCode
+            waiting.resume(null)
+        }
     }
 
     companion object {

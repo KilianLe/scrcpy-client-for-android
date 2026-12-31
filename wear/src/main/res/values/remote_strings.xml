@@ -114,6 +114,7 @@
     <string name="remote_chats_none">The messages your phone receives from now on will be here.</string>
     <string name="remote_chat_me">Me</string>
     <string name="remote_chat_picture">Picture</string>
+    <string name="remote_chat_picture_retry">Picture not loaded. Tap to try again.</string>
     <string name="remote_chat_voice">Voice message</string>
     <string name="remote_chat_voice_where">Sound on the phone</string>
     <string name="remote_chat_react">React</string>
