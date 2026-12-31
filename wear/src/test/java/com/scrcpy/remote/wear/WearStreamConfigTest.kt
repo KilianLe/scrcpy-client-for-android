@@ -11,6 +11,14 @@ import org.junit.Test
 
 class WearStreamConfigTest {
 
+    @Test fun aPictureIsChosenAmongThree() {
+        assertEquals(PictureQuality.NORMAL, WearStreamConfig().quality)
+        for (quality in PictureQuality.entries) assertEquals(quality, WearStreamConfig().withQuality(quality).quality)
+        val own = WearStreamConfig(maxSize = 1080, turnScreenOff = true)
+        assertEquals(null, own.quality)
+        assertEquals(true, own.withQuality(PictureQuality.FINE).turnScreenOff)
+    }
+
     @Test fun streamConfigOptionsCycleInOrder() {
         var config = WearStreamConfig()
         assertEquals(720, config.maxSize)

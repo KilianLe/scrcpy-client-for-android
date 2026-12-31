@@ -43,12 +43,14 @@ class ChatsTest {
 
     @Test fun damagedConversationsAreRefused() {
         val id = WatchRemoteProtocol.NO_REQUEST
-        val header = "0123456789abcdef\tMessenger\tLéa\t1\t1\t1"
+        val header = "0123456789abcdef\tMessenger\tLéa\t1\t1\t1\t0"
         fun decode(vararg rows: String) =
             WatchRemoteProtocol.decodeReply((listOf("1", id, "CHAT") + rows).joinToString("\n").toByteArray())
         assertEquals("Léa", decode(header)?.chat?.title)
         assertNull(decode())
-        assertNull(decode("0123456789abcdef\tMessenger\tLéa\t-1\t1\t1"))
+        assertNull(decode("0123456789abcdef\tMessenger\tLéa\t-1\t1\t1\t0"))
+        assertNull(decode("0123456789abcdef\tMessenger\tLéa\t1\t1\t1"))
+        assertEquals(true, decode("0123456789abcdef\tMessenger\tLéa\t1\t1\t1\t1")?.chat?.canMarkRead)
         assertNull(decode(header, "0123abcd\t5\tLéa\tCoucou\t0"))
         assertNull(decode(header, "0123abcd\t5\tLéa\tCoucou\t0\tKISS"))
         assertNull(decode(header, "0123abcd\t5\tLéa\tCou  cou\t0\t"))

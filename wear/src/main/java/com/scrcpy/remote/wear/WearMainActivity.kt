@@ -171,6 +171,8 @@ class WearMainActivity : ComponentActivity() {
                             dictateNow = pendingDictation,
                             onDictationStarted = { pendingDictation = false },
                             onOpenScreen = ::openPhoneScreen,
+                            streamConfig = streamConfig,
+                            onStreamConfig = viewModel::updateStreamConfig,
                         )
                         if (lookingForPhone) {
                             BackHandler { openingScreen?.cancel() }

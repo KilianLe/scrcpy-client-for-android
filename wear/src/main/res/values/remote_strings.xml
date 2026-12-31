@@ -181,4 +181,41 @@
         <item>I\'ll call you back</item>
         <item>Thanks!</item>
     </string-array>
+    <string name="remote_settings">Settings</string>
+    <string name="remote_settings_face">Watch face and Claude</string>
+    <string name="remote_settings_phone_gone">The phone does not answer: its own settings cannot be changed now.</string>
+    <string name="remote_normal">Normal</string>
+    <string name="remote_automatic">Automatic</string>
+    <string name="remote_set_ads">Skip the ads</string>
+    <string name="remote_set_ads_note">On YouTube, as soon as possible</string>
+    <string name="remote_set_resume">Back to the video</string>
+    <string name="remote_set_resume_note">After reading a message</string>
+    <string name="remote_set_lyrics">Lyrics at once</string>
+    <string name="remote_set_lyrics_note">When Deezer opens</string>
+    <string name="remote_set_titles">Scroll long titles</string>
+    <string name="remote_set_crown">Volume with the crown</string>
+    <string name="remote_crown_slow">Precise</string>
+    <string name="remote_crown_fast">Fast</string>
+    <string name="remote_set_way">Connection</string>
+    <string name="remote_by_wifi">Wi-Fi</string>
+    <string name="remote_set_quality">Picture</string>
+    <string name="remote_quality_light">Light</string>
+    <string name="remote_quality_fine">Sharp</string>
+    <string name="remote_quality_own">Custom</string>
+    <string name="remote_set_hotspot">Hotspot by itself</string>
+    <string name="remote_set_hotspot_note">Without Wi-Fi. Uses more battery.</string>
+    <string name="remote_set_dark">Phone\'s screen dark meanwhile</string>
+    <string name="remote_save_hotspot_title">Once only</string>
+    <string name="remote_save_hotspot_how">The watch has to know the phone\'s hotspot. This turns it on for a few minutes: choose it in the Wi-Fi list, then enter its password.</string>
+    <string name="remote_save_hotspot">Save the hotspot</string>
+    <string name="remote_set_whole">Whole conversations</string>
+    <string name="remote_set_whole_note">Opens them on the phone. Otherwise, notifications only.</string>
+    <string name="remote_set_pictures">Load the pictures</string>
+    <string name="remote_set_read">Mark as read</string>
+    <string name="remote_set_read_note">In the app, once at the end</string>
+    <string name="remote_set_face">First on the face</string>
+    <string name="remote_set_claude">Claude opens on</string>
+    <string name="remote_chat_unopened_choice">Only what the notifications said, as chosen in the settings.</string>
+    <string name="remote_chat_picture_ask">Tap to see the picture.</string>
+    <string name="remote_chat_picture_see">See the picture</string>
 </resources>

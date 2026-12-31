@@ -3,6 +3,7 @@ package com.scrcpy.remote.companion
 import android.content.Context
 import android.content.Intent
 import com.scrcpy.remote.watch.MediaState
+import com.scrcpy.remote.watch.PhoneSetting
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteStatus
 import com.scrcpy.remote.watch.StoredShortcut
@@ -44,6 +45,13 @@ internal class RemoteShortcutStore(context: Context) {
 
     /** Those whose pages may be read on the screen too: Snapchat only gives its notifications. */
     val readApps: Set<String> get() = messageApps - SNAPCHAT
+
+    /** Chosen on the watch. */
+    fun isOn(setting: PhoneSetting): Boolean = prefs.getBoolean(keyOf(setting), true)
+
+    fun change(setting: PhoneSetting, on: Boolean) = prefs.edit().putBoolean(keyOf(setting), on).apply()
+
+    private fun keyOf(setting: PhoneSetting) = "setting_" + setting.name
 
     /** Where wireless debugging was last found, or 0. */
     var debugPort: Int

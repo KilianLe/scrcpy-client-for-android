@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -169,12 +170,14 @@ private fun Monogram(chat: Chat) {
 internal class ChatActions(
     val onLine: (ChatLine) -> Unit,
     val onPicture: (ImageBitmap) -> Unit,
+    /** Asks for the picture of a message, or null when they come by themselves. */
+    val onLoad: ((ChatLine) -> Unit)?,
     val onReply: () -> Unit,
     /** The last message has been seen. */
     val onRead: () -> Unit,
     /** Presses a row on the phone. True when it opens a page of its own there. */
     val onPress: (Int, Boolean) -> Unit,
-    /** Asks again for the picture of a row. */
+    /** Asks for the picture of a row, again or because they do not come by themselves. */
     val onRetry: (Int) -> Unit,
     val onReading: (Int?) -> Unit,
     /** True for older messages, and false for the latest ones. */
@@ -190,11 +193,17 @@ internal class ChatActions(
 /**
  * A tap on a message is to react to it. What the notifications told is there at once, and the whole
  * conversation takes its place as soon as the phone shows it. Both open on the first message that was
- * not read yet, and the last one being seen is what makes them read.
+ * not read yet, and the last one being seen is what makes them read. [opens]: on the phone too.
  */
 @Composable
-internal fun WearChatScreen(chat: Chat, whole: WholeChat?, pictures: Map<String, ImageBitmap>, actions: ChatActions) {
-    val known = whole?.takeIf { it.id == chat.id && opensByItself(chat) }
+internal fun WearChatScreen(
+    chat: Chat,
+    whole: WholeChat?,
+    pictures: Map<String, ImageBitmap>,
+    opens: Boolean,
+    actions: ChatActions,
+) {
+    val known = whole?.takeIf { it.id == chat.id && opens }
     if (known != null && known.talk.rows.isNotEmpty()) {
         WholeTalk(chat, known, pictures, actions)
         return
@@ -202,7 +211,7 @@ internal fun WearChatScreen(chat: Chat, whole: WholeChat?, pictures: Map<String,
     val group = isGroup(chat)
     // The phone may count them as read as soon as it opens the conversation.
     val unread = remember(chat.id) { chat.unread }
-    val isOpening = opensByItself(chat) && known?.problem == null
+    val isOpening = opens && known?.problem == null
     key(chat.lines.size) {
         val count = chat.lines.size
         val firstNew = if (unread in 1..count) count - unread + 1 else if (unread > 0) 1 else count
@@ -219,22 +228,24 @@ internal fun WearChatScreen(chat: Chat, whole: WholeChat?, pictures: Map<String,
             for (line in chat.lines) {
                 item { Bubble(chat, line, group, pictures[line.id], actions) }
             }
-            item { WholeStatus(known, opensByItself(chat)) }
+            item {
+                val unopened = if (opensByItself(chat)) R.string.remote_chat_unopened_choice else R.string.remote_chat_unopened
+                WholeStatus(known, if (opens) R.string.remote_chat_opening else unopened)
+            }
             if (chat.canReply) {
                 item {
                     ClaudeChip(stringResource(R.string.remote_chat_reply), WearIcons.Mic, primary = true, onClick = actions.onReply)
                 }
             }
-            chatFooter(chat, known, actions)
+            chatFooter(known, opens, actions)
         }
     }
 }
 
 @Composable
-private fun WholeStatus(whole: WholeChat?, opens: Boolean = true) {
-    val text = whole?.problem?.text ?: if (opens) R.string.remote_chat_opening else R.string.remote_chat_unopened
+private fun WholeStatus(whole: WholeChat?, @StringRes otherwise: Int = R.string.remote_chat_opening) {
     Text(
-        stringResource(text),
+        stringResource(whole?.problem?.text ?: otherwise),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
         style = MaterialTheme.typography.caption3,
         color = MaterialTheme.colors.onSurfaceVariant,
@@ -242,9 +253,9 @@ private fun WholeStatus(whole: WholeChat?, opens: Boolean = true) {
     )
 }
 
-private fun ScalingLazyListScope.chatFooter(chat: Chat, whole: WholeChat?, actions: ChatActions) {
+private fun ScalingLazyListScope.chatFooter(whole: WholeChat?, opens: Boolean, actions: ChatActions) {
     if (whole?.problem != null) item { SmallChip(stringResource(R.string.remote_page_refresh), actions.onRefresh) }
-    if (opensByItself(chat)) {
+    if (opens) {
         item { SmallChip(stringResource(R.string.remote_chat_options), actions.onOptions) }
     } else {
         item { SmallChip(stringResource(R.string.remote_open_on_phone), actions.onOpen) }
@@ -303,7 +314,7 @@ private fun WholeTalk(chat: Chat, whole: WholeChat, pictures: Map<String, ImageB
         val isShown = whole.talk.rows.any { it.kind == PageRowKind.PICTURE }
         if (since.isEmpty() && picture != null && !isShown) item { Picture(picture, actions.onPicture) }
         if (whole.problem != null) item { WholeStatus(whole) }
-        chatFooter(chat, whole, actions)
+        chatFooter(whole, opens = true, actions)
     }
 }
 
@@ -320,9 +331,12 @@ private fun SpecialRow(row: PageRow, number: Int, whole: WholeChat, actions: Cha
                 if (seen != null) {
                     Picture(seen.picture, actions.onPicture)
                 } else {
-                    PictureToCome(PictureNote.of(row.text), isMissed = number in whole.missed || whole.problem != null) {
-                        actions.onRetry(number)
+                    val text = when {
+                        number in whole.missed || whole.problem != null -> R.string.remote_chat_picture_retry
+                        whole.wanted?.contains(number) == false -> R.string.remote_chat_picture_ask
+                        else -> null
                     }
+                    PictureToCome(PictureNote.of(row.text), text) { actions.onRetry(number) }
                 }
             }
             PageRowKind.CHOICE, PageRowKind.CHOSEN -> PollAnswer(
@@ -372,9 +386,12 @@ private fun VoiceButton(name: String, isBusy: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Takes the room of the picture until it is there, so that nothing moves under the finger. */
+/**
+ * Takes the room of the picture until it is there, so that nothing moves under the finger. [text]
+ * tells why it is to be tapped, and is null while the picture is on its way.
+ */
 @Composable
-private fun PictureToCome(note: PictureNote?, isMissed: Boolean, onRetry: () -> Unit) {
+private fun PictureToCome(note: PictureNote?, @StringRes text: Int?, onAsk: () -> Unit) {
     val shape = if (note == null || note.height == 0) 1f else (note.width.toFloat() / note.height).coerceIn(0.5f, 2f)
     Box(
         Modifier
@@ -382,11 +399,11 @@ private fun PictureToCome(note: PictureNote?, isMissed: Boolean, onRetry: () -> 
             .aspectRatio(shape)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colors.surface)
-            .clickable(enabled = isMissed, role = Role.Button, onClick = onRetry),
+            .clickable(enabled = text != null, role = Role.Button, onClick = onAsk),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            stringResource(if (isMissed) R.string.remote_chat_picture_retry else R.string.remote_chat_picture),
+            stringResource(text ?: R.string.remote_chat_picture),
             modifier = Modifier.padding(horizontal = 8.dp),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.caption3,
@@ -529,7 +546,9 @@ private fun Bubble(chat: Chat, line: ChatLine, group: Boolean, picture: ImageBit
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
             if (group && !mine) SenderName(line.sender)
             if (picture != null) Picture(picture, actions.onPicture)
-            if (line.text.isNotEmpty() || picture == null) {
+            val load = actions.onLoad?.takeIf { picture == null && line.hasPicture }
+            if (load != null) SmallChip(stringResource(R.string.remote_chat_picture_see)) { load(line) }
+            if (line.text.isNotEmpty() || (picture == null && load == null)) {
                 BubbleText(
                     line.text.ifEmpty { stringResource(R.string.remote_chat_picture) },
                     color = if (mine) colorOf(chat.app) else MaterialTheme.colors.surface,

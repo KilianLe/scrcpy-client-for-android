@@ -21,6 +21,7 @@ import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.MediaState
 import com.scrcpy.remote.watch.PhoneRelay
 import com.scrcpy.remote.watch.PhoneScreen
+import com.scrcpy.remote.watch.PhoneSetting
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RemoteReply
 import com.scrcpy.remote.watch.RemoteRequest
@@ -199,6 +200,12 @@ internal object WatchRemoteHandler {
             RemoteCommand.CloseWay -> {
                 ScreenGate.close(context)
                 return RemoteReply(request.requestId, RemoteStatus.DONE)
+            }
+            RemoteCommand.ListSettings, is RemoteCommand.ChangeSetting -> {
+                val store = RemoteShortcutStore(context)
+                if (command is RemoteCommand.ChangeSetting) store.change(command.setting, command.on)
+                val settings = PhoneSetting.entries.associateWith(store::isOn)
+                return RemoteReply(request.requestId, RemoteStatus.SETTINGS, settings = settings)
             }
             is RemoteCommand.Wake -> return wake(context, request, command.shortcut)
             is RemoteCommand.Media -> {

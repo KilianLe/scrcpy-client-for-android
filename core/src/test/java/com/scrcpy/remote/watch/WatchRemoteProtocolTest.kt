@@ -51,6 +51,9 @@ class WatchRemoteProtocolTest {
             RemoteCommand.OpenWay(),
             RemoteCommand.OpenWay(hotspot = true),
             RemoteCommand.CloseWay,
+            RemoteCommand.ListSettings,
+            RemoteCommand.ChangeSetting(PhoneSetting.SKIP_ADS, on = false),
+            RemoteCommand.ChangeSetting(PhoneSetting.RESUME_VIDEO, on = true),
             RemoteCommand.OnVideo(VideoAction.LIKE),
             RemoteCommand.OnVideo(VideoAction.WATCH_LATER),
             RemoteCommand.OnVideo(VideoAction.WATCH_LATER, "0123456789abcdef"),
@@ -264,6 +267,19 @@ class WatchRemoteProtocolTest {
             "10.0.0.1\t0\t$key\t$print\t0", "10.0.0.1\t65536\t$key\t$print\t0", "10.0.0.1\t1\t$id\t$print\t0",
             "10.0.0.1\t1\t$key\t\t0", "10.0.0.1\t1\t$key\t$print", "$four\t1\t$key\t$print\t0")) {
             assertNull(row, WatchRemoteProtocol.decodeReply("1\n$id\nWAY\n$row".toByteArray()))
+        }
+    }
+
+    @Test fun theSettingsSurviveTheTrip() {
+        for (settings in listOf(PhoneSetting.entries.associateWith { it == PhoneSetting.SKIP_ADS }, emptyMap())) {
+            val reply = RemoteReply(id, RemoteStatus.SETTINGS, settings = settings)
+            assertEquals(reply, WatchRemoteProtocol.decodeReply(WatchRemoteProtocol.encodeReply(reply)))
+        }
+        for (row in listOf("", "SKIP_ADS", "SKIP_ADS\tyes", "OTHER\t1", "SKIP_ADS\t1\t1", "SKIP_ADS\t1\nSKIP_ADS\t0")) {
+            assertNull(row, WatchRemoteProtocol.decodeReply("1\n$id\nSETTINGS\n$row".toByteArray()))
+        }
+        for (argument in listOf("", "\nSKIP_ADS", "\nSKIP_ADS 2", "\nOTHER 1", "\nSKIP_ADS 1 1")) {
+            assertNull(argument, WatchRemoteProtocol.decodeRequest("1\n$id\nCHANGE_SETTING$argument".toByteArray()))
         }
     }
 

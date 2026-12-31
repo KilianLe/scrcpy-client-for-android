@@ -135,7 +135,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
 
     fun resetStreamConfig() = updateStreamConfig { WearStreamConfig() }
 
-    private fun updateStreamConfig(transform: (WearStreamConfig) -> WearStreamConfig) {
+    fun updateStreamConfig(transform: (WearStreamConfig) -> WearStreamConfig) {
         val next = transform(_streamConfig.value)
         _streamConfig.value = next
         prefs.edit().putString(KEY_CONFIG_JSON, next.toJson()).apply()

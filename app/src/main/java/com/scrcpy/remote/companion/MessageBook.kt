@@ -101,7 +101,7 @@ internal object MessageBook {
             val id = synchronized(book) {
                 val (id, known) = book.entries.firstOrNull { it.value.notificationKey == sbn.key } ?: return@launch
                 known.notificationKey = null
-                known.chat = known.chat.copy(unread = 0)
+                known.chat = known.chat.copy(unread = 0, canMarkRead = false)
                 id
             }
             tell(context, id, new = false)
@@ -279,6 +279,7 @@ internal object MessageBook {
                 unread = entry.chat.unread + new,
                 canReply = entry.answer != null,
                 canReact = sbn.packageName == ChatScreen.MESSENGER,
+                canMarkRead = entry.markRead != null,
                 lines = lines.map { it.copy(hasPicture = it.id in entry.pictures) },
             )
             if (book.size > Chats.MAX_CHATS) {

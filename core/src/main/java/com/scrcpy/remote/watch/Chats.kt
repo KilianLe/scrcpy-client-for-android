@@ -35,6 +35,8 @@ data class Chat(
     val canReact: Boolean,
     /** The oldest first. In a list of conversations, only the last one. */
     val lines: List<ChatLine>,
+    /** Its app can be told that it was read without opening it. */
+    val canMarkRead: Boolean = false,
 )
 
 /** Conversations put together from notifications, and their form in messages between phone and watch. */
@@ -45,7 +47,7 @@ object Chats {
     /** An answer given from the watch may come back later in a notification, with another time. */
     private const val ECHO_MS = 5 * 60_000L
 
-    private const val HEADER_FIELDS = 6
+    private const val HEADER_FIELDS = 7
     private const val LINE_FIELDS = 6
     private val idPattern = Regex("[0-9a-f]{16}")
     private val lineIdPattern = Regex("[0-9a-f]{8}")
@@ -107,6 +109,7 @@ object Chats {
         chat.unread.coerceIn(0, 999).toString(),
         flag(chat.canReply),
         flag(chat.canReact),
+        flag(chat.canMarkRead),
     ).joinToString("\t")
 
     internal fun formatLine(line: ChatLine): String = listOf(
@@ -142,7 +145,16 @@ object Chats {
         val (id, app, title, unread, canReply) = fields
         if (!isValidId(id) || !countPattern.matches(unread)) return null
         if (WatchRemoteProtocol.cleanMediaText(app) != app || WatchRemoteProtocol.cleanMediaText(title) != title) return null
-        return Chat(id, app, title, unread.toInt(), parseFlag(canReply) ?: return null, parseFlag(fields[5]) ?: return null, emptyList())
+        return Chat(
+            id,
+            app,
+            title,
+            unread.toInt(),
+            canReply = parseFlag(canReply) ?: return null,
+            canReact = parseFlag(fields[5]) ?: return null,
+            lines = emptyList(),
+            canMarkRead = parseFlag(fields[6]) ?: return null,
+        )
     }
 
     private fun parseLine(fields: List<String>): ChatLine? {

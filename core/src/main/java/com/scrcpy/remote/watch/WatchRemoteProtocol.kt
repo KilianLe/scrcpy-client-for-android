@@ -136,6 +136,18 @@ sealed interface RemoteCommand {
 
     /** Keeps the shapes of the page on the phone, without its texts, for the user to send them. */
     data object ReportPage : RemoteCommand
+
+    /** Asks for what the user has chosen for each [PhoneSetting]. */
+    data object ListSettings : RemoteCommand
+    data class ChangeSetting(val setting: PhoneSetting, val on: Boolean) : RemoteCommand
+}
+
+/** What the phone does by itself for the watch, unless the user turns it off. */
+enum class PhoneSetting {
+    SKIP_ADS,
+
+    /** Goes back to the video that was there before a conversation was read. */
+    RESUME_VIDEO,
 }
 
 /** Lists of videos in YouTube's app. [RELATED]: the ones under the video being watched. */
@@ -297,6 +309,9 @@ enum class RemoteStatus {
     /** Answers to [RemoteCommand.ReadPage] and to what acts on the page. */
     PAGE,
     NO_PAGE,
+
+    /** Answer to [RemoteCommand.ListSettings] and to [RemoteCommand.ChangeSetting]. */
+    SETTINGS,
 }
 
 /** Decides the picture on the watch and, for the known apps, how the phone opens them. */
@@ -337,6 +352,8 @@ data class RemoteReply(
     val chat: Chat? = null,
     /** Only with [RemoteStatus.PAGE]. */
     val page: List<PageRow> = emptyList(),
+    /** Only with [RemoteStatus.SETTINGS]: whether each one is on. */
+    val settings: Map<PhoneSetting, Boolean> = emptyMap(),
 )
 
 /**
@@ -442,6 +459,8 @@ object WatchRemoteProtocol {
     private const val WRITE_ON_PAGE = "WRITE_ON_PAGE"
     private const val CLOSE_PAGE = "CLOSE_PAGE"
     private const val REPORT_PAGE = "REPORT_PAGE"
+    private const val LIST_SETTINGS = "LIST_SETTINGS"
+    private const val CHANGE_SETTING = "CHANGE_SETTING"
     private const val UP = "UP"
     private const val DOWN = "DOWN"
 
@@ -525,6 +544,8 @@ object WatchRemoteProtocol {
             is RemoteCommand.WriteOnPage -> WRITE_ON_PAGE to command.text
             RemoteCommand.ClosePage -> CLOSE_PAGE to null
             RemoteCommand.ReportPage -> REPORT_PAGE to null
+            RemoteCommand.ListSettings -> LIST_SETTINGS to null
+            is RemoteCommand.ChangeSetting -> CHANGE_SETTING to "${command.setting.name} ${flag(command.on)}"
             is RemoteCommand.OpenResult -> OPEN_RESULT to "${command.kind.name} ${command.id}"
             is RemoteCommand.ArtistPage -> ARTIST_PAGE to command.id
             is RemoteCommand.OpenMood -> OPEN_MOOD to command.mood.name
@@ -589,6 +610,8 @@ object WatchRemoteProtocol {
             WRITE_ON_PAGE -> argument?.takeIf { cleanPrompt(it) == it }?.let(RemoteCommand::WriteOnPage)
             CLOSE_PAGE -> if (argument == null) RemoteCommand.ClosePage else null
             REPORT_PAGE -> if (argument == null) RemoteCommand.ReportPage else null
+            LIST_SETTINGS -> if (argument == null) RemoteCommand.ListSettings else null
+            CHANGE_SETTING -> argument?.let { parseSetting(it, ' ') }?.let { (setting, on) -> RemoteCommand.ChangeSetting(setting, on) }
             SHORTCUT_ICON -> argument?.takeIf(::isValidShortcutId)?.let(RemoteCommand::ShortcutIcon)
             GET_MEDIA, MEDIA, MEDIA_VOLUME, SEEK_TO, GET_LYRICS, GET_QUEUE, PLAY_QUEUE_ITEM, SKIP_AD, GET_CHAPTERS ->
                 parseMediaCommand(name, argument)
@@ -598,6 +621,13 @@ object WatchRemoteProtocol {
             else -> null
         } ?: return null
         return RemoteRequest(requestId, command)
+    }
+
+    private fun parseSetting(text: String, separator: Char): Pair<PhoneSetting, Boolean>? {
+        val fields = text.split(separator)
+        if (fields.size != 2) return null
+        val setting = PhoneSetting.entries.firstOrNull { it.name == fields[0] } ?: return null
+        return parseFlag(fields[1])?.let { setting to it }
     }
 
     private fun claudePage(name: String?): ClaudePage? = ClaudePage.entries.firstOrNull { it.name == name }
@@ -684,6 +714,7 @@ object WatchRemoteProtocol {
             RemoteStatus.SCREEN -> listOfNotNull(reply.screen?.let { "${it.width}\t${it.height}" })
             RemoteStatus.RELAY -> listOfNotNull(reply.relay?.let { "${flag(it.running)}\t${it.secret}" })
             RemoteStatus.WAY -> listOfNotNull(reply.way?.let(::formatWay))
+            RemoteStatus.SETTINGS -> reply.settings.map { (setting, on) -> "${setting.name}\t${flag(on)}" }
             RemoteStatus.LINK ->
                 listOfNotNull(reply.link?.let { "${it.host}\t${it.port ?: 0}\t${flag(it.wantsSwitch)}" })
             else -> emptyList()
@@ -752,6 +783,10 @@ object WatchRemoteProtocol {
             RemoteStatus.WAY -> {
                 val way = rows.singleOrNull()?.let(::parseWay) ?: return null
                 RemoteReply(requestId, status, way = way)
+            }
+            RemoteStatus.SETTINGS -> {
+                val settings = rows.map { parseSetting(it, '\t') ?: return null }.toMap()
+                if (settings.size != rows.size) null else RemoteReply(requestId, status, settings = settings)
             }
             RemoteStatus.LINK -> {
                 val link = rows.singleOrNull()?.let(::parseLink) ?: return null

@@ -42,19 +42,27 @@ internal sealed interface FaceNews {
             now: LocalDateTime,
             unread: Int = 0,
             unreadMs: Long = 0L,
+            first: FaceFirst = FaceFirst.AUTO,
         ): FaceNews {
-            if (unread > 0 && unreadMs in 0..MESSAGE_FIRST_MS) return Messages(unread)
-            if (media?.playing == true && sinceMs in 0..PLAY_SHOWN_MS) return Playing(media)
+            val messages = Messages(unread).takeIf { unread > 0 }
+            val playing = media?.takeIf { it.playing && sinceMs in 0..PLAY_SHOWN_MS }?.let(::Playing)
             val train = Tickets.toCome(tickets, now).firstOrNull { ticket ->
                 val leaves = ticket.time?.let(ticket.day::atTime)
                 Tickets.isToday(ticket, now) && (leaves == null || now < leaves.plusHours(TRIP_HOURS))
+            }?.let(::Train)
+            val chosen = when (first) {
+                FaceFirst.AUTO -> null
+                FaceFirst.MESSAGES -> messages
+                FaceFirst.PLAYING -> playing
+                FaceFirst.TICKET -> train
             }
-            return when {
-                train != null -> Train(train)
-                unread > 0 -> Messages(unread)
-                media?.playing == false && sinceMs in 0..PAUSE_SHOWN_MS -> Playing(media)
-                else -> Remote
-            }
+            return chosen
+                ?: messages?.takeIf { unreadMs in 0..MESSAGE_FIRST_MS }
+                ?: playing
+                ?: train
+                ?: messages
+                ?: media?.takeIf { !it.playing && sinceMs in 0..PAUSE_SHOWN_MS }?.let(::Playing)
+                ?: Remote
         }
 
         /** The end of a title such as "Paris \u2192 Lyon", or all of another one. */

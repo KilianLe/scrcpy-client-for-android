@@ -83,6 +83,19 @@ class WearRemoteTest {
         assertEquals("all read", FaceNews.Playing(video), FaceNews.of(video, soon, emptyList(), now, unread = 0, unreadMs = soon))
     }
 
+    @Test fun theUserChoosesWhatComesFirstOnTheFace() {
+        val video = media(true, 0, 0)
+        val today = train(now.toLocalDate(), LocalTime.of(14, 32))
+        val soon = 60_000L
+        fun first(choice: FaceFirst, unread: Int = 2, playing: MediaState? = video) =
+            FaceNews.of(playing, soon, listOf(today), now, unread, unreadMs = soon, first = choice)
+        assertEquals(FaceNews.Playing(video), first(FaceFirst.PLAYING))
+        assertEquals(FaceNews.Train(today), first(FaceFirst.TICKET))
+        assertEquals(FaceNews.Messages(2), first(FaceFirst.MESSAGES))
+        assertEquals("nothing plays", FaceNews.Messages(2), first(FaceFirst.PLAYING, playing = null))
+        assertEquals("all read", FaceNews.Playing(video), first(FaceFirst.MESSAGES, unread = 0))
+    }
+
     @Test fun whatWasReadHereStaysReadUntilTheNextMessage() {
         fun chat(vararg lines: String) = Chat(
             "00112233445566aa", "WhatsApp", "L\u00E9a", unread = lines.size, canReply = true, canReact = false,
@@ -149,6 +162,12 @@ class WearRemoteTest {
         assertEquals(0, crown.add(30f))
         assertEquals(1, crown.add(30f))
         assertEquals(2, crown.add(90f))
+    }
+
+    @Test fun theCrownCanBeFasterOrMorePrecise() {
+        assertEquals(2, CrownSteps(CrownPace.FAST.pixels).add(48f))
+        assertEquals(0, CrownSteps(CrownPace.SLOW.pixels).add(48f))
+        assertEquals(CrownPace.SLOW, CrownPace.FAST.following())
     }
 
     @Test fun turningTheCrownBackForgetsTheRemainder() {
@@ -237,12 +256,14 @@ class WearRemoteTest {
 
     @Test fun theRingHasSixPlacesAtMost() {
         val small = PlaceRing.of(apps(4), hasMessages = true, otherPlays = false)
-        assertEquals(apps(4).map { RingPlace.App(it) } + RingPlace.Messages + RingPlace.Screen, small.around)
-        assertEquals(emptyList<RingPlace>(), small.more)
+        assertEquals(apps(4).map { RingPlace.App(it) } + RingPlace.Messages + RingPlace.More, small.around)
+        assertEquals(listOf(RingPlace.Screen, RingPlace.Settings), small.more)
         val full = PlaceRing.of(apps(5), hasMessages = true, otherPlays = true)
         assertEquals(apps(4).map { RingPlace.App(it) } + RingPlace.Messages + RingPlace.More, full.around)
-        assertEquals(listOf(RingPlace.App(apps(5)[4]), RingPlace.Screen, RingPlace.Playing), full.more)
-        assertEquals(listOf(RingPlace.Screen), PlaceRing.of(emptyList(), hasMessages = false, otherPlays = false).around)
+        assertEquals(listOf(RingPlace.App(apps(5)[4]), RingPlace.Screen, RingPlace.Playing, RingPlace.Settings), full.more)
+        val alone = PlaceRing.of(emptyList(), hasMessages = false, otherPlays = false)
+        assertEquals(listOf(RingPlace.Screen, RingPlace.More), alone.around)
+        assertEquals(listOf(RingPlace.Settings), alone.more)
     }
 
     @Test fun moreTellsWhatIsNewBehindIt() {

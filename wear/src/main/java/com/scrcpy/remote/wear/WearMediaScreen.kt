@@ -92,6 +92,7 @@ internal fun WearMediaScreen(
     kind: ShortcutKind?,
     lyrics: List<LyricLine>,
     lyricsOn: Boolean,
+    choices: WatchChoices,
     actions: PlayerActions,
 ) {
     val media = view.media
@@ -101,7 +102,7 @@ internal fun WearMediaScreen(
     val played = if (media.durationMs > 0) position.toFloat() / media.durationMs else 0f
     var dragged by remember { mutableStateOf<Float?>(null) }
     val focusRequester = remember { FocusRequester() }
-    val crown = remember { CrownSteps() }
+    val crown = remember(choices.crown) { CrownSteps(choices.crown.pixels) }
     var volumeTurns by remember { mutableIntStateOf(0) }
     var showVolume by remember { mutableStateOf(false) }
     LaunchedEffect(volumeTurns) {
@@ -138,7 +139,7 @@ internal fun WearMediaScreen(
         if (ad) {
             AdPage(media, actions)
         } else if (target == null) {
-            Player(media, position, kind, if (lyricsOn) lyrics else null, actions)
+            Player(media, position, kind, if (lyricsOn) lyrics else null, choices.movesTitles, actions)
             PageButtons(media, kind, actions)
         } else {
             SeekTarget(media, (target * media.durationMs).toLong())
@@ -206,13 +207,14 @@ private fun BoxScope.Player(
     position: Long,
     kind: ShortcutKind?,
     lyrics: List<LyricLine>?,
+    movesTitle: Boolean,
     actions: PlayerActions,
 ) {
     Column(
         modifier = Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        MovingTitle(media.title.ifEmpty { stringResource(R.string.remote_untitled) })
+        Title(media.title.ifEmpty { stringResource(R.string.remote_untitled) }, movesTitle)
         Line(
             listOf(media.artist, media.app).filter { it.isNotEmpty() }.joinToString(" · "),
             134.dp,
@@ -397,18 +399,19 @@ private fun Line(text: String, width: Dp, style: TextStyle, color: Color) {
     )
 }
 
-/** A title too long for the round screen goes by, over and over, so that all of it can be read. */
+/** A title too long for the round screen goes by, over and over, so that all of it can be read, unless the user wants it still. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MovingTitle(text: String) {
+private fun Title(text: String, moves: Boolean) {
     Text(
         text,
-        modifier = Modifier.width(98.dp).basicMarquee(iterations = Int.MAX_VALUE),
+        modifier = Modifier.width(98.dp).then(if (moves) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
         style = MaterialTheme.typography.button,
         color = MaterialTheme.colors.onBackground,
         textAlign = TextAlign.Center,
         maxLines = 1,
         softWrap = false,
+        overflow = if (moves) TextOverflow.Clip else TextOverflow.Ellipsis,
     )
 }
 
@@ -451,20 +454,16 @@ internal fun clock(ms: Long): String {
 }
 
 /** Turns the crown's pixels into whole volume steps and keeps the remainder for the next turn. */
-internal class CrownSteps {
+internal class CrownSteps(private val pixelsPerStep: Float = CrownPace.NORMAL.pixels) {
     private var pixels = 0f
 
     fun add(delta: Float): Int {
         // Turning back starts afresh instead of first undoing the remainder.
         if (delta * pixels < 0) pixels = 0f
         pixels += delta
-        val steps = (pixels / PIXELS_PER_STEP).toInt()
-        pixels -= steps * PIXELS_PER_STEP
+        val steps = (pixels / pixelsPerStep).toInt()
+        pixels -= steps * pixelsPerStep
         return steps
-    }
-
-    private companion object {
-        const val PIXELS_PER_STEP = 48f
     }
 }
 

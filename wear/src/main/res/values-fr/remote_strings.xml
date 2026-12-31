@@ -183,4 +183,41 @@
         <item>Je te rappelle</item>
         <item>Merci !</item>
     </string-array>
+    <string name="remote_settings">Réglages</string>
+    <string name="remote_settings_face">Cadran et Claude</string>
+    <string name="remote_settings_phone_gone">Le téléphone ne répond pas : ses propres réglages ne peuvent pas être changés.</string>
+    <string name="remote_normal">Normal</string>
+    <string name="remote_automatic">Automatique</string>
+    <string name="remote_set_ads">Passer les pubs</string>
+    <string name="remote_set_ads_note">Sur YouTube, dès que possible</string>
+    <string name="remote_set_resume">Revenir à la vidéo</string>
+    <string name="remote_set_resume_note">Après la lecture d\'un message</string>
+    <string name="remote_set_lyrics">Paroles tout de suite</string>
+    <string name="remote_set_lyrics_note">À l\'ouverture de Deezer</string>
+    <string name="remote_set_titles">Faire défiler les longs titres</string>
+    <string name="remote_set_crown">Volume avec la molette</string>
+    <string name="remote_crown_slow">Précis</string>
+    <string name="remote_crown_fast">Rapide</string>
+    <string name="remote_set_way">Connexion</string>
+    <string name="remote_by_wifi">Wi-Fi</string>
+    <string name="remote_set_quality">Image</string>
+    <string name="remote_quality_light">Économe</string>
+    <string name="remote_quality_fine">Nette</string>
+    <string name="remote_quality_own">Personnalisée</string>
+    <string name="remote_set_hotspot">Partage tout seul</string>
+    <string name="remote_set_hotspot_note">Sans Wi-Fi. Use plus la batterie.</string>
+    <string name="remote_set_dark">Écran du téléphone éteint pendant ce temps</string>
+    <string name="remote_save_hotspot_title">Une seule fois</string>
+    <string name="remote_save_hotspot_how">La montre doit connaître le partage de connexion. Ce bouton l\'allume quelques minutes : choisissez-le dans la liste du Wi-Fi, puis entrez son mot de passe.</string>
+    <string name="remote_save_hotspot">Enregistrer le partage</string>
+    <string name="remote_set_whole">Conversations entières</string>
+    <string name="remote_set_whole_note">Les ouvre sur le téléphone. Sinon, notifications seules.</string>
+    <string name="remote_set_pictures">Charger les photos</string>
+    <string name="remote_set_read">Marquer comme lu</string>
+    <string name="remote_set_read_note">Dans l\'appli, une fois en bas</string>
+    <string name="remote_set_face">En premier sur le cadran</string>
+    <string name="remote_set_claude">Claude s\'ouvre sur</string>
+    <string name="remote_chat_unopened_choice">Seulement ce que disaient les notifications, comme choisi dans les réglages.</string>
+    <string name="remote_chat_picture_ask">Touchez pour voir la photo.</string>
+    <string name="remote_chat_picture_see">Voir la photo</string>
 </resources>

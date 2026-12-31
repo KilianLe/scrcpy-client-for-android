@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.RemoteInput
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.provider.Settings as WatchPages
 import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -82,7 +85,22 @@ internal fun WearRemoteScreen(
     dictateNow: Boolean,
     onDictationStarted: () -> Unit,
     onOpenScreen: (MirrorView) -> Unit,
+    streamConfig: WearStreamConfig,
+    onStreamConfig: ((WearStreamConfig) -> WearStreamConfig) -> Unit,
 ) {
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        // Some watches have no page for the Wi-Fi alone.
+        val pages = listOf(WatchPages.ACTION_WIFI_SETTINGS, WatchPages.ACTION_SETTINGS)
+        for (request in viewModel.wifiRequests) pages.firstOrNull { page ->
+            try {
+                context.startActivity(Intent(page))
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
+    }
     val openScreen by rememberUpdatedState(onOpenScreen)
     LaunchedEffect(viewModel) { for (view in viewModel.screenRequests) openScreen(view) }
     val state by viewModel.state.collectAsState()
@@ -143,8 +161,33 @@ internal fun WearRemoteScreen(
         return
     }
     WearRemoteTheme(accentOf(state)) {
-        RemotePage(viewModel, state, shortcuts, icons, media, dictate, write, onOpenScreen)
+        val page = state
+        if (page is RemoteUiState.Settings) {
+            SettingsPage(viewModel, page, streamConfig, onStreamConfig)
+        } else {
+            RemotePage(viewModel, page, shortcuts, icons, media, dictate, write, onOpenScreen)
+        }
     }
+}
+
+@Composable
+private fun SettingsPage(
+    viewModel: WearRemoteViewModel,
+    state: RemoteUiState.Settings,
+    streamConfig: WearStreamConfig,
+    onStreamConfig: ((WearStreamConfig) -> WearStreamConfig) -> Unit,
+) {
+    val choices by viewModel.choices.collectAsState()
+    val phone by viewModel.phoneChoices.collectAsState()
+    val actions = SettingsActions(
+        onSection = viewModel::openSettings,
+        onChange = viewModel::change,
+        onPhone = viewModel::changeOnPhone,
+        onScreen = onStreamConfig,
+        onSaveHotspot = viewModel::saveHotspot,
+        onHome = viewModel::goHome,
+    )
+    WearSettingsScreen(state.section, choices, phone, streamConfig, actions)
 }
 
 private fun accentOf(state: RemoteUiState): RemoteAccent = when (state) {
@@ -171,7 +214,10 @@ private fun RemotePage(
     onOpenScreen: (MirrorView) -> Unit,
 ) {
     val chats by viewModel.chats.collectAsState()
+    val choices by viewModel.choices.collectAsState()
     when (state) {
+        // Has a page of its own.
+        is RemoteUiState.Settings -> Unit
         RemoteUiState.Home, RemoteUiState.More -> {
             val tickets by viewModel.tickets.collectAsState()
             val hasMessages by viewModel.hasMessages.collectAsState()
@@ -189,6 +235,7 @@ private fun RemotePage(
                     RingPlace.Screen -> onOpenScreen(MirrorView.PHONE)
                     RingPlace.Playing -> viewModel.openMedia()
                     RingPlace.More -> viewModel.openMore()
+                    RingPlace.Settings -> viewModel.openSettings()
                 }
             }
             if (state == RemoteUiState.Home) {
@@ -261,9 +308,11 @@ private fun RemotePage(
                     chat,
                     whole,
                     pictures,
+                    opens = choices.opens(chat),
                     ChatActions(
                         onLine = { viewModel.chooseReaction(chat.id, it) },
                         onPicture = viewModel::showPicture,
+                        onLoad = if (choices.loadsPictures) null else ({ viewModel.askPicture(chat.id, it) }),
                         onReply = { viewModel.openReply(chat.id) },
                         onRead = { viewModel.markRead(chat.id) },
                         onPress = viewModel::pressWhole,
@@ -385,6 +434,7 @@ private fun AppPage(
 ) {
     val lyrics by viewModel.lyrics.collectAsState()
     val lyricsOn by viewModel.lyricsOn.collectAsState()
+    val choices by viewModel.choices.collectAsState()
     val open = { if (shortcut != null) viewModel.openApp(shortcut) }
     when {
         media is MediaView.Playing -> AsDrawn {
@@ -393,6 +443,7 @@ private fun AppPage(
                 kind = shortcut?.kind,
                 lyrics = lyrics,
                 lyricsOn = lyricsOn,
+                choices = choices,
                 actions = PlayerActions(
                     onAction = viewModel::onMediaAction,
                     onVolume = viewModel::onVolume,
@@ -530,6 +581,7 @@ private fun labelOf(place: RingPlace): String = when (place) {
     RingPlace.Screen -> stringResource(R.string.remote_screen)
     RingPlace.Playing -> stringResource(R.string.remote_media)
     RingPlace.More -> stringResource(R.string.remote_more_places)
+    RingPlace.Settings -> stringResource(R.string.remote_settings)
 }
 
 /** In its own colours, unlike [pictureFor]. */
@@ -537,7 +589,7 @@ private fun labelOf(place: RingPlace): String = when (place) {
 private fun logoOf(place: RingPlace, icons: Map<String, ImageBitmap>): Painter? = when (place) {
     is RingPlace.App -> icons[place.shortcut.id]?.let { BitmapPainter(it) }
     RingPlace.Messages -> painterResource(R.drawable.ic_remote_messages)
-    RingPlace.Screen, RingPlace.Playing, RingPlace.More -> null
+    RingPlace.Screen, RingPlace.Playing, RingPlace.More, RingPlace.Settings -> null
 }
 
 @Composable
@@ -547,6 +599,7 @@ private fun pictureFor(place: RingPlace): ImageVector? = when (place) {
     RingPlace.Screen -> WearIcons.PhoneAndroid
     RingPlace.Playing -> WearIcons.MusicNote
     RingPlace.More -> ImageVector.vectorResource(R.drawable.ic_remote_more)
+    RingPlace.Settings -> Icons.Default.Settings
 }
 
 /** The time, which is also the button to speak: nothing shows it, so that the page stays plain. */

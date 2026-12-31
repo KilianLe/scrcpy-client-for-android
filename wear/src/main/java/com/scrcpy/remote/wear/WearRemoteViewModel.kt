@@ -24,6 +24,7 @@ import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PageRowKind
 import com.scrcpy.remote.watch.PhonePages
 import com.scrcpy.remote.watch.PhoneRelay
+import com.scrcpy.remote.watch.PhoneSetting
 import com.scrcpy.remote.watch.PictureNote
 import com.scrcpy.remote.watch.QueueItem
 import com.scrcpy.remote.watch.Reaction
@@ -117,6 +118,7 @@ internal enum class RemoteMessage(@param:StringRes val text: Int, val done: Bool
                 RemoteStatus.LYRICS, RemoteStatus.LYRICS_LOADING, RemoteStatus.NO_LYRICS,
                 RemoteStatus.QUEUE, RemoteStatus.SCREEN, RemoteStatus.CHAPTERS, RemoteStatus.LINK,
                 RemoteStatus.TICKETS, RemoteStatus.RELAY, RemoteStatus.CHATS, RemoteStatus.CHAT, RemoteStatus.PAGE,
+                RemoteStatus.WAY, RemoteStatus.SETTINGS,
                 -> FAILED
             }
         }
@@ -128,6 +130,9 @@ internal sealed interface RemoteUiState {
 
     /** What has no place around the time. */
     data object More : RemoteUiState
+
+    /** Null is for the list of the sections. */
+    data class Settings(val section: SettingsSection? = null) : RemoteUiState
 
     /** An app's page: its controls while it plays, or else what it can do. Null is for whatever plays. */
     data class App(val shortcut: RemoteShortcut?) : RemoteUiState
@@ -228,6 +233,8 @@ internal data class WholeChat(
     val pictures: Map<Int, WholePicture> = emptyMap(),
     /** Those the phone could not show, until the user asks for them again. */
     val missed: Set<Int> = emptySet(),
+    /** Those the user has asked for, or null when all of them come by themselves. */
+    val wanted: Set<Int>? = null,
     /** The number of the row that is being pressed on the phone. */
     val pressed: Int? = null,
     val isLoading: Boolean = true,
@@ -260,6 +267,13 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private val store = WearRemoteStore(application)
     private val ticketStore = TicketStore(application)
     private val promptStore = PromptStore(application)
+    private val settings = WatchSettings(application)
+
+    private val _choices = MutableStateFlow(settings.load())
+    val choices: StateFlow<WatchChoices> = _choices.asStateFlow()
+
+    private val _phoneChoices = MutableStateFlow(PhoneChoices())
+    val phoneChoices: StateFlow<PhoneChoices> = _phoneChoices.asStateFlow()
 
     private val _state = MutableStateFlow<RemoteUiState>(RemoteUiState.Home)
     val state: StateFlow<RemoteUiState> = _state.asStateFlow()
@@ -279,8 +293,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private val _lyrics = MutableStateFlow<List<LyricLine>>(emptyList())
     val lyrics: StateFlow<List<LyricLine>> = _lyrics.asStateFlow()
 
-    /** Off until asked for, each time the player is opened from the home page. */
-    private val _lyricsOn = MutableStateFlow(false)
+    /** As the settings say each time the player is opened from the home page, then as the user wants. */
+    private val _lyricsOn = MutableStateFlow(_choices.value.lyricsFirst)
     val lyricsOn: StateFlow<Boolean> = _lyricsOn.asStateFlow()
 
     /** Today's and the next ones. */
@@ -359,6 +373,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
 
     /** What this page could not show by itself, and the phone's screen can. */
     val screenRequests = Channel<MirrorView>(Channel.CONFLATED)
+
+    /** The Wi-Fi settings of the watch are wanted. */
+    val wifiRequests = Channel<Unit>(Channel.CONFLATED)
 
     init {
         viewModelScope.launch { loadIcons() }
@@ -440,7 +457,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private fun moveTo(state: RemoteUiState) {
         leaveMedia()
         leaveChat()
-        if (state is RemoteUiState.Home) _lyricsOn.value = false
+        if (state is RemoteUiState.Home) _lyricsOn.value = _choices.value.lyricsFirst
         if (state is RemoteUiState.App) {
             // What is known of another app would only flash by.
             val known = (_media.value as? MediaView.Playing)?.media?.shortcut
@@ -585,7 +602,8 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
                 return@launch
             }
             // Also those of the messages that come while it is read.
-            ChatBook.chats.map { it[id]?.lines.orEmpty() }.distinctUntilChanged().collect { loadPictures(id, it) }
+            ChatBook.chats.map { it[id]?.lines.orEmpty() }.distinctUntilChanged()
+                .collect { if (_choices.value.loadsPictures) loadPictures(id, it) }
         }
     }
 
@@ -596,7 +614,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         ChatBook.shown = null
     }
 
-    private fun openWholeOf(chat: Chat) = if (opensByItself(chat)) followWhole(chat.id) else closeWhole()
+    private fun openWholeOf(chat: Chat) = if (_choices.value.opens(chat)) followWhole(chat.id) else closeWhole()
 
     /** For an app that is only opened when the user asks for it. */
     fun openOnPhone(id: String) {
@@ -622,10 +640,14 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         val chat = ChatBook.chats.value[id]
         val news = chat?.let { newsIn(it, it.unread) }.orEmpty()
         val isKept = news.isEmpty() || readingAt != null
+        val isLoadingAll = _choices.value.loadsPictures
         if (before != null && isKept) {
-            _whole.value = before.copy(isLoading = true, problem = null, startAt = readingAt, pressed = null, missed = emptySet())
+            _whole.value = before.copy(
+                isLoading = true, problem = null, startAt = readingAt, pressed = null, missed = emptySet(),
+                wanted = if (isLoadingAll) null else before.wanted.orEmpty(),
+            )
         } else {
-            _whole.value = WholeChat(id, news = news)
+            _whole.value = WholeChat(id, news = news, wanted = if (isLoadingAll) null else emptySet())
         }
         if (shown?.id != id) wholeOpen = false
         wholePress = null
@@ -754,6 +776,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             startAt = startAt.takeIf { _ -> !isOther || it.talk.rows.isEmpty() },
             pictures = if (isOther) emptyMap() else it.pictures,
             missed = if (isOther) emptySet() else it.missed,
+            wanted = if (isOther && it.wanted != null) emptySet() else it.wanted,
             isLoading = false,
             problem = null,
             readAtMs = System.currentTimeMillis(),
@@ -763,7 +786,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     /** Whether the row [number] is a picture that is still to be seen. */
     private fun isMissing(whole: WholeChat, number: Int): Boolean {
         val row = whole.talk.rows.getOrNull(number - whole.talk.first)?.takeIf { it.kind == PageRowKind.PICTURE } ?: return false
-        if ((pictureTries[number] ?: 0) >= MAX_PICTURE_TRIES) return false
+        if ((pictureTries[number] ?: 0) >= MAX_PICTURE_TRIES || whole.wanted?.contains(number) == false) return false
         val seen = whole.pictures[number] ?: return true
         // One that was cut by the edge of the screen is asked for again once there is more of it.
         return number in whole.talk.shownFrom until whole.talk.shownTo && heightOf(row) > seen.height
@@ -818,7 +841,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         pictureSteps.clear()
     }
 
-    /** Asks again for a picture that did not come. */
+    /** Asks for a picture that did not come, or that was waiting for the user. */
     fun retryPicture(number: Int) {
         val whole = _whole.value ?: return
         if (whole.problem != null) {
@@ -827,7 +850,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         }
         pictureTries.remove(number)
         pictureSteps.remove(number)
-        _whole.value = whole.copy(missed = whole.missed - number)
+        _whole.value = whole.copy(missed = whole.missed - number, wanted = whole.wanted?.plus(number))
         wholeWakeUp.trySend(Unit)
     }
 
@@ -940,13 +963,20 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     }
 
     private suspend fun loadPictures(id: String, lines: List<ChatLine>) {
-        for (line in lines.filter { it.hasPicture }.takeLast(MAX_CHAT_PICTURES).asReversed()) {
-            if (line.id in _chatPictures.value) continue
-            val icon = ask(RemoteCommand.ChatPicture(id, line.id))?.icon ?: continue
-            val picture = withContext(Dispatchers.Default) { decodePicture(icon, MAX_CHAT_PICTURE_PX) } ?: continue
-            _chatPictures.value = (_chatPictures.value + (line.id to picture)).entries.toList()
-                .takeLast(MAX_KNOWN_PICTURES).associate { it.key to it.value }
-        }
+        for (line in lines.filter { it.hasPicture }.takeLast(MAX_CHAT_PICTURES).asReversed()) loadPicture(id, line)
+    }
+
+    private suspend fun loadPicture(id: String, line: ChatLine) {
+        if (line.id in _chatPictures.value) return
+        val icon = ask(RemoteCommand.ChatPicture(id, line.id))?.icon ?: return
+        val picture = withContext(Dispatchers.Default) { decodePicture(icon, MAX_CHAT_PICTURE_PX) } ?: return
+        _chatPictures.value = (_chatPictures.value + (line.id to picture)).entries.toList()
+            .takeLast(MAX_KNOWN_PICTURES).associate { it.key to it.value }
+    }
+
+    /** The user wants the picture of a message, which do not come by themselves. */
+    fun askPicture(id: String, line: ChatLine) {
+        viewModelScope.launch { loadPicture(id, line) }
     }
 
     fun showPicture(picture: ImageBitmap) {
@@ -1020,8 +1050,9 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         viewModelScope.launch { ask(seenCommand(chat)) }
     }
 
-    /** The others are only told where opening the conversation on the phone would tell them too. */
-    private fun seenCommand(chat: Chat) = RemoteCommand.ChatSeen(chat.id, read = opensByItself(chat))
+    /** The others are only told where opening the conversation on the phone would tell them too, and if the user agrees. */
+    private fun seenCommand(chat: Chat) =
+        RemoteCommand.ChatSeen(chat.id, read = opensByItself(chat) && _choices.value.tellsRead)
 
     private fun backToChat() {
         pages.removeAll {
@@ -1137,6 +1168,49 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         moveTo(RemoteUiState.More)
     }
 
+    fun openSettings(section: SettingsSection? = null) {
+        keepPage()
+        moveTo(RemoteUiState.Settings(section))
+        if (section == SettingsSection.PLAYER) viewModelScope.launch { showPhoneChoices(ask(RemoteCommand.ListSettings)) }
+    }
+
+    private fun showPhoneChoices(reply: RemoteReply?) {
+        val told = reply?.takeIf { it.status == RemoteStatus.SETTINGS }?.settings
+        _phoneChoices.value = PhoneChoices(told ?: _phoneChoices.value.known, isOutOfReach = told == null)
+    }
+
+    fun change(choice: (WatchChoices) -> WatchChoices) {
+        val before = _choices.value
+        val now = choice(before)
+        _choices.value = now
+        settings.save(now)
+        if (now.faceFirst != before.faceFirst) RemoteComplicationService.refresh(getApplication())
+    }
+
+    /** Shown at once, then as the phone has taken it. */
+    fun changeOnPhone(setting: PhoneSetting, on: Boolean) {
+        val before = _phoneChoices.value
+        _phoneChoices.value = before.copy(known = before.known.orEmpty() + (setting to on))
+        viewModelScope.launch {
+            val reply = ask(RemoteCommand.ChangeSetting(setting, on))
+            if (reply?.status != RemoteStatus.SETTINGS) _phoneChoices.value = before
+            showPhoneChoices(reply)
+        }
+    }
+
+    /** The watch only joins by itself a Wi-Fi that it knows: the hotspot is turned on for the user to choose it once. */
+    fun saveHotspot() {
+        if (_state.value == RemoteUiState.Sending) return
+        keepPage()
+        moveTo(RemoteUiState.Sending)
+        sendJob = viewModelScope.launch {
+            // Without the relay it stays off, and the user can still turn it on from the phone.
+            ask(RemoteCommand.OpenWay(hotspot = true))
+            moveTo(pages.removeLastOrNull() ?: RemoteUiState.Home)
+            wifiRequests.trySend(Unit)
+        }
+    }
+
     fun openScreen() {
         screenRequests.trySend(MirrorView.PHONE)
     }
@@ -1154,10 +1228,10 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             return
         }
         if (shortcut.kind == ShortcutKind.CLAUDE) {
-            // The sessions open at once, and back leads from them to what else there is.
+            // The page chosen in the settings opens at once, and back leads from it to what else there is.
             keepPage()
             moveTo(RemoteUiState.Claude)
-            send(RemoteCommand.OpenClaude(ClaudePage.CODE, list = true))
+            send(RemoteCommand.OpenClaude(_choices.value.claudeFirst, list = true))
             return
         }
         val known = (_media.value as? MediaView.Playing)?.media?.takeIf { it.shortcut == shortcut.id }

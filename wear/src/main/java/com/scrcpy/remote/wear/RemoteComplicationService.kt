@@ -53,10 +53,12 @@ class RemoteComplicationService : ComplicationDataSourceService() {
 
     override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
         scope.launch {
-            // A message is not to wait for what plays.
+            val first = WatchSettings(this@RemoteComplicationService).load().faceFirst
+            // A message is not to wait for what plays, unless that comes first.
             val unread = UnreadStore(this@RemoteComplicationService)
-            if (unread.count == 0 || unread.sinceMs > FaceNews.MESSAGE_FIRST_MS) askPhone()
-            listener.onComplicationData(dataFor(request.complicationType, shownNow()))
+            val isMessage = unread.count > 0 && (first == FaceFirst.MESSAGES || unread.sinceMs <= FaceNews.MESSAGE_FIRST_MS)
+            if (!isMessage || first == FaceFirst.PLAYING) askPhone()
+            listener.onComplicationData(dataFor(request.complicationType, shownNow(first)))
         }
     }
 
@@ -74,13 +76,13 @@ class RemoteComplicationService : ComplicationDataSourceService() {
         if (reply.status == RemoteStatus.MEDIA || reply.status == RemoteStatus.NO_MEDIA) store.save(reply.media)
     }
 
-    private fun shownNow(): Shown {
+    private fun shownNow(first: FaceFirst): Shown {
         val playing = PlayingStore(this)
         val shortcuts = WearRemoteStore(this).shortcuts()
         val media = playing.load()
         val unread = UnreadStore(this)
         val news = FaceNews.of(
-            media, playing.sinceMs(media), TicketStore(this).load(), LocalDateTime.now(), unread.count, unread.sinceMs,
+            media, playing.sinceMs(media), TicketStore(this).load(), LocalDateTime.now(), unread.count, unread.sinceMs, first,
         )
         val dot = if (unread.count > 0) "\u25CF " else ""
         return when (news) {

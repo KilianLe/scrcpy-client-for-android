@@ -19,6 +19,9 @@ internal sealed interface RingPlace {
 
     /** Leads to the places that are not around the time. */
     data object More : RingPlace
+
+    /** Never around the time. */
+    data object Settings : RingPlace
 }
 
 /** What makes a button stand out. */
@@ -41,7 +44,7 @@ internal class PlaceRing(val around: List<RingPlace>, val more: List<RingPlace>)
         }
         RingPlace.Messages -> RemoteAccent.REMOTE.takeIf { news.unread }
         RingPlace.Playing -> RemoteAccent.REMOTE
-        RingPlace.Screen -> null
+        RingPlace.Screen, RingPlace.Settings -> null
         RingPlace.More -> more.firstNotNullOfOrNull { haloOf(it, news) }
     }
 
@@ -65,8 +68,7 @@ internal class PlaceRing(val around: List<RingPlace>, val more: List<RingPlace>)
                 add(RingPlace.Screen)
                 if (otherPlays) add(RingPlace.Playing)
             }
-            if (all.size <= MAX) return PlaceRing(all, emptyList())
-            return PlaceRing(all.take(MAX - 1) + RingPlace.More, all.drop(MAX - 1))
+            return PlaceRing(all.take(MAX - 1) + RingPlace.More, all.drop(MAX - 1) + RingPlace.Settings)
         }
 
         /**

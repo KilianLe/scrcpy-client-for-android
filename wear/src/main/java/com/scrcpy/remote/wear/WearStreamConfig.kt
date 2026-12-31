@@ -1,5 +1,6 @@
 package com.scrcpy.remote.wear
 
+import androidx.annotation.StringRes
 import com.scrcpy.remote.data.MirrorSettings
 import com.scrcpy.remote.data.PlaybackSyncMode
 import com.scrcpy.remote.scrcpy.CameraCapture
@@ -75,6 +76,18 @@ enum class WearCameraMode(
     fun next(): WearCameraMode = entries[(ordinal + 1) % entries.size]
 }
 
+/** Pictures of the phone's screen that are ready to choose, from the lightest one to the finest one. */
+internal enum class PictureQuality(@param:StringRes val label: Int, val maxSize: Int, val bitRateKbps: Int, val maxFps: Int) {
+    LIGHT(R.string.remote_quality_light, 480, 800, 20),
+    NORMAL(
+        R.string.remote_normal,
+        WearStreamConfig.DEFAULT_MAX_SIZE,
+        WearStreamConfig.DEFAULT_BITRATE_KBPS,
+        WearStreamConfig.DEFAULT_MAX_FPS,
+    ),
+    FINE(R.string.remote_quality_fine, 960, 4000, 30),
+}
+
 data class WearStreamConfig(
     val maxSize: Int = DEFAULT_MAX_SIZE,
     val bitRateKbps: Int = DEFAULT_BITRATE_KBPS,
@@ -115,6 +128,19 @@ data class WearStreamConfig(
             append("${formatResolution(maxSize)} · ${formatBitrateKbps(bitRateKbps)} · ${maxFps}fps · ${videoCodec.label}")
             if (lowBandwidthMode || cbrMode) append(" · BT")
         }
+
+    /** Null when the user has set something else in the detailed settings. */
+    internal val quality: PictureQuality?
+        get() = PictureQuality.entries.firstOrNull { withQuality(it) == this }
+
+    internal fun withQuality(quality: PictureQuality): WearStreamConfig = copy(
+        maxSize = quality.maxSize,
+        bitRateKbps = quality.bitRateKbps,
+        maxFps = quality.maxFps,
+        lowBandwidthMode = false,
+        cbrMode = false,
+        adaptiveBitrate = false,
+    )
 
     fun nextResolution(): WearStreamConfig = copy(maxSize = cycleNext(RESOLUTION_OPTIONS, maxSize))
     fun nextBitrate(): WearStreamConfig = copy(bitRateKbps = cycleNext(BITRATE_KBPS_OPTIONS, bitRateKbps))

@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.annotation.RequiresApi
+import com.scrcpy.remote.watch.PhoneSetting
 import com.scrcpy.remote.watch.StoredShortcuts
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +41,10 @@ class YouTubeAccessService : AccessibilityService() {
         follow(RemoteShortcutStore(this).readApps)
         watching?.cancel()
         watching = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope ->
-            scope.launch { for (change in videoChanges) YouTubeScreen.skipAds() }
+            scope.launch {
+                val store = RemoteShortcutStore(this@YouTubeAccessService)
+                for (change in videoChanges) if (store.isOn(PhoneSetting.SKIP_ADS)) YouTubeScreen.skipAds()
+            }
             scope.launch {
                 for (app in chatChanges) {
                     // For the message that was just sent to be in its place.
@@ -88,7 +92,7 @@ class YouTubeAccessService : AccessibilityService() {
 
     /** Leaves what the watch has opened, for the video that was there before or else for the home page. */
     internal fun leaveOpened() {
-        val wasYouTube = isYouTubeUnder
+        val wasYouTube = isYouTubeUnder && RemoteShortcutStore(this).isOn(PhoneSetting.RESUME_VIDEO)
         isYouTubeUnder = false
         if (wasYouTube && MediaRemote.hasYouTubeVideo(this) && MediaRemote.showYouTubeVideo(this)) return
         performGlobalAction(GLOBAL_ACTION_HOME)

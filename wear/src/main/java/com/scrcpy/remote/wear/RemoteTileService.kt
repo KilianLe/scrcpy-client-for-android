@@ -170,7 +170,7 @@ class RemoteTileService : TileService() {
             RingPlace.Messages -> image(MESSAGES.resource, size, size).build()
             RingPlace.Screen -> tinted(SCREEN, GLYPH_DP)
             RingPlace.Playing -> tinted(PLAYING, GLYPH_DP)
-            RingPlace.More -> tinted(MORE, GLYPH_DP)
+            RingPlace.More, RingPlace.Settings -> tinted(MORE, GLYPH_DP)
         }
         val button = disc(size, RemotePalette.BUTTON, content).build()
         val inside = if (halo == null) {
@@ -189,7 +189,7 @@ class RemoteTileService : TileService() {
             RingPlace.Messages -> opens("messages", getString(R.string.remote_messages), WearMainActivity.EXTRA_MESSAGES)
             RingPlace.Screen -> opens("screen", getString(R.string.remote_screen), WearMainActivity.EXTRA_SCREEN)
             RingPlace.Playing -> opens("playing", getString(R.string.remote_media), WearMainActivity.EXTRA_MEDIA)
-            RingPlace.More -> opens("more", getString(R.string.remote_more_places), WearMainActivity.EXTRA_MORE)
+            RingPlace.More, RingPlace.Settings -> opens("more", getString(R.string.remote_more_places), WearMainActivity.EXTRA_MORE)
         }
         modifiers.setBackground(round(halo?.text?.toArgb() ?: RemotePalette.BUTTON, PlaceRing.BUTTON))
         return LayoutElementBuilders.Box.Builder()
