@@ -1,10 +1,12 @@
 package com.scrcpy.remote.wear
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +56,7 @@ import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PageRowKind
+import com.scrcpy.remote.watch.PhonePages
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RowPlace
 import com.scrcpy.remote.watch.Talk
@@ -96,6 +97,7 @@ internal fun TalkList(
     follows: Boolean = true,
     /** What is under the conversation is what to see first. */
     startsUnder: Boolean = false,
+    titleColor: Color = MaterialTheme.colors.primaryVariant,
     footer: ScalingLazyListScope.() -> Unit,
 ) {
     // Another conversation, or another part of it, is opened on its own end.
@@ -159,7 +161,7 @@ internal fun TalkList(
                 }
                 footer()
             }
-            if (!isAtStart) TalkTitle(title, Modifier.align(Alignment.TopCenter))
+            if (!isAtStart) TalkTitle(title, titleColor, Modifier.align(Alignment.TopCenter))
             if (end > seenEnd && !isAtEnd) {
                 CompactChip(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
@@ -180,7 +182,7 @@ internal fun TalkList(
 }
 
 @Composable
-private fun TalkTitle(title: String, modifier: Modifier) {
+private fun TalkTitle(title: String, color: Color, modifier: Modifier) {
     Text(
         title,
         modifier = modifier
@@ -188,7 +190,7 @@ private fun TalkTitle(title: String, modifier: Modifier) {
             .background(Brush.verticalGradient(listOf(Color.Black, Color.Black, Color.Transparent)))
             .padding(start = 56.dp, end = 56.dp, top = 10.dp, bottom = 12.dp),
         style = MaterialTheme.typography.caption3,
-        color = MaterialTheme.colors.primaryVariant,
+        color = color,
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -202,6 +204,7 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
         Loading()
         return
     }
+    val look = ClaudeLook.of(page.from) ?: ClaudeLook.CHAT
     key(page.turn) {
         val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
         val focusRequester = remember { FocusRequester() }
@@ -223,7 +226,7 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
             ) {
                 page.latestSessions.forEachIndexed { index, session ->
                     item(key = session.id) {
-                        Session(session, index + 1, page.latestSessions.size, Modifier.fillParentMaxHeight(SESSION_HEIGHT)) {
+                        Session(session, index + 1, page.latestSessions.size, look, Modifier.fillParentMaxHeight(SESSION_HEIGHT)) {
                             actions.onSession(session)
                         }
                     }
@@ -233,19 +236,20 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
                 }
                 if (page.latestSessions.size < page.sessions.size) {
                     item(key = "all") {
-                        ClaudeChip(stringResource(R.string.remote_claude_all), WearIcons.QueueMusic, onClick = actions.onAllSessions)
+                        val all = if (look == ClaudeLook.CODE) R.string.remote_claude_all else R.string.remote_claude_all_chats
+                        SmallChip(stringResource(all), actions.onAllSessions)
                     }
                 } else {
                     item(key = "down") {
-                        ClaudeChip(stringResource(R.string.remote_page_down), Icons.Default.KeyboardArrowDown) {
-                            actions.onCommand(RemoteCommand.ScrollPage(down = true))
-                        }
+                        SmallChip(stringResource(R.string.remote_page_down)) { actions.onCommand(RemoteCommand.ScrollPage(down = true)) }
                     }
                     item(key = "up") {
-                        ClaudeChip(stringResource(R.string.remote_page_up), Icons.Default.KeyboardArrowUp) {
-                            actions.onCommand(RemoteCommand.ScrollPage(down = false))
-                        }
+                        SmallChip(stringResource(R.string.remote_page_up)) { actions.onCommand(RemoteCommand.ScrollPage(down = false)) }
                     }
+                }
+                item(key = "other") {
+                    val other = ClaudeLook.entries.first { it != look }
+                    Row(Modifier.fillMaxWidth(0.7f)) { ClaudeTile(other, Modifier.weight(1f)) { actions.onClaude(other.page) } }
                 }
                 pageFooter(actions)
             }
@@ -256,26 +260,23 @@ internal fun WearSessionsScreen(page: RemoteUiState.PhoneText, actions: PageActi
 private const val SESSION_HEIGHT = 0.8f
 
 @Composable
-private fun Session(session: PageRow, position: Int, count: Int, modifier: Modifier, onOpen: () -> Unit) {
+private fun Session(session: PageRow, position: Int, count: Int, look: ClaudeLook, modifier: Modifier, onOpen: () -> Unit) {
     // The app says its name first, then where it is and how it goes.
-    val said = session.text.split(" \u00B7 ", "\n").filter { it.isNotBlank() }
+    val said = PhonePages.partsOf(session.text)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(MaterialTheme.colors.surface)
+            .background(look.card)
+            .border(2.dp, look.color, RoundedCornerShape(26.dp))
             .clickable(onClickLabel = stringResource(R.string.remote_open), role = Role.Button, onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        ClaudeBadge(look, stringResource(R.string.remote_page_position, position, count))
         Text(
-            stringResource(R.string.remote_page_position, position, count),
-            style = MaterialTheme.typography.caption3,
-            color = MaterialTheme.colors.primaryVariant,
-        )
-        Text(
-            said.firstOrNull() ?: session.text,
+            said.first(),
             style = MaterialTheme.typography.title3,
             textAlign = TextAlign.Center,
             maxLines = 3,
@@ -304,16 +305,18 @@ private fun ScalingLazyListScope.pageFooter(actions: PageActions) {
 /** What Claude answered, to be read whole, and what it asks for, with the buttons of its app. */
 @Composable
 internal fun WearClaudeTalkScreen(page: RemoteUiState.PhoneText, actions: PageActions) {
+    val look = ClaudeLook.of(page.from) ?: ClaudeLook.CHAT
     val under = page.rows.drop(page.rows.indexOfLast { it.place != RowPlace.OUTSIDE } + 1)
     val written = under.lastOrNull { it.kind == PageRowKind.FIELD }?.text.orEmpty()
     TalkList(
-        title = "Claude",
+        title = stringResource(look.label),
+        titleColor = look.text,
         talk = page.talk,
         onScroll = { older -> actions.onCommand(RemoteCommand.ScrollPage(down = !older)) },
         onMic = actions.onDictate,
         micLabel = stringResource(R.string.remote_dictate),
         onHome = actions.onHome,
-        row = { _, row, _ -> ClaudeRow(row, page.busy, actions) },
+        row = { _, row, _ -> ClaudeRow(row, page.busy, look, actions) },
         follows = false,
         // What was written is still to be sent, with the button that is there.
         startsUnder = written.isNotEmpty() || page.unwritten != null,
@@ -333,7 +336,7 @@ internal fun WearClaudeTalkScreen(page: RemoteUiState.PhoneText, actions: PageAc
         }
         if (written.isNotEmpty()) item { PromptText(stringResource(R.string.remote_page_written, written)) }
         for (row in under) {
-            if (row.kind == PageRowKind.BUTTON) item { ClaudeRow(row, page.busy, actions) }
+            if (row.kind == PageRowKind.BUTTON) item { ClaudeRow(row, page.busy, look, actions) }
         }
         item { SmallChip(stringResource(R.string.remote_write), actions.onWrite) }
         pageFooter(actions)
@@ -341,10 +344,12 @@ internal fun WearClaudeTalkScreen(page: RemoteUiState.PhoneText, actions: PageAc
 }
 
 @Composable
-private fun ClaudeRow(row: PageRow, busy: Boolean, actions: PageActions) {
+private fun ClaudeRow(row: PageRow, busy: Boolean, look: ClaudeLook, actions: PageActions) {
     when {
-        row.kind == PageRowKind.BUTTON ->
-            ClaudeChip(row.text, picture = null, enabled = !busy) { actions.onCommand(RemoteCommand.PressOnPage(row.id)) }
+        row.kind == PageRowKind.BUTTON -> PageButton(
+            // In a conversation, what is wide is no conversation to choose.
+            if (row.place == RowPlace.WIDE) row.copy(place = RowPlace.START) else row, busy, look,
+        ) { actions.onCommand(RemoteCommand.PressOnPage(row.id)) }
         row.place == RowPlace.END -> Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
             Text(
                 row.text,

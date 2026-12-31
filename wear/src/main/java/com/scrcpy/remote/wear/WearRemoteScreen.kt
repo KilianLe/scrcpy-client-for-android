@@ -326,6 +326,7 @@ private fun RemotePage(
                 onList = viewModel::showAsList,
                 onAllSessions = viewModel::showAllSessions,
                 onReport = viewModel::reportPage,
+                onClaude = { viewModel.send(RemoteCommand.OpenClaude(it)) },
             )
             when {
                 state.sessions.isNotEmpty() && state.problem == null -> WearSessionsScreen(state, actions)

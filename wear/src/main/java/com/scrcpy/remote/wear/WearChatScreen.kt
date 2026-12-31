@@ -28,8 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,13 +68,16 @@ import androidx.wear.compose.material.Text
 import com.scrcpy.remote.watch.Chat
 import com.scrcpy.remote.watch.ChatLine
 import com.scrcpy.remote.watch.Chats
+import com.scrcpy.remote.watch.ClaudePage
 import com.scrcpy.remote.watch.MessageFinder
+import com.scrcpy.remote.watch.MessageRows
 import com.scrcpy.remote.watch.PageRow
 import com.scrcpy.remote.watch.PageRowKind
 import com.scrcpy.remote.watch.PictureNote
 import com.scrcpy.remote.watch.Reaction
 import com.scrcpy.remote.watch.RemoteCommand
 import com.scrcpy.remote.watch.RowPlace
+import com.scrcpy.remote.watch.ScreenMessages
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.cos
@@ -252,7 +254,13 @@ private fun ScalingLazyListScope.chatFooter(chat: Chat, whole: WholeChat?, actio
 private fun WholeTalk(chat: Chat, whole: WholeChat, pictures: Map<String, ImageBitmap>, actions: ChatActions) {
     val group = isGroup(chat)
     // Once the phone is locked, the next messages only come with its notifications.
-    val since = if (whole.problem == null) emptyList() else chat.lines.filter { it.atMs > whole.readAtMs }
+    // The user's own answers are not to be missed when the phone's screen does not say whose they are.
+    val unseen = remember(whole.talk.rows, chat.lines) { ScreenMessages.unseen(whole.talk.rows, chat.lines) }
+    val since = if (whole.problem == null) {
+        emptyList()
+    } else {
+        chat.lines.filter { line -> line.atMs > whole.readAtMs && unseen.values.none { line in it } }
+    }
     val last = chat.lines.last()
     var isAtEnd by remember(whole.talk.turn) { mutableStateOf(false) }
     // Also for the messages that come while the end is on the screen.
@@ -269,18 +277,21 @@ private fun WholeTalk(chat: Chat, whole: WholeChat, pictures: Map<String, ImageB
         onReading = actions.onReading,
         onEnd = { isAtEnd = it },
         row = { number, row, before ->
-            if (row.kind == PageRowKind.TEXT) {
-                val line = chat.lines.lastOrNull { it.text.isNotEmpty() && MessageFinder.shows(row.text, it.text) }
-                WholeBubble(
-                    row,
-                    color = colorOf(chat.app),
-                    // Said once for all that somebody writes in a row.
-                    sender = row.sender.takeIf { group && row.place == RowPlace.START && it != before?.sender }.orEmpty(),
-                    reaction = line?.reaction,
-                    onClick = line?.takeIf { chat.canReact }?.let { { actions.onLine(it) } },
-                )
-            } else {
-                SpecialRow(row, number, whole, actions)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (row.kind == PageRowKind.TEXT) {
+                    val line = chat.lines.lastOrNull { it.text.isNotEmpty() && MessageFinder.shows(row.text, it.text) }
+                    WholeBubble(
+                        row,
+                        color = colorOf(chat.app),
+                        // Said once for all that somebody writes in a row.
+                        sender = row.sender.takeIf { group && row.place == RowPlace.START && it != before?.sender }.orEmpty(),
+                        reaction = line?.reaction,
+                        onClick = line?.takeIf { chat.canReact }?.let { { actions.onLine(it) } },
+                    )
+                } else {
+                    SpecialRow(row, number, whole, actions)
+                }
+                for (line in unseen[number - whole.talk.first].orEmpty()) Bubble(chat, line, group, pictures[line.id], actions)
             }
         },
     ) {
@@ -312,7 +323,43 @@ private fun SpecialRow(row: PageRow, number: Int, whole: WholeChat, actions: Cha
                 isBusy = whole.pressed == number,
                 onClick = { actions.onPress(number, false) },
             )
+            PageRowKind.VOICE -> VoiceButton(row.text, isBusy = whole.pressed == number) { actions.onPress(number, false) }
             else -> SmallChip(row.text) { actions.onPress(number, true) }
+        }
+    }
+}
+
+/** Plays a voice message on the phone, whose app keeps the sound for itself. */
+@Composable
+private fun VoiceButton(name: String, isBusy: Boolean, onClick: () -> Unit) {
+    val isPlaying = MessageRows.isPlaying(name)
+    val action = stringResource(if (isPlaying) R.string.remote_pause else R.string.remote_play)
+    Row(
+        Modifier
+            .width(PICTURE_WIDTH)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colors.surface)
+            .clickable(enabled = !isBusy, onClickLabel = action, role = Role.Button, onClick = onClick)
+            .padding(6.dp)
+            .alpha(if (isBusy) 0.5f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(32.dp).background(MaterialTheme.colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(
+                if (isPlaying) WearIcons.Pause else Icons.Default.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colors.onPrimary,
+            )
+        }
+        Column {
+            Text(stringResource(R.string.remote_chat_voice), style = MaterialTheme.typography.body2)
+            Text(
+                stringResource(R.string.remote_chat_voice_where),
+                style = MaterialTheme.typography.caption3,
+                color = MaterialTheme.colors.onSurfaceVariant,
+            )
         }
     }
 }
@@ -573,6 +620,8 @@ internal class PageActions(
     val onList: () -> Unit,
     val onAllSessions: () -> Unit,
     val onReport: () -> Unit,
+    /** Claude's other page. */
+    val onClaude: (ClaudePage) -> Unit,
 )
 
 /**
@@ -587,14 +636,11 @@ internal fun WearPhoneTextScreen(page: RemoteUiState.PhoneText, actions: PageAct
     }
     // A page to write in is read from its end, as a conversation is; a list from its start.
     val writes = page.rows.any { it.kind == PageRowKind.FIELD }
+    val look = ClaudeLook.of(page.from)
     key(page.turn, page.rows.isEmpty()) {
         RemoteList(actions.onHome, startAt = if (writes) page.rows.size else 1) {
-            item {
-                ClaudeChip(stringResource(R.string.remote_page_up), Icons.Default.KeyboardArrowUp) {
-                    actions.onCommand(RemoteCommand.ScrollPage(down = false))
-                }
-            }
-            for (row in page.rows) item { PhoneRow(row, page.busy, actions) }
+            item { SmallChip(stringResource(R.string.remote_page_up)) { actions.onCommand(RemoteCommand.ScrollPage(down = false)) } }
+            for (row in page.rows) item { PhoneRow(row, page.busy, look, actions) }
             page.problem?.let { problem -> item { PromptText(stringResource(problem.text)) } }
             page.unwritten?.let { text ->
                 item {
@@ -613,11 +659,7 @@ internal fun WearPhoneTextScreen(page: RemoteUiState.PhoneText, actions: PageAct
                 item { ClaudeChip(stringResource(R.string.remote_dictate), WearIcons.Mic, primary = true, onClick = actions.onDictate) }
                 item { SmallChip(stringResource(R.string.remote_write), actions.onWrite) }
             }
-            item {
-                ClaudeChip(stringResource(R.string.remote_page_down), Icons.Default.KeyboardArrowDown) {
-                    actions.onCommand(RemoteCommand.ScrollPage(down = true))
-                }
-            }
+            item { SmallChip(stringResource(R.string.remote_page_down)) { actions.onCommand(RemoteCommand.ScrollPage(down = true)) } }
             item { SmallChip(stringResource(R.string.remote_page_screen), actions.onScreen) }
             item { SmallChip(stringResource(R.string.remote_page_report), actions.onReport) }
         }
@@ -625,14 +667,15 @@ internal fun WearPhoneTextScreen(page: RemoteUiState.PhoneText, actions: PageAct
 }
 
 @Composable
-private fun PhoneRow(row: PageRow, busy: Boolean, actions: PageActions) {
+private fun PhoneRow(row: PageRow, busy: Boolean, look: ClaudeLook?, actions: PageActions) {
     when (row.kind) {
         PageRowKind.TEXT -> Text(
             row.text,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
             style = MaterialTheme.typography.body2,
         )
-        PageRowKind.BUTTON, PageRowKind.CHOICE, PageRowKind.CHOSEN -> ClaudeChip(
+        PageRowKind.BUTTON -> PageButton(row, busy, look) { actions.onCommand(RemoteCommand.PressOnPage(row.id)) }
+        PageRowKind.VOICE, PageRowKind.CHOICE, PageRowKind.CHOSEN -> ClaudeChip(
             row.text,
             picture = if (row.kind == PageRowKind.CHOSEN) Icons.Default.Check else null,
             enabled = !busy,

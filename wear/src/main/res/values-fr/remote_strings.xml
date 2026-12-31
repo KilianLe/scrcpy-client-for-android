@@ -92,10 +92,12 @@
     <string name="remote_claude_prompt">Que demander à Claude ?</string>
     <string name="remote_claude_ask">Dicter une demande</string>
     <string name="remote_claude_all">Toutes les sessions</string>
-    <string name="remote_claude_chats">Mes conversations</string>
+    <string name="remote_claude_all_chats">Toutes les discussions</string>
+    <string name="remote_claude_chat">Discussions</string>
+    <string name="remote_claude_code">Claude Code</string>
+    <string name="remote_claude_send_to">Envoyer à</string>
     <string name="remote_claude_recent">Redemander</string>
     <string name="remote_claude_forget">Vider cette liste</string>
-    <string name="remote_claude_new_chat">Nouvelle discussion</string>
     <string name="remote_write">Écrire</string>
     <string name="remote_write_how">Touchez d\'abord la zone de texte sur l\'écran du téléphone. Envoyez ensuite avec son bouton.</string>
     <string name="remote_other_half">Haut ou bas de l\'écran</string>
@@ -112,6 +114,8 @@
     <string name="remote_chats_none">Les messages reçus par le téléphone à partir de maintenant seront ici.</string>
     <string name="remote_chat_me">Moi</string>
     <string name="remote_chat_picture">Photo</string>
+    <string name="remote_chat_voice">Message vocal</string>
+    <string name="remote_chat_voice_where">Son sur le téléphone</string>
     <string name="remote_chat_react">Réagir</string>
     <string name="remote_chat_reply">Répondre</string>
     <string name="remote_chat_send">Envoyer</string>

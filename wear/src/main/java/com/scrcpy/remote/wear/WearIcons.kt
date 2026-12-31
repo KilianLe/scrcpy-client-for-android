@@ -303,6 +303,23 @@ internal object WearIcons {
         }
     }
 
+    val Chat: ImageVector by lazy {
+        icon("Chat") {
+            moveTo(20f, 2f); horizontalLineTo(4f); curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f); verticalLineToRelative(18f)
+            lineToRelative(4f, -4f); horizontalLineToRelative(14f); curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f); verticalLineTo(4f)
+            curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f); close()
+        }
+    }
+
+    val Code: ImageVector by lazy {
+        icon("Code") {
+            moveTo(9.4f, 16.6f); lineTo(4.8f, 12f); lineToRelative(4.6f, -4.6f); lineTo(8f, 6f); lineToRelative(-6f, 6f)
+            lineToRelative(6f, 6f); lineToRelative(1.4f, -1.4f); close()
+            moveTo(14.6f, 16.6f); lineToRelative(4.6f, -4.6f); lineToRelative(-4.6f, -4.6f); lineTo(16f, 6f); lineToRelative(6f, 6f)
+            lineToRelative(-6f, 6f); lineToRelative(-1.4f, -1.4f); close()
+        }
+    }
+
     val Apps: ImageVector by lazy {
         icon("Apps") {
             moveTo(4f, 8f); horizontalLineToRelative(4f); verticalLineTo(4f); horizontalLineTo(4f); verticalLineToRelative(4f); close()

@@ -1,10 +1,13 @@
 package com.scrcpy.remote.wear
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,12 +38,24 @@ internal fun WearClaudeScreen(
         item { ListTitle("Claude") }
         item { ClaudeChip(stringResource(R.string.remote_claude_ask), WearIcons.Mic, primary = true, onClick = onDictate) }
         item {
-            ClaudeChip(stringResource(R.string.remote_claude_chats), WearIcons.PhoneAndroid) { onOpen(ClaudePage.CHAT) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (look in ClaudeLook.entries) ClaudeTile(look, Modifier.weight(1f)) { onOpen(look.page) }
+            }
         }
-        item { ClaudeChip("Claude Code", WearIcons.PhoneAndroid) { onOpen(ClaudePage.CODE) } }
         if (prompts.isNotEmpty()) {
             item { ListTitle(stringResource(R.string.remote_claude_recent)) }
-            for (prompt in prompts) item { ClaudeChip(prompt, picture = null) { onPrompt(prompt) } }
+            // Smaller than the ways to open Claude: these are only texts to say again.
+            for (prompt in prompts) {
+                item {
+                    CompactChip(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onPrompt(prompt) },
+                        label = { Text(prompt, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        icon = { Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        colors = ChipDefaults.secondaryChipColors(),
+                    )
+                }
+            }
             item {
                 CompactChip(
                     onClick = onForget,
@@ -62,12 +77,12 @@ internal fun WearAskClaudeScreen(
 ) {
     RemoteList {
         item { PromptText(prompt) }
+        item { ListTitle(stringResource(R.string.remote_claude_send_to)) }
         item {
-            ClaudeChip(stringResource(R.string.remote_claude_new_chat), Icons.AutoMirrored.Filled.Send, primary = true) {
-                onSend(ClaudePage.CHAT)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (look in ClaudeLook.entries) ClaudeTile(look, Modifier.weight(1f)) { onSend(look.page) }
             }
         }
-        item { ClaudeChip("Claude Code", Icons.AutoMirrored.Filled.Send) { onSend(ClaudePage.CODE) } }
         item { SmallChip(stringResource(R.string.remote_dictate_again), onDictateAgain) }
         item { SmallChip(stringResource(R.string.remote_cancel), onCancel) }
     }

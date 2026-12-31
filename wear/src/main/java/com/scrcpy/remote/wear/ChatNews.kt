@@ -45,9 +45,22 @@ internal object ChatBook {
     /** The conversation as it is known from now on. */
     fun save(chat: Chat): Chat {
         val known = asRead(chat)
-        if (chat.lines.isNotEmpty()) _chats.update { it + (chat.id to known) }
+        if (chat.lines.isNotEmpty()) {
+            val twins = _chats.value.values.filter { isTwin(it, chat) }.map { it.id }.toSet()
+            gone += twins
+            gone -= chat.id
+            _chats.update { it - twins + (chat.id to known) }
+        }
         return known
     }
+
+    /** Those that turned out to be another one, under the id the phone gave it before it was started again. */
+    @Volatile
+    var gone: Set<String> = emptySet()
+        private set
+
+    private fun isTwin(one: Chat, other: Chat): Boolean = one.id != other.id && one.id != shown && one.app == other.app &&
+        one.title == other.title && one.lines.any { line -> other.lines.any { it.id == line.id } }
 
     /** A list only has the start of the last message of each: what is known of the others stays. */
     fun saveList(list: List<Chat>) = _chats.update { known ->
@@ -73,7 +86,8 @@ internal object ChatBook {
  * the phone has just told of all its conversations, and those it did not name are gone.
  */
 internal fun tellUnread(context: Context, isAll: Boolean = false) {
-    val changed = UnreadStore(context).save(ChatBook.chats.value.mapValues { it.value.unread }, isAll)
+    val counts = ChatBook.gone.associateWith { 0 } + ChatBook.chats.value.mapValues { it.value.unread }
+    val changed = UnreadStore(context).save(counts, isAll)
     if (changed) RemoteComplicationService.refresh(context)
     RemoteTileService.onMessages(context)
 }
