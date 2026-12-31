@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.scrcpy.remote.R
+import com.scrcpy.remote.companion.BeeperSource
 import com.scrcpy.remote.companion.ChatScreen
 import com.scrcpy.remote.companion.DebugLink
 import com.scrcpy.remote.companion.InstalledApp
@@ -100,6 +101,8 @@ class WatchRemoteActivity : ComponentActivity() {
     private var canSwitchDebugging by mutableStateOf(false)
     private var youTubeFailure by mutableStateOf<String?>(null)
     private var canReadMessages by mutableStateOf(false)
+    private var hasBeeper by mutableStateOf(false)
+    private var canUseBeeper by mutableStateOf(false)
     private var reactionFailure by mutableStateOf<String?>(null)
     private var pageReport by mutableStateOf<String?>(null)
 
@@ -116,6 +119,8 @@ class WatchRemoteActivity : ComponentActivity() {
                     canSwitchDebugging = canSwitchDebugging,
                     youTubeFailure = youTubeFailure,
                     canReadMessages = canReadMessages,
+                    hasBeeper = hasBeeper,
+                    canUseBeeper = canUseBeeper,
                     reactionFailure = reactionFailure,
                     pageReport = pageReport,
                     onPermissionsChanged = ::readPermissions,
@@ -140,6 +145,8 @@ class WatchRemoteActivity : ComponentActivity() {
         canSwitchDebugging = DebugLink.canSwitch(this)
         youTubeFailure = YouTubeScreen.lastFailure
         canReadMessages = MessageAccessService.isAllowed(this)
+        hasBeeper = BeeperSource.isInstalled(this)
+        canUseBeeper = BeeperSource.canRead(this) && BeeperSource.canSend(this)
         MessageAccessService.keepGoing(this)
         reactionFailure = ChatScreen.lastFailure
         pageReport = PhonePage.lastReport
@@ -183,6 +190,8 @@ private fun WatchRemoteScreen(
     canSwitchDebugging: Boolean,
     youTubeFailure: String?,
     canReadMessages: Boolean,
+    hasBeeper: Boolean,
+    canUseBeeper: Boolean,
     reactionFailure: String?,
     pageReport: String?,
     onPermissionsChanged: () -> Unit,
@@ -201,6 +210,12 @@ private fun WatchRemoteScreen(
         if (!granted) context.openSettings(notificationSettings(context))
         onPermissionsChanged()
     }
+    val beeperRequest = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { answers ->
+        if (answers.values.any { !it }) context.openSettings(appSettings(context))
+        onPermissionsChanged()
+    }
 
     fun update(changed: List<StoredShortcut>) {
         store.save(changed)
@@ -209,7 +224,7 @@ private fun WatchRemoteScreen(
 
     fun updateMessageApps(changed: Set<String>) {
         store.messageApps = changed
-        (messageApps - changed).forEach(MessageBook::forget)
+        MessageBook.keepOnly(context, changed)
         messageApps = changed
         YouTubeAccessService.current?.follow(store.readApps)
         MessageAccessService.current?.readAll()
@@ -279,6 +294,16 @@ private fun WatchRemoteScreen(
                     granted = canReadMessages,
                     onAllow = { context.openSettings(listenerSettings(context, MessageAccessService::class.java)) },
                 )
+            }
+            if (hasBeeper) {
+                item {
+                    PermissionCard(
+                        title = stringResource(R.string.watch_remote_beeper_title),
+                        text = stringResource(R.string.watch_remote_beeper_text),
+                        granted = canUseBeeper,
+                        onAllow = { beeperRequest.launch(BeeperSource.permissions) },
+                    )
+                }
             }
             items(messageApps.sorted(), key = { "messages $it" }) { packageName ->
                 ShortcutRow(
@@ -652,6 +677,10 @@ private fun overlaySettings(context: Context) =
 
 private fun notificationSettings(context: Context) =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+/** Where Android keeps the permissions it no longer asks for. */
+private fun appSettings(context: Context) =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
 private fun listenerSettings(context: Context, listener: Class<out NotificationListenerService>): Intent {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)

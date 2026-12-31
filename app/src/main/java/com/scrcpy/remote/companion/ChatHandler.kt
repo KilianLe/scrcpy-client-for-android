@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Answers what the watch asks about conversations, and about the page of the app in front. */
 internal object ChatHandler {
@@ -31,11 +32,14 @@ internal object ChatHandler {
             RemoteCommand.ListChats -> {
                 MessageAccessService.keepGoing(context)
                 if (!MessageBook.isReadable(context)) return RemoteReply(id, RemoteStatus.NO_MESSAGE_ACCESS)
+                MessageBook.refresh(context)
                 RemoteReply(id, RemoteStatus.CHATS, chats = MessageBook.chats())
             }
-            is RemoteCommand.GetChat ->
+            is RemoteCommand.GetChat -> {
+                MessageBook.refresh(context, command.id)
                 MessageBook.chat(command.id)?.let { RemoteReply(id, RemoteStatus.CHAT, chat = it) }
                     ?: RemoteReply(id, RemoteStatus.NOT_FOUND)
+            }
             is RemoteCommand.ChatPicture ->
                 MessageBook.picture(command.id, command.line)?.let { RemoteReply(id, RemoteStatus.ICON, icon = it) }
                     ?: RemoteReply(id, RemoteStatus.NOT_FOUND)
@@ -71,7 +75,9 @@ internal object ChatHandler {
     }
 
     private suspend fun reply(context: Context, request: RemoteRequest, command: RemoteCommand.ReplyToChat): RemoteStatus {
-        val (app, title) = MessageBook.onlySeen(command.id) ?: return MessageBook.reply(context, command.id, command.text)
+        val seen = MessageBook.onlySeen(command.id)?.takeUnless { MessageBook.isInBeeper(context, command.id) }
+        // Another app may take its time to answer.
+        val (app, title) = seen ?: return withContext(Dispatchers.IO) { MessageBook.reply(context, command.id, command.text) }
         return screen.withLock {
             acting {
                 val status = ChatFinder.reach(context, request, app, title)
@@ -93,7 +99,8 @@ internal object ChatHandler {
         return screen.withLock {
             val status = acting {
                 ChatScreen.react(line, chat.lines, command.reaction, MessageBook.buttonsOf(command.id)) {
-                    WatchRemoteHandler.open(context, request.copy(command = RemoteCommand.OpenChat(command.id)))
+                    MessageBook.onlySeen(command.id)?.let { (app, title) -> ChatFinder.reach(context, request, app, title) }
+                        ?: WatchRemoteHandler.open(context, request.copy(command = RemoteCommand.OpenChat(command.id)))
                 }
             }
             if (status == RemoteStatus.DONE) MessageBook.reacted(context, command.id, command.line, command.reaction)

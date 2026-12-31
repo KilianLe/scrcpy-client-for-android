@@ -357,6 +357,7 @@ private fun RemotePage(
         is RemoteUiState.ChatShown -> {
             val pictures by viewModel.chatPictures.collectAsState()
             val whole by viewModel.whole.collectAsState()
+            val openedHere by viewModel.openedHere.collectAsState()
             val chat = chats[state.id]
             if (chat == null) {
                 Loading()
@@ -365,7 +366,7 @@ private fun RemotePage(
                     chat,
                     whole,
                     pictures,
-                    opens = choices.opens(chat),
+                    opens = choices.opens(chat) || openedHere == chat.id,
                     ChatActions(
                         onLine = { viewModel.chooseReaction(chat.id, it) },
                         onPicture = viewModel::showPicture,
@@ -378,7 +379,7 @@ private fun RemotePage(
                         onScroll = viewModel::readWhole,
                         onRefresh = { viewModel.openAgain(chat.id) },
                         onOptions = { viewModel.openChatOptions(chat.id) },
-                        onOpen = { viewModel.openOnPhone(chat.id) },
+                        onOpen = { if (chat.isWhole) viewModel.openHere(chat.id) else viewModel.openOnPhone(chat.id) },
                         onScreen = { onOpenScreen(MirrorView.PHONE) },
                         onHome = viewModel::goHome,
                     ),

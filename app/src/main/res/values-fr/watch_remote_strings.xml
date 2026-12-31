@@ -35,6 +35,13 @@
     <string name="watch_remote_messages_title">Lire les messages et y répondre</string>
     <string name="watch_remote_messages_text">Affiche sur la montre les messages des applis que vous ajoutez ci-dessous, et d\'aucune autre. Dans les réglages qui s\'ouvrent, choisissez « Messages sur la montre ». Cette appli lit les notifications de ces applis, ne les envoie qu\'à votre montre et ne garde rien sur le téléphone. Si le bouton est grisé, ouvrez Infos de l\'appli, puis ⋮ et Autoriser les paramètres restreints.</string>
     <string name="watch_remote_messages_twice">Pour ne pas être prévenu deux fois, désactivez ces mêmes applis dans l\'appli Pixel Watch : Notifications, puis Notifications des applis.</string>
+    <string name="watch_remote_beeper_title">Lire les messages dans Beeper</string>
+    <string name="watch_remote_beeper_text">Utilise Beeper pour les applis que vous ajoutez ci-dessous et que vous y avez connectées : conversations entières, messages que vous avez écrits, et réponses même quand le téléphone est verrouillé. Les autres applis continuent comme avant. Ajoutez Beeper lui-même à la liste pour avoir toutes ses conversations. Cette appli ne les lit que pour votre montre et ne garde rien sur le téléphone.</string>
+    <string name="watch_remote_beeper_photo">📷 Photo</string>
+    <string name="watch_remote_beeper_video">🎥 Vidéo</string>
+    <string name="watch_remote_beeper_voice">🎤 Message vocal</string>
+    <string name="watch_remote_beeper_sticker">Autocollant</string>
+    <string name="watch_remote_beeper_file">📄 Fichier</string>
     <string name="watch_remote_reaction_title">La réaction n\'a pas pu être mise</string>
     <string name="watch_remote_reaction_text">La dernière fois, le message ou les réactions n\'ont pas été trouvés dans Messenger. Copiez ce rapport pour le faire corriger : il décrit la disposition de l\'écran, avec les textes de vos messages masqués.</string>
     <string name="watch_remote_page_title">La page signalée depuis la montre</string>

@@ -93,11 +93,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The colour people know each app by. */
-private fun colorOf(app: String): Color = when (app) {
-    "Messenger" -> Color(0xFF8B5CF6)
-    "WhatsApp" -> Color(0xFF1FA855)
+private fun colorOf(app: String): Color = when {
+    app == "Messenger" -> Color(0xFF8B5CF6)
+    app == "WhatsApp" -> Color(0xFF1FA855)
     // A yellow dark enough for a white text.
-    "Snapchat" -> Color(0xFF857500)
+    app == "Snapchat" -> Color(0xFF857500)
+    app == "Instagram" -> Color(0xFFC13584)
+    // From another phone, as "Microsoft Teams" or "Teams".
+    "Teams" in app -> Color(0xFF5B5FC7)
+    "Outlook" in app -> Color(0xFF0F6CBD)
+    app == "Gmail" -> Color(0xFFC5402F)
     else -> Color(0xFF3B6FD4)
 }
 
@@ -321,7 +326,7 @@ internal class ChatActions(
     val onScroll: (Boolean) -> Unit,
     val onRefresh: () -> Unit,
     val onOptions: () -> Unit,
-    /** Opens it on the phone, when it does not by itself. */
+    /** Opens it on the phone, when it does not by itself, and reads it there when the rest is here already. */
     val onOpen: () -> Unit,
     val onScreen: () -> Unit,
     val onHome: () -> Unit,
@@ -365,16 +370,18 @@ internal fun WearChatScreen(
             for (line in chat.lines) {
                 item { Bubble(chat, line, group, pictures[line.id], actions) }
             }
-            item {
-                val unopened = if (opensByItself(chat)) R.string.remote_chat_unopened_choice else R.string.remote_chat_unopened
-                WholeStatus(known, if (opens) R.string.remote_chat_opening else unopened)
+            if (opens || !chat.isWhole) {
+                item {
+                    val unopened = if (opensByItself(chat)) R.string.remote_chat_unopened_choice else R.string.remote_chat_unopened
+                    WholeStatus(known, if (opens) R.string.remote_chat_opening else unopened)
+                }
             }
             if (chat.canReply) {
                 item {
                     ClaudeChip(stringResource(R.string.remote_chat_reply), WearIcons.Mic, primary = true, onClick = actions.onReply)
                 }
             }
-            chatFooter(known, opens, actions)
+            chatFooter(known, opens, actions, chat.isWhole)
         }
     }
 }
@@ -390,12 +397,14 @@ private fun WholeStatus(whole: WholeChat?, @StringRes otherwise: Int = R.string.
     )
 }
 
-private fun ScalingLazyListScope.chatFooter(whole: WholeChat?, opens: Boolean, actions: ChatActions) {
+/** [isWhole]: only the pictures and the like are left to see on the phone. */
+private fun ScalingLazyListScope.chatFooter(whole: WholeChat?, opens: Boolean, actions: ChatActions, isWhole: Boolean = false) {
     if (whole?.problem != null) item { SmallChip(stringResource(R.string.remote_page_refresh), actions.onRefresh) }
     if (opens) {
         item { SmallChip(stringResource(R.string.remote_chat_options), actions.onOptions) }
     } else {
-        item { SmallChip(stringResource(R.string.remote_open_on_phone), actions.onOpen) }
+        val open = if (isWhole) R.string.remote_chat_see_all else R.string.remote_open_on_phone
+        item { SmallChip(stringResource(open), actions.onOpen) }
         item { SmallChip(stringResource(R.string.remote_page_screen), actions.onScreen) }
         item { SmallChip(stringResource(R.string.remote_chat_options), actions.onOptions) }
     }

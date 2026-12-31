@@ -34,6 +34,13 @@
         tools:ignore="ProtectedPermissions" />
 
     <!--
+      Voice remote: the conversations that the user has connected in Beeper, read and answered from the
+      watch without showing them on the phone's screen. Beeper declares them, and Android asks the user.
+    -->
+    <uses-permission android:name="com.beeper.android.permission.READ_PERMISSION" />
+    <uses-permission android:name="com.beeper.android.permission.SEND_PERMISSION" />
+
+    <!--
       libadb-android's AAR manifest declares no targetSdkVersion, so the merger implies the
       legacy permissions an ancient app would have needed. None of them are used: nothing here
       reads telephony state, and every file this app touches goes through the Storage Access
@@ -54,6 +61,7 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <provider android:authorities="com.beeper.api" />
     </queries>
 
     <!--

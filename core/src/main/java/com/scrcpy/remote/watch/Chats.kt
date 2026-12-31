@@ -37,6 +37,8 @@ data class Chat(
     val lines: List<ChatLine>,
     /** Its app can be told that it was read without opening it. */
     val canMarkRead: Boolean = false,
+    /** All of it comes from Beeper: the phone does not have to show it for it to be read. */
+    val isWhole: Boolean = false,
 )
 
 /** Conversations put together from notifications, and their form in messages between phone and watch. */
@@ -47,7 +49,7 @@ object Chats {
     /** An answer given from the watch may come back later in a notification, with another time. */
     private const val ECHO_MS = 5 * 60_000L
 
-    private const val HEADER_FIELDS = 7
+    private const val HEADER_FIELDS = 8
     private const val LINE_FIELDS = 6
     private val idPattern = Regex("[0-9a-f]{16}")
     private val lineIdPattern = Regex("[0-9a-f]{8}")
@@ -110,6 +112,7 @@ object Chats {
         flag(chat.canReply),
         flag(chat.canReact),
         flag(chat.canMarkRead),
+        flag(chat.isWhole),
     ).joinToString("\t")
 
     internal fun formatLine(line: ChatLine): String = listOf(
@@ -154,6 +157,7 @@ object Chats {
             canReact = parseFlag(fields[5]) ?: return null,
             lines = emptyList(),
             canMarkRead = parseFlag(fields[6]) ?: return null,
+            isWhole = parseFlag(fields[7]) ?: return null,
         )
     }
 

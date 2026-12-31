@@ -81,7 +81,7 @@ internal data class WatchChoices(
     fun answers(context: Context): List<String> =
         answers ?: context.resources.getStringArray(R.array.remote_message_answers).toList()
 
-    fun opens(chat: Chat): Boolean = opensChats && opensByItself(chat)
+    fun opens(chat: Chat): Boolean = opensChats && opensByItself(chat) && !chat.isWhole
 }
 
 internal class WatchSettings(context: Context) {

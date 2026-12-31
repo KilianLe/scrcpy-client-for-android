@@ -35,6 +35,13 @@
     <string name="watch_remote_messages_title">Read and answer messages</string>
     <string name="watch_remote_messages_text">Shows on the watch the messages of the apps you add below, and of no other. In the settings that open, choose “Messages on the watch”. This app reads the notifications of these apps, sends them to your watch and nowhere else, and keeps nothing on the phone. If the switch is greyed out, open App info for this app, then ⋮ and Allow restricted settings.</string>
     <string name="watch_remote_messages_twice">To avoid being told twice, turn these same apps off in the Pixel Watch app: Notifications, then App notifications.</string>
+    <string name="watch_remote_beeper_title">Read messages in Beeper</string>
+    <string name="watch_remote_beeper_text">Uses Beeper for the apps you add below and have connected there: whole conversations, what you wrote yourself, and answers even when the phone is locked. The other apps go on as before. Add Beeper itself to the list to have all of its conversations. This app only reads them for your watch and keeps nothing on the phone.</string>
+    <string name="watch_remote_beeper_photo">📷 Photo</string>
+    <string name="watch_remote_beeper_video">🎥 Video</string>
+    <string name="watch_remote_beeper_voice">🎤 Voice message</string>
+    <string name="watch_remote_beeper_sticker">Sticker</string>
+    <string name="watch_remote_beeper_file">📄 File</string>
     <string name="watch_remote_reaction_title">The reaction could not be put</string>
     <string name="watch_remote_reaction_text">The last time, the message or the reactions were not found in Messenger. Copy this report to have it fixed: it describes the layout of the screen, with the texts of your messages hidden.</string>
     <string name="watch_remote_page_title">The page you reported from the watch</string>

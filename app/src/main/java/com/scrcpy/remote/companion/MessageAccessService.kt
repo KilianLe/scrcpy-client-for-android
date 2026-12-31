@@ -12,6 +12,8 @@ import android.service.notification.StatusBarNotification
 class MessageAccessService : NotificationListenerService() {
     override fun onListenerConnected() {
         current = this
+        // Before the notifications, which are then put with what Beeper has.
+        MessageBook.follow(applicationContext)
         readAll()
     }
 
@@ -56,7 +58,10 @@ class MessageAccessService : NotificationListenerService() {
         fun isAllowed(context: Context): Boolean = ListenerAccess.isOn(context, MessageAccessService::class.java)
 
         fun keepGoing(context: Context) {
-            if (current == null && isAllowed(context)) ListenerAccess.startAgain(context, MessageAccessService::class.java)
+            if (!isAllowed(context)) return
+            if (current == null) ListenerAccess.startAgain(context, MessageAccessService::class.java)
+            // Beeper may have just been installed, or allowed.
+            MessageBook.follow(context)
         }
     }
 }

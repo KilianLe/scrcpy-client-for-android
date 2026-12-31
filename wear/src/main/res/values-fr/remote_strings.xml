@@ -158,6 +158,7 @@
     <string name="remote_page_reopen">Rouvrir</string>
     <string name="remote_page_screen">Voir l\'écran</string>
     <string name="remote_chat_opening">Ouverture sur le téléphone…</string>
+    <string name="remote_chat_see_all">Photos, sur le téléphone</string>
     <string name="remote_chat_unopened">Pas ouvert sur le téléphone : l\'expéditeur le saurait.</string>
     <string name="remote_chat_new">Nouveau message</string>
     <string name="remote_chat_options">Options</string>

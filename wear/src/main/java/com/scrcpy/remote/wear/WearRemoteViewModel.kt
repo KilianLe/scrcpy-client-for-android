@@ -352,6 +352,11 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private val _chatPictures = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
     val chatPictures: StateFlow<Map<String, ImageBitmap>> = _chatPictures.asStateFlow()
 
+    private val _openedHere = MutableStateFlow<String?>(null)
+
+    /** A conversation that is read without the phone's screen, and that the user wants from there all the same. */
+    val openedHere: StateFlow<String?> = _openedHere.asStateFlow()
+
     private val _whole = MutableStateFlow<WholeChat?>(null)
 
     /** The last conversation that was opened. Like the others, it is only kept in memory. */
@@ -615,6 +620,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     fun openChat(id: String) {
         keepPage()
         readingAt = null
+        _openedHere.value = null
         moveTo(RemoteUiState.ChatShown(id))
     }
 
@@ -622,6 +628,7 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     fun openChat(id: String, line: String?, text: String?) {
         pages.addLast(RemoteUiState.ChatList)
         readingAt = null
+        _openedHere.value = null
         moveTo(RemoteUiState.ChatShown(id))
         val message = ChatBook.chats.value[id]?.lines?.firstOrNull { it.id == line }
         val answer = text?.let(WatchRemoteProtocol::cleanPrompt)
@@ -662,7 +669,14 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
         ChatBook.shown = null
     }
 
-    private fun openWholeOf(chat: Chat) = if (_choices.value.opens(chat)) followWhole(chat.id) else closeWhole()
+    private fun openWholeOf(chat: Chat) =
+        if (_choices.value.opens(chat) || _openedHere.value == chat.id) followWhole(chat.id) else closeWhole()
+
+    /** Shows what only the app on the phone has: the pictures, the polls and the voice messages. */
+    fun openHere(id: String) {
+        _openedHere.value = id
+        followWhole(id)
+    }
 
     /** For an app that is only opened when the user asks for it. */
     fun openOnPhone(id: String) {
@@ -856,6 +870,13 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
     private fun pictureShown(whole: WholeChat): Int? = (whole.talk.shownFrom until whole.talk.shownTo).reversed()
         .filter { isMissing(whole, it) }.minByOrNull { pictureTries[it] ?: 0 }
 
+    /** All those the phone shows, one after the other, without reading its page again in between. True when any has come. */
+    private suspend fun readPictures(id: String): Boolean {
+        var count = 0
+        while (count < MAX_PICTURES_IN_A_ROW && wholePress == null && wholeAsked == null && readPicture(id)) count++
+        return count > 0
+    }
+
     /** Asks for one of the pictures that the phone shows now, from the last one. True when it has come. */
     private suspend fun readPicture(id: String): Boolean {
         val whole = _whole.value?.takeIf { it.id == id } ?: return false
@@ -870,13 +891,6 @@ internal class WearRemoteViewModel(application: Application) : AndroidViewModel(
             return false
         }
         showWhole(id) { now ->
-    /** All those the phone shows, one after the other, without reading its page again in between. True when any has come. */
-    private suspend fun readPictures(id: String): Boolean {
-        var count = 0
-        while (count < MAX_PICTURES_IN_A_ROW && wholePress == null && wholeAsked == null && readPicture(id)) count++
-        return count > 0
-    }
-
             if (now.talk.turn != talk.turn) return@showWhole now
             val pictures = now.pictures - number + (number to WholePicture(heightOf(row), picture))
             now.copy(
